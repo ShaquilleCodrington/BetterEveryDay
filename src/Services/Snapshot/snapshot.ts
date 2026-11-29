@@ -2,7 +2,14 @@ import type  { Task }  from "../../Data/tasks";
 import { loadTasks } from "../../Data/taskStorage";
 import type { Notebook, NotebookFolder, 
         Page, Block,
+        // 2026-11-28
+        KnowledgeNode, KnowledgeLink,
+        KnowledgeNodePage, KnowledgeMention,
  } from "../../Features/notes/types";
+// 2026-11-28
+import {
+    loadNodes, loadLinks, loadNodePages, loadMentions,
+} from "../../Features/notes/storage/knowledgeStorage";
 import {
     loadNotebooks,loadNotebookFolders,
     loadPages,loadBlocks,
@@ -47,6 +54,11 @@ export interface DeletedItems {
     invoices: Record<string, string>;
     comments: Record<string, string>;
     commentLikes: Record<string, string>;
+    // 2026-11-28
+    knowledgeNodes: Record<string, string>;
+    knowledgeLinks: Record<string, string>;
+    knowledgeNodePages: Record<string, string>;
+    knowledgeMentions: Record<string, string>;
 }
 
 export type DeletedCollection = keyof DeletedItems;
@@ -79,6 +91,12 @@ export interface Snapshot {
     comments: Comment[];
     commentLikes: CommentLike[];
 
+    // 2026-11-28 — Your own knowledge records, private and public.
+    knowledgeNodes: KnowledgeNode[];
+    knowledgeLinks: KnowledgeLink[];
+    knowledgeNodePages: KnowledgeNodePage[];
+    knowledgeMentions: KnowledgeMention[];
+
     deleted: DeletedItems;
 
     createdAt: string;
@@ -97,6 +115,11 @@ export function emptyDeleted(): DeletedItems {
         invoices: {},
         comments: {},
         commentLikes: {},
+        // 2026-11-28
+        knowledgeNodes: {},
+        knowledgeLinks: {},
+        knowledgeNodePages: {},
+        knowledgeMentions: {},
     };
 }
 
@@ -115,6 +138,11 @@ export function normalizeDeleted(
         invoices: { ...(deleted?.invoices ?? {}) },
         comments: { ...(deleted?.comments ?? {}) },
         commentLikes: { ...(deleted?.commentLikes ?? {}) },
+        // 2026-11-28
+        knowledgeNodes: { ...(deleted?.knowledgeNodes ?? {}) },
+        knowledgeLinks: { ...(deleted?.knowledgeLinks ?? {}) },
+        knowledgeNodePages: { ...(deleted?.knowledgeNodePages ?? {}) },
+        knowledgeMentions: { ...(deleted?.knowledgeMentions ?? {}) },
     };
 }
 // Union of two deletion records. A deletion known to either side is kept.
@@ -202,6 +230,11 @@ function recordDeletions(
     mark("invoices", before.invoices ?? [], after.invoices ?? [], cloud?.invoices ?? [], item => item.id);
     mark("comments", before.comments ?? [], after.comments ?? [], cloud?.comments ?? [], item => item.id);
     mark("commentLikes", before.commentLikes ?? [], after.commentLikes ?? [], cloud?.commentLikes ?? [], item => item.id);
+    // 2026-11-28
+    mark("knowledgeNodes", before.knowledgeNodes ?? [], after.knowledgeNodes ?? [], cloud?.knowledgeNodes ?? [], item => item.id);
+    mark("knowledgeLinks", before.knowledgeLinks ?? [], after.knowledgeLinks ?? [], cloud?.knowledgeLinks ?? [], item => item.id);
+    mark("knowledgeNodePages", before.knowledgeNodePages ?? [], after.knowledgeNodePages ?? [], cloud?.knowledgeNodePages ?? [], item => item.id);
+    mark("knowledgeMentions", before.knowledgeMentions ?? [], after.knowledgeMentions ?? [], cloud?.knowledgeMentions ?? [], item => item.id);
 
     return result;
 }
@@ -340,6 +373,16 @@ export async function createSnapshot(
         invoices,
         comments,
         commentLikes,
+
+        // 2026-11-28
+        knowledgeNodes:
+            loadNodes().filter(item => item.userId === userId),
+        knowledgeLinks:
+            loadLinks().filter(item => item.userId === userId),
+        knowledgeNodePages:
+            loadNodePages().filter(item => item.userId === userId),
+        knowledgeMentions:
+            loadMentions().filter(item => item.userId === userId),
         deleted: emptyDeleted(),
 
 
@@ -406,6 +449,16 @@ export function normalizeSnapshot(
 
         commentLikes:
             snapshot.commentLikes ?? [],
+
+        // 2026-11-28: older Snapshots have no knowledge records.
+        knowledgeNodes:
+            snapshot.knowledgeNodes ?? [],
+        knowledgeLinks:
+            snapshot.knowledgeLinks ?? [],
+        knowledgeNodePages:
+            snapshot.knowledgeNodePages ?? [],
+        knowledgeMentions:
+            snapshot.knowledgeMentions ?? [],
 
         deleted:
             normalizeDeleted(
@@ -920,6 +973,41 @@ export function updateCommentLikeSnapshot(
     };
 }
 
+// 2026-11-28 — Same comparison as the collections above, for the four
+// knowledge collections.
+function updateOwnedCollection<
+    K extends "knowledgeNodes" | "knowledgeLinks" |
+        "knowledgeNodePages" | "knowledgeMentions"
+>(
+    snapshot: Snapshot,
+    key: K,
+    storedItems: Snapshot[K][number][]
+): Snapshot {
+    const saved: { id: string; updatedAt: string }[] =
+        snapshot[key] ?? [];
+
+    const current = storedItems.filter(
+        item => item.userId === snapshot.userId
+    );
+
+    const changed =
+        current.length !== saved.length ||
+        current.some(item =>
+            saved.find(other => other.id === item.id)?.updatedAt !==
+                item.updatedAt
+        );
+
+    if (!changed) {
+        return snapshot;
+    }
+
+    return {
+        ...snapshot,
+        [key]: current,
+        updatedAt: new Date().toISOString(),
+    };
+}
+
 // 2026-08-23 — Compare all local objects against the current Snapshot and produce the newest Snapshot state.
 export async function updateCurrentSnapshot(
     snapshot: Snapshot,
@@ -963,6 +1051,19 @@ export async function updateCurrentSnapshot(
 
     updatedSnapshot =
         updateCommentLikeSnapshot(updatedSnapshot);
+
+    // 2026-11-28 — Knowledge records.
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "knowledgeNodes", loadNodes());
+
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "knowledgeLinks", loadLinks());
+
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "knowledgeNodePages", loadNodePages());
+
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "knowledgeMentions", loadMentions());
 
     // Anything that was in the original Snapshot and is gone now was
     // deleted locally. Record it so it can never come back.

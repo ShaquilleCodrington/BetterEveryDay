@@ -1,0 +1,615 @@
+// ======================================================
+// NodesPage.tsx                  (added 2026-11-29)
+// ------------------------------------------------------
+// /nodes             your nodes, grouped by topic, and
+//                    the generation colors
+// /nodes/<node>      one of your nodes: name, color,
+//                    visibility, connections, delete
+//
+// Every change goes through knowledgeStorage.
+// ======================================================
+
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+
+import HueRing from "../Components/HueRing";
+import NodeTitlePopup from "../Components/NodeTitlePopup";
+import { useConfirmDelete } from "../Components/ConfirmDialog";
+import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
+import {
+    connectNodes,
+    deleteKnowledgeNode,
+    deleteLink,
+    findOrCreateNode,
+    loadGraph,
+    loadLinks,
+    loadNodes,
+    makeNodePrivate,
+    pagesUsingNode,
+    publishNode,
+    removeAlias,
+    renameNode,
+    restoreKnowledgeNode,
+    setNodeColor,
+    type NodeRelation,
+} from "../Features/notes/storage/knowledgeStorage";
+import type { KnowledgeNode } from "../Features/notes/types";
+import {
+    childrenOf,
+    parentsOf,
+    relatedTo,
+    type KnowledgeGraph,
+} from "../Features/notes/utils/knowledgeRules";
+import {
+    DEFAULT_GENERATION_HUES,
+    hueColor,
+    loadGenerationHues,
+    nodeHue,
+    nodeLook,
+    saveGenerationHues,
+} from "../Features/notes/utils/nodeColors";
+
+import { autoSync } from "../Services/Snapshot/syncManager";
+import { KNOWLEDGE_SYNCED_EVENT } from "../Services/Snapshot/knowledgeSync";
+
+interface NodesPageProps {
+    userId: string | null;
+}
+
+const muted = { opacity: 0.65 } as const;
+const linkStyle = { color: "rgba(160,190,255,0.9)" } as const;
+const row = {
+    display: "flex", alignItems: "center", flexWrap: "wrap", gap: "12px",
+} as const;
+const hr = { margin: "24px 0" } as const;
+
+const visibilityText = (node: KnowledgeNode) =>
+    node.visibility === "public" ? "Public" : "Private";
+
+    /* ---------- Generation colors ---------- */
+
+const GENERATION_NAMES = [
+    "Generation 1 (topics)", "Generation 2", "Generation 3", "Generation 4 and up",
+];
+
+function GenerationColors({ onChanged }: { onChanged: () => void }) {
+    const [open, setOpen] = useState<number | null>(null);
+    const hues = loadGenerationHues();
+
+    function save(next: number[]) {
+        saveGenerationHues(next);
+        onChanged();
+    }
+
+    return (
+        <section>
+            <h3>Generation colors</h3>
+            <p style={muted}>
+                Used by every node that doesn't have its own color. These are
+                saved on this device, like your Appearance settings.
+            </p>
+
+            <div style={row}>
+                {GENERATION_NAMES.map((name, index) => (
+                    <button
+                        key={name}
+                        type="button"
+                        aria-expanded={open === index}
+                        onClick={() => setOpen(open === index ? null : index)}
+                    >
+                        <ColorDot color={hueColor(hues[index])} />
+                        {name}
+                    </button>
+                ))}
+
+                <button type="button" onClick={() => save([...DEFAULT_GENERATION_HUES])}>
+                    Reset
+                </button>
+            </div>
+
+            {open !== null && (
+                <div style={{ marginTop: "16px" }}>
+                    <HueRing
+                        hue={hues[open]}
+                        size={140}
+                        onChange={hue => save(hues.map(
+                            (old, index) => index === open ? hue : old))}
+                    />
+                </div>
+            )}
+        </section>
+    );
+}
+
+    /* ---------- The list ---------- */
+
+function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
+    const navigate = useNavigate();
+    const [creating, setCreating] = useState(false);
+    const graph = loadGraph(userId);
+    const own = loadNodes().filter(node => node.userId === userId);
+    const deleted = own.filter(node => node.deletedAt);
+
+    // Your live nodes under the topic each one belongs to.
+    const topics = new Map<string, {
+        topic: KnowledgeNode;
+        items: { node: KnowledgeNode; generation: number }[];
+    }>();
+
+    for (const node of own.filter(item => !item.deletedAt)) {
+        const { topic, generation } = nodeLook(graph, node);
+        const group = topics.get(topic.id) ?? { topic, items: [] };
+        group.items.push({ node, generation });
+        topics.set(topic.id, group);
+    }
+
+    const groups = [...topics.values()]
+        .sort((a, b) => a.topic.title.localeCompare(b.topic.title));
+
+    function create(title: string): string | null {
+        const name = title.trim();
+
+        if (name === "" || /[\[\]]/.test(name)) {
+            return "Type a node name without [ or ].";
+        }
+
+        // Same rule as [[ ]]: an existing node with this name is used.
+        const node = findOrCreateNode(name, userId);
+        onChanged();
+        navigate(node.userId === userId
+            ? `/nodes/${node.id}`
+            : `/community/nodes/${node.id}`);
+        return null;
+    }
+
+    return (
+        <>
+            <h1>My Nodes</h1>
+            <p style={muted}>
+                Ideas and topics you keep and connect. Tasks are for work to
+                finish. New nodes are private.
+            </p>
+
+            <button type="button" onClick={() => setCreating(true)}>
+                + Create New Node
+            </button>
+
+            {creating && (
+                <NodeTitlePopup onCreate={create} onClose={() => setCreating(false)} />
+            )}
+
+            <hr style={hr} />
+
+            {groups.length === 0 && (
+                <p style={muted}>
+                    No nodes yet. Create one here, or type [[Name]] on a notebook
+                    or journey page.
+                </p>
+            )}
+
+            {groups.map(({ topic, items }) => (
+                <section key={topic.id} style={{ marginBottom: "20px" }}>
+                    <h3 style={{ marginBottom: "8px" }}>
+                        <ColorDot color={nodeLook(graph, topic).color} />
+                        Topic: {topic.title}
+                        {topic.userId !== userId && (
+                            <span style={muted}> · someone else's</span>
+                        )}
+                    </h3>
+
+                    {items
+                        .sort((a, b) => a.generation - b.generation ||
+                            a.node.title.localeCompare(b.node.title))
+                        .map(({ node, generation }) => (
+                            <div
+                                key={node.id}
+                                style={{
+                                    padding: "5px 0",
+                                    paddingLeft: `${Math.min(generation - 1, 5) * 20}px`,
+                                }}
+                            >
+                                <NodeMark node={node} graph={graph} />
+                                <Link to={`/nodes/${node.id}`} style={linkStyle}>
+                                    {node.title}
+                                </Link>
+                                <span style={muted}>
+                                    {" "}· Generation {generation} · {visibilityText(node)}
+                                </span>
+                            </div>
+                        ))}
+                </section>
+            ))}
+
+            <hr style={hr} />
+            <GenerationColors onChanged={onChanged} />
+
+            {deleted.length > 0 && (
+                <>
+                    <hr style={hr} />
+                    <h3>Deleted nodes</h3>
+                    {deleted.map(node => (
+                        <div key={node.id} style={{ padding: "5px 0" }}>
+                            <Link to={`/nodes/${node.id}`} style={linkStyle}>
+                                {node.title}
+                            </Link>
+                        </div>
+                    ))}
+                </>
+            )}
+        </>
+    );
+}
+
+    /* ---------- One node ---------- */
+
+function Connections({ node, relation, label, nodes, graph, userId, onChanged }: {
+    node: KnowledgeNode;
+    relation: NodeRelation;
+    label: string;
+    nodes: KnowledgeNode[];
+    graph: KnowledgeGraph;
+    userId: string | null;
+    onChanged: () => void;
+}) {
+    const [name, setName] = useState("");
+    const [message, setMessage] = useState<string | null>(null);
+
+    // Your own direct link to another node, if there is one. Others
+    // can't be removed here.
+    function ownLink(otherId: string) {
+        return loadLinks().find(link => {
+            if (link.userId !== userId) return false;
+
+            if (relation === "related") {
+                return link.kind === "related" &&
+                    [link.fromNodeId, link.toNodeId].includes(node.id) &&
+                    [link.fromNodeId, link.toNodeId].includes(otherId);
+            }
+
+            const [child, parent] = relation === "parent"
+                ? [node.id, otherId] : [otherId, node.id];
+
+            return link.kind === "child-of" &&
+                link.fromNodeId === child && link.toNodeId === parent;
+        });
+    }
+
+    return (
+        <section style={{ marginBottom: "16px" }}>
+            <h3 style={{ marginBottom: "8px" }}>{label}</h3>
+
+            <div style={row}>
+                {nodes.length === 0 && <span style={muted}>None.</span>}
+
+                {nodes.map(other => {
+                    const link = ownLink(other.id);
+
+                    return (
+                        <span key={other.id} className="task-chip">
+                            <NodeMark node={other} graph={graph} />
+                            <Link
+                                style={linkStyle}
+                                to={other.userId === userId
+                                    ? `/nodes/${other.id}`
+                                    : `/community/nodes/${other.id}`}
+                            >
+                                {other.title}
+                            </Link>
+                            {link && (
+                                <button
+                                    type="button"
+                                    aria-label={`Disconnect ${other.title}`}
+                                    title="Remove this connection. Both nodes are kept."
+                                    onClick={() => { deleteLink(link.id, userId); onChanged(); }}
+                                >
+                                    ✕
+                                </button>
+                            )}
+                        </span>
+                    );
+                })}
+
+                <form
+                    style={{ display: "flex", gap: "8px" }}
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const result = connectNodes(node.id, relation, name, userId);
+                        setMessage(result);
+                        if (result === null) { setName(""); onChanged(); }
+                    }}
+                >
+                    <input
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        placeholder="Node name"
+                        aria-label={`${label} name`}
+                        list="node-names"
+                        style={{ width: "180px" }}
+                    />
+                    <button type="submit">Add</button>
+                </form>
+
+                {message && <span role="status">{message}</span>}
+            </div>
+        </section>
+    );
+}
+
+function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
+    nodeId: string;
+    onChanged: () => void;
+}) {
+    const node = loadNodes().find(
+        item => item.id === nodeId && item.userId === userId);
+    const [title, setTitle] = useState(node?.title ?? "");
+    const [message, setMessage] = useState<string | null>(null);
+    const { requestDelete, confirmDialog } = useConfirmDelete();
+
+    const back = (
+        <Link to="/nodes" style={linkStyle}>‹ My Nodes</Link>
+    );
+
+    if (!node) {
+        return (
+            <>
+                {back}
+                <p style={muted}>This isn't one of your nodes.</p>
+            </>
+        );
+    }
+
+    // Changes that affect what others see are synced right away.
+    function changedAndSync() {
+        onChanged();
+        if (userId) void autoSync(userId).then(onChanged);
+    }
+
+    if (node.deletedAt) {
+        return (
+            <>
+                {back}
+                <h1>{node.title}</h1>
+                <p style={muted}>
+                    This node is deleted. The nodes and pages around it were kept.
+                </p>
+                <button
+                    type="button"
+                    onClick={() => {
+                        restoreKnowledgeNode(node.id, userId);
+                        // A restored node always comes back private.
+                        if (userId) makeNodePrivate(node.id, userId);
+                        changedAndSync();
+                    }}
+                >
+                    Restore as private
+                </button>
+            </>
+        );
+    }
+
+    const graph = loadGraph(userId);
+    const look = nodeLook(graph, node);
+    const pages = pagesUsingNode(node.id, userId);
+    const isPublic = node.visibility === "public";
+
+    function toggleVisibility() {
+        if (!userId) {
+            setMessage("Sign in to publish.");
+            return;
+        }
+
+        if (isPublic) {
+            const count = makeNodePrivate(node!.id, userId);
+            setMessage(count === 0
+                ? "This node is private."
+                : `This node is private. ${count} ${count === 1 ? "page was" : "pages were"} unpublished.`);
+        } else {
+            publishNode(node!.id, userId);
+            setMessage("This node is in Community.");
+        }
+
+        changedAndSync();
+    }
+
+    return (
+        <>
+            {confirmDialog}
+            {back}
+
+            <datalist id="node-names">
+                {graph.nodes
+                    .filter(item => !item.deletedAt && item.id !== node.id)
+                    .map(item => <option key={item.id} value={item.title} />)}
+            </datalist>
+
+            <h1 style={{ marginBottom: "4px" }}>
+                <NodeMark node={node} graph={graph} />
+                {node.title}
+            </h1>
+            <p style={{ ...muted, marginTop: 0 }}>
+                <ColorDot color={look.topicColor} />
+                Topic: {look.topic.title} · Generation {look.generation}
+            </p>
+
+            <form
+                style={row}
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    const result = renameNode(node.id, title, userId);
+                    setMessage(result ?? "Name saved.");
+                    if (result === null) changedAndSync();
+                }}
+            >
+                <input
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    aria-label="Node name"
+                    style={{ width: "min(320px, 100%)" }}
+                />
+                <button type="submit">Save name</button>
+            </form>
+
+            {node.aliases.length > 0 && (
+                <div style={{ ...row, marginTop: "12px" }}>
+                    <span style={muted}>
+                        Also found by (only you can see these):
+                    </span>
+                    {node.aliases.map(alias => (
+                        <span key={alias} className="task-chip">
+                            {alias}{" "}
+                            <button
+                                type="button"
+                                aria-label={`Remove other name ${alias}`}
+                                onClick={() => {
+                                    removeAlias(node.id, alias, userId);
+                                    changedAndSync();
+                                }}
+                            >
+                                ✕
+                            </button>
+                        </span>
+                    ))}
+                </div>
+            )}
+
+            <div style={{ ...row, marginTop: "20px" }}>
+                <strong>{visibilityText(node)}</strong>
+                <button type="button" onClick={toggleVisibility}>
+                    {isPublic ? "Make private" : "Make public"}
+                </button>
+                {isPublic && (
+                    <Link to={`/community/nodes/${node.id}`} style={linkStyle}>
+                        View in Community
+                    </Link>
+                )}
+            </div>
+            <p style={muted}>
+                {isPublic
+                    ? "Making it private also unpublishes your pages whose only public node is this one."
+                    : "Making it public shows its name, color and connections to your other public nodes. It doesn't publish any page."}
+            </p>
+
+            {message && <p role="status">{message}</p>}
+
+            <hr style={hr} />
+
+            <h3>Color</h3>
+            <div style={{ ...row, gap: "24px" }}>
+                <HueRing
+                    hue={nodeHue(node, look.generation)}
+                    size={140}
+                    onChange={hue => { setNodeColor(node.id, hue, userId); onChanged(); }}
+                />
+                <div>
+                    <p style={muted}>
+                        {node.color === undefined
+                            ? `Using the generation ${look.generation} color.`
+                            : "This node has its own color."}
+                    </p>
+                    {node.color !== undefined && (
+                        <button
+                            type="button"
+                            onClick={() => { setNodeColor(node.id, null, userId); onChanged(); }}
+                        >
+                            Use generation color
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            <hr style={hr} />
+
+            {([
+                ["parent", "Parents", parentsOf(graph, node.id)],
+                ["subnode", "Subnodes", childrenOf(graph, node.id)],
+                ["related", "Related", relatedTo(graph, node.id)],
+            ] as const).map(([relation, label, nodes]) => (
+                <Connections
+                    key={relation}
+                    relation={relation}
+                    label={label}
+                    nodes={nodes}
+                    node={node}
+                    graph={graph}
+                    userId={userId}
+                    onChanged={changedAndSync}
+                />
+            ))}
+
+            <hr style={hr} />
+
+            <h3>Your pages using this node</h3>
+            {pages.length === 0 && <p style={muted}>None yet.</p>}
+            {pages.map(({ page, notebookTitle }) => (
+                <div key={page.id} style={{ padding: "4px 0" }}>
+                    {page.title}
+                    <span style={muted}>
+                        {notebookTitle && ` · ${notebookTitle}`}
+                        {" "}· {page.visibility === "public" ? "Public" : "Private"}
+                    </span>
+                </div>
+            ))}
+
+            <hr style={hr} />
+
+            <button
+                type="button"
+                onClick={() => requestDelete(
+                    `Delete the node "${node.title}"? Connected nodes and pages are kept, and the nodes above and below it stay linked.`,
+                    () => { deleteKnowledgeNode(node.id, userId); changedAndSync(); })}
+            >
+                Delete node
+            </button>
+        </>
+    );
+}
+
+export default function NodesPage({ userId }: NodesPageProps) {
+    const { nodeId } = useParams();
+    // Bumping this redraws the page from local storage.
+    const [, setVersion] = useState(0);
+    const redraw = () => setVersion(version => version + 1);
+
+    // Sync when the screen opens and again when you leave it.
+    useEffect(() => {
+        window.addEventListener(KNOWLEDGE_SYNCED_EVENT, redraw);
+
+        if (userId) void autoSync(userId).then(redraw);
+
+        return () => {
+            window.removeEventListener(KNOWLEDGE_SYNCED_EVENT, redraw);
+            if (userId) void autoSync(userId);
+        };
+    }, [userId]);
+
+    return (
+        <div style={{ display: "flex", height: "100%", minHeight: 0, background: "var(--bg-panel)" }}>
+            <main
+                style={{
+                    flex: 1, minWidth: 0, minHeight: 0,
+                    display: "flex", justifyContent: "center",
+                    padding: "clamp(12px, 4vw, 40px)",
+                    overflowY: "auto", overflowX: "hidden",
+                }}
+            >
+                <div
+                    className="glass-panel"
+                    style={{
+                        width: "95%", maxWidth: "100%", boxSizing: "border-box",
+                        padding: "clamp(16px, 4vw, 48px)",
+                        alignSelf: "flex-start",
+                    }}
+                >
+                    {nodeId
+                        ? <NodeDetail
+                            key={nodeId}
+                            nodeId={nodeId}
+                            userId={userId}
+                            onChanged={redraw}
+                        />
+                        : <NodeList userId={userId} onChanged={redraw} />}
+                </div>
+            </main>
+        </div>
+    );
+}

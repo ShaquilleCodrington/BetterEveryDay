@@ -18,7 +18,7 @@ import {
     collection,
     deleteDoc,
     doc,
-    getDoc,
+    // 2026-11-29
     getDocs,
     query,
     setDoc,
@@ -56,26 +56,24 @@ export const FEEDBACK_SYNCED_EVENT = "feedback-synced";
 // 1. Remove this user's deleted comments and unliked likes from the
 //    shared collections. The deleted record only ever holds this user's
 //    own IDs, because their Snapshot only holds their own items.
+//
+// 2026-11-29 — Only touches documents that are on the board. The rules
+// check the stored document, so asking about or deleting one that isn't
+// there is refused ("Missing or insufficient permissions"), and that
+// stopped the whole board sync. A deleted draft was enough to cause it.
 async function removeDeletedFromShared(
     userId: string,
-    deleted: DeletedItems
+    deleted: DeletedItems,
+    sharedCommentsById: Map<string, Comment>,
+    sharedLikes: CommentLike[]
 ): Promise<void>
 {
     for (const commentId of Object.keys(deleted.comments))
     {
-        const reference =
-            doc(database, COMMENTS_COLLECTION, commentId);
+        // 2026-11-29
+        const data = sharedCommentsById.get(commentId);
 
-        const existing = await getDoc(reference);
-
-        if (!existing.exists())
-        {
-            continue;
-        }
-
-        const data = existing.data() as Comment;
-
-        if (data.userId !== userId)
+        if (!data || data.userId !== userId)
         {
             continue;
         }
@@ -97,14 +95,23 @@ async function removeDeletedFromShared(
             }
         }
 
-        await deleteDoc(reference);
+        // 2026-11-29
+        await deleteDoc(
+            doc(database, COMMENTS_COLLECTION, commentId)
+        );
     }
 
-    for (const likeId of Object.keys(deleted.commentLikes))
+    for (const like of sharedLikes)
     {
-        await deleteDoc(
-            doc(database, LIKES_COLLECTION, likeId)
-        );
+        if (
+            like.userId === userId &&
+            deleted.commentLikes[like.id] !== undefined
+        )
+        {
+            await deleteDoc(
+                doc(database, LIKES_COLLECTION, like.id)
+            );
+        }
     }
 }
 
@@ -119,10 +126,8 @@ export async function syncFeedback(
             ? normalizeDeleted(deletedRecord)
             : emptyDeleted();
 
-    // 1. Deletions first, so they are not pulled back down.
-    await removeDeletedFromShared(userId, deleted);
-
-    // 2. Read the shared board.
+    // 2026-11-29 — The board is read first, so step 1 knows what is on it.
+    // Read the shared board.
     const commentDocuments =
         await getDocs(
             query(
@@ -131,7 +136,8 @@ export async function syncFeedback(
             )
         );
 
-    const sharedComments =
+    // 2026-11-29
+    const boardComments =
         commentDocuments.docs.map(
             (item) => item.data() as Comment
         );
@@ -141,9 +147,33 @@ export async function syncFeedback(
             collection(database, LIKES_COLLECTION)
         );
 
-    const sharedLikes =
+    // 2026-11-29
+    const boardLikes =
         likeDocuments.docs.map(
             (item) => item.data() as CommentLike
+        );
+
+    // 1. Deletions before anything is pushed or merged.
+    await removeDeletedFromShared(
+        userId,
+        deleted,
+        new Map(boardComments.map((comment) => [comment.id, comment] as const)),
+        boardLikes
+    );
+
+    // 2. The board without what was just removed.
+    const sharedComments =
+        boardComments.filter(
+            (comment) =>
+                comment.userId !== userId ||
+                deleted.comments[comment.id] === undefined
+        );
+
+    const sharedLikes =
+        boardLikes.filter(
+            (like) =>
+                like.userId !== userId ||
+                deleted.commentLikes[like.id] === undefined
         );
 
     const sharedCommentsById =

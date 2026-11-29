@@ -47,6 +47,15 @@ import {
     saveCommentLikes,
 } from "../../Features/feedback/storage/commentStorage";
 
+// 2026-11-28
+import {
+    loadNodes, saveNodes,
+    loadLinks, saveLinks,
+    loadNodePages, saveNodePages,
+    loadMentions, saveMentions,
+} from "../../Features/notes/storage/knowledgeStorage";
+import { nodeIdsOnPages } from "../../Features/notes/utils/knowledgeRules";
+
 export interface ReconcileOptions {
     baseline?: unknown;
 }
@@ -157,8 +166,9 @@ function reconcileCollection<T extends { updatedAt?: string }>(
 
             resolvedItems.push(
                 localTime >= cloudTime
-                    ? localItem
-                    : cloudItem
+                    // 2026-11-28
+                    ? keepLatestVisibility(localItem, cloudItem)
+                    : keepLatestVisibility(cloudItem, localItem)
             );
             continue;
         }
@@ -169,6 +179,25 @@ function reconcileCollection<T extends { updatedAt?: string }>(
     }
 
     return resolvedItems;
+}
+
+// 2026-11-28 — When two copies of a record are merged, the newest edit
+// wins, but visibility comes from whichever copy had it set most recently.
+// This stops an edit on a device that is behind from republishing something.
+function keepLatestVisibility<T>(winner: T, other: T): T {
+    type Stamped = { visibility?: string; visibilityChangedAt?: string };
+    const kept = winner as Stamped;
+    const rival = other as Stamped;
+
+    if ((rival.visibilityChangedAt ?? "") <= (kept.visibilityChangedAt ?? "")) {
+        return winner;
+    }
+
+    return {
+        ...winner,
+        visibility: rival.visibility,
+        visibilityChangedAt: rival.visibilityChangedAt,
+    };
 }
 
 const byId = (item: { id: string }) => item.id;
@@ -297,6 +326,39 @@ export function reconcileSnapshots(
                 byId
             ),
 
+        // 2026-11-28 — This user's own knowledge records.
+        knowledgeNodes:
+            reconcileCollection(
+                localSnapshot.knowledgeNodes ?? [],
+                cloudSnapshot.knowledgeNodes ?? [],
+                deleted.knowledgeNodes,
+                byId
+            ),
+
+        knowledgeLinks:
+            reconcileCollection(
+                localSnapshot.knowledgeLinks ?? [],
+                cloudSnapshot.knowledgeLinks ?? [],
+                deleted.knowledgeLinks,
+                byId
+            ),
+
+        knowledgeNodePages:
+            reconcileCollection(
+                localSnapshot.knowledgeNodePages ?? [],
+                cloudSnapshot.knowledgeNodePages ?? [],
+                deleted.knowledgeNodePages,
+                byId
+            ),
+
+        knowledgeMentions:
+            reconcileCollection(
+                localSnapshot.knowledgeMentions ?? [],
+                cloudSnapshot.knowledgeMentions ?? [],
+                deleted.knowledgeMentions,
+                byId
+            ),
+
         // ★★★★★ CHANGED 10/25/2026 ★★★★★ — NEW: save the merged list,
         // minus anything older than the retention period.
         deleted:
@@ -373,7 +435,40 @@ export async function restoreSnapshotToLocalStorage(
             byId
         );
 
-    const restoredNotebooks =
+    // 2026-11-28 — Knowledge records.
+    const restoredNodes =
+        reconcileCollection(
+            loadNodes(),
+            snapshot.knowledgeNodes ?? [],
+            deleted.knowledgeNodes,
+            byId
+        );
+
+    const restoredLinks =
+        reconcileCollection(
+            loadLinks(),
+            snapshot.knowledgeLinks ?? [],
+            deleted.knowledgeLinks,
+            byId
+        );
+
+    const restoredNodePages =
+        reconcileCollection(
+            loadNodePages(),
+            snapshot.knowledgeNodePages ?? [],
+            deleted.knowledgeNodePages,
+            byId
+        );
+
+    const restoredMentions =
+        reconcileCollection(
+            loadMentions(),
+            snapshot.knowledgeMentions ?? [],
+            deleted.knowledgeMentions,
+            byId
+        );
+
+    const mergedNotebooks =
         reconcileCollection(
             currentNotebooks,
             snapshot.notebooks,
@@ -437,7 +532,29 @@ export async function restoreSnapshotToLocalStorage(
             byId
         );
 
+    // 2026-11-28 — A Notebook is merged as a whole, so its nodeIds is
+    // rebuilt from the merged records. updatedAt is left alone.
+    const restoredNotebooks =
+        mergedNotebooks.map(notebook => {
+            const nodeIds =
+                nodeIdsOnPages(
+                    notebook.pageIds,
+                    restoredNodePages,
+                    restoredMentions
+                );
+
+            return nodeIds.length === 0 && notebook.nodeIds === undefined
+                ? notebook
+                : { ...notebook, nodeIds };
+        });
+
     await saveProfile(snapshot.profile);
+
+    // 2026-11-28
+    saveNodes(restoredNodes);
+    saveLinks(restoredLinks);
+    saveNodePages(restoredNodePages);
+    saveMentions(restoredMentions);
 
     saveTasks(
         restoredTasks
@@ -514,6 +631,28 @@ export async function restoreSnapshotToLocalStorage(
 
         // ★★★★★ CHANGED 10/25/2026 ★★★★★ — NEW
         deleted,
+
+        // 2026-11-28
+        knowledgeNodes:
+            restoredNodes.filter(
+                item => item.userId === snapshot.userId
+            ),
+
+        knowledgeLinks:
+            restoredLinks.filter(
+                item => item.userId === snapshot.userId
+            ),
+
+        knowledgeNodePages:
+            restoredNodePages.filter(
+                item => item.userId === snapshot.userId
+            ),
+
+        knowledgeMentions:
+            restoredMentions.filter(
+                item => item.userId === snapshot.userId
+            ),
+
 
         comments:
             restoredComments.filter(

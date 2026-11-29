@@ -5,6 +5,8 @@
 //
 
 import type { ChecklistItem } from "../../Components/Checklist";
+// 2026-11-28
+import type { Task } from "../../Data/tasks";
 
 
     //block types
@@ -40,6 +42,10 @@ import type { ChecklistItem } from "../../Components/Checklist";
         pageIds: string[];
         folderId?: string;
 
+        // 2026-11-28: knowledge nodes that this notebook's pages are
+        // attached to or mention. Rebuilt from those records.
+        nodeIds?: string[];
+
             // Reserved for future notebook settings.
         settings: {};
     }
@@ -60,6 +66,16 @@ import type { ChecklistItem } from "../../Components/Checklist";
 
             // Used for nested pages in a future sprint.
         parentPageId?: string;
+
+        // 2026-11-28: ownership and visibility are always written out.
+        userId: string | null;
+        visibility: Visibility;
+            // When visibility was last set on purpose. Sync compares
+            // this separately, so a later text edit can't undo it.
+        visibilityChangedAt?: string;
+
+        // 2026-11-28: missing = "workspace".
+        contentType?: PageContentType;
  
     }
     
@@ -142,3 +158,71 @@ export type Block =
     | DividerBlock
     | TaskBlock
     | CheckBlock;
+
+    /* =====================================================
+   Knowledge Graph (added 2026-11-28)
+    ===================================================== */
+
+export type Visibility = "private" | "public";
+
+export type PageContentType = "workspace" | "knowledge";
+
+// Identity, ownership and visibility shared by every knowledge record.
+export interface KnowledgeRecord {
+    id: string;
+    userId: string | null;
+    visibility: Visibility;
+    // When visibility was last set on purpose.
+    visibilityChangedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+// A topic. It does not store a notebook, page position or parent,
+// so moving or referencing it never changes its identity.
+export interface KnowledgeNode extends KnowledgeRecord {
+    title: string;
+    aliases: string[];
+
+    // 2026-11-29: a hue (0-359) picked on the color wheel.
+    // Missing = the color set for the node's generation.
+    color?: number;
+
+    // Set when this node was copied from another one. The copy is independent.
+    sourceNodeId?: string;
+
+    // Soft delete. The record is kept so survivors can be found and restored.
+    deletedAt?: string;
+}
+
+// "child-of": fromNodeId is a child of toNodeId.
+export type KnowledgeLinkKind = "child-of" | "related" | "reference";
+
+// One connection, owned by whoever made it.
+export interface KnowledgeLink extends KnowledgeRecord {
+    kind: KnowledgeLinkKind;
+    fromNodeId: string;
+    toNodeId: string;
+}
+
+// Places an existing Page on a node. Many users can add pages to one node.
+export interface KnowledgeNodePage extends KnowledgeRecord {
+    nodeId: string;
+    pageId: string;
+}
+
+// Records where a node is mentioned, so the page can be found and loaded.
+export interface KnowledgeMention extends KnowledgeRecord {
+    nodeId: string;
+    pageId: string;
+    blockId: string;
+}
+
+// Everything needed to display one page without its notebook.
+export interface PageBundle {
+    id: string;        // same as page.id
+    userId: string;
+    page: Page;
+    blocks: Block[];   // in page order
+    tasks: Task[];     // only the tasks this page's task blocks show
+}

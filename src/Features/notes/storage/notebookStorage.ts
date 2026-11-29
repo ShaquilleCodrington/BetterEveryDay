@@ -8,6 +8,9 @@
 
 import type {NotebookFolder, Notebook, Page, Block} from "../types";
 
+// 2026-11-28
+import { upgradePage } from "../utils/knowledgeRules";
+
     //storage keys
 const NOTEBOOK_FOLDERS_KEY = "notes.notebookFolders";
 const NOTEBOOKS_KEY = "notes.notebooks";
@@ -35,15 +38,25 @@ function repairNotebook(
 }
 
 
+// 2026-11-28: also writes userId and visibility onto older pages.
+// updatedAt is not bumped, so this can't override a real edit.
 function repairPage(
-    page: Page
+    page: Page,
+    notebooks: Notebook[]
 ): Page
 {
     const now = new Date().toISOString();
 
-    return {
-        ...page,
+    
+    // 2026-11-28
+    const owner =
+        notebooks.find(
+            (notebook) => notebook.id === page.notebookId
+        )?.userId ?? null;
 
+    return {
+          // 2026-11-28
+        ...upgradePage(page, owner),
         createdAt:
             page.createdAt ?? now,
 
@@ -149,17 +162,26 @@ export function loadPages(): Page[]
 
     let needsRepair = false;
 
+    
+
+    // 2026-11-28
+    const notebooks = loadNotebooks();
+
     const repairedPages =
         pages.map((page) =>
         {
             if (
                 page.createdAt === undefined ||
-                page.updatedAt === undefined
+                // 2026-11-28
+                page.updatedAt === undefined ||
+                page.userId === undefined ||
+                page.visibility === undefined
             )
             {
                 needsRepair = true;
 
-                return repairPage(page);
+                // 2026-11-28
+                return repairPage(page, notebooks);
             }
 
             return page;

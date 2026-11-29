@@ -50,6 +50,8 @@ import { autoSync } from "./Services/Snapshot/syncManager";
 import {
   Routes,
   Route,
+  // 2026-11-29
+  Navigate,
   Outlet,
   useLocation,
   useOutletContext,
@@ -104,9 +106,12 @@ const ProfilePage = lazy(() => import("./pages/ProfilePage"));
 const HelpPage = lazy(() => import("./pages/HelpPage"));
 const JourneyPreview = lazy(() => import("./Features/journey/Utils/JourneyPreview"));
 const CalendarPage = lazy(() => import("./pages/CalendarPage"));
-const FeedbackPage = lazy(() => import("./pages/FeedbackPage"));
+// 2026-11-29
 const DeletedPage = lazy(() => import("./pages/DeletedPage"));
 const ResearchPage = lazy(() => import("./pages/ResearchPage"));
+// 2026-11-29
+const CommunityPage = lazy(() => import("./pages/CommunityPage"));
+const NodesPage = lazy(() => import("./pages/NodesPage.tsx"));
 
 // 2026-11-14 — The landing page is JavaScript maintained in the website submodule.
 const LandingPage = lazy(
@@ -235,13 +240,23 @@ function MainApplication({
         <Route path="/invoice" element={<InvoicePage />} />
         <Route path="/calendar" element={<CalendarRoute />} />
 
+        {/* 2026-11-29: the Feedback Board is now the first Community page. */}
+        <Route path="/feedback" element={<Navigate to="/community" replace />} />
+
+        {/* 2026-11-29: your own nodes. */}
         <Route
-          path="/feedback"
+          path="/nodes/:nodeId?"
+          element={<NodesPage userId={currentUser?.uid ?? null} />}
+        />
+
+        {/* 2026-11-29: also matches /community/nodes/<node>... */}
+        <Route
+          path="/community/*"
           element={
             currentUser ? (
-              <FeedbackPage userId={currentUser.uid} />
+              <CommunityPage userId={currentUser.uid} />
             ) : (
-              <div>Sign in to access Community Feedback.</div>
+              <div>Sign in to access the Community.</div>
             )
           }
         />

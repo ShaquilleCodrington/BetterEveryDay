@@ -1,0 +1,108 @@
+// ======================================================
+// communityStorage.ts          (added 2026-11-29)
+// ------------------------------------------------------
+// Storage for the Community feature.
+//
+// This device's copy of the shared community space. It holds
+// public content only, is replaced on every sync
+// (knowledgeSync.ts), and is the only thing community screens
+// read. Nothing here reads your private notes.
+// ======================================================
+
+import type {
+    KnowledgeLink,
+    KnowledgeMention,
+    KnowledgeNode,
+    KnowledgeNodePage,
+    PageBundle,
+} from "../../notes/types";
+import { visibleGraph } from "../../notes/utils/knowledgeRules";
+
+    //storage key
+const COMMUNITY_KEY = "knowledge.community";
+
+export interface CommunityData {
+    nodes: KnowledgeNode[];
+    links: KnowledgeLink[];
+    nodePages: KnowledgeNodePage[];
+    mentions: KnowledgeMention[];
+    pages: PageBundle[];
+}
+
+export function loadCommunity(): CommunityData {
+    const data = localStorage.getItem(COMMUNITY_KEY);
+
+    return data
+        ? (JSON.parse(data) as CommunityData)
+        : { nodes: [], links: [], nodePages: [], mentions: [], pages: [] };
+}
+
+export function saveCommunity(data: CommunityData): void {
+    localStorage.setItem(COMMUNITY_KEY, JSON.stringify(data));
+}
+
+// The pages attached to, or mentioning, one node.
+function bundlesFor(
+    community: CommunityData,
+    items: { nodeId: string; pageId: string }[],
+    nodeId: string,
+): PageBundle[] {
+    const ids = new Set(items
+        .filter(item => item.nodeId === nodeId)
+        .map(item => item.pageId));
+
+    return community.pages
+        .filter(bundle => ids.has(bundle.id))
+        .sort((a, b) => a.page.createdAt.localeCompare(b.page.createdAt));
+}
+
+// Every node that isn't deleted, by title, with its number of pages.
+export function listCommunityNodes() {
+    const community = loadCommunity();
+
+    return community.nodes
+        .filter(node => !node.deletedAt)
+        .map(node => ({
+            node,
+            pageCount: bundlesFor(community, community.nodePages, node.id).length,
+        }))
+        .sort((a, b) => a.node.title.localeCompare(b.node.title));
+}
+
+// Everything on one node's screen, loaded by the node's ID.
+export function loadCommunityNode(nodeId: string) {
+    const community = loadCommunity();
+    const node = community.nodes.find(item => item.id === nodeId);
+
+    if (!node) return null;
+
+    const pages = bundlesFor(community, community.nodePages, nodeId);
+    const mentionedOn = bundlesFor(community, community.mentions, nodeId);
+
+    // Other nodes only, and never deleted ones.
+    const nodesWithIds = (ids: string[]) => {
+        const wanted = new Set(ids);
+        return community.nodes.filter(
+            item => item.id !== nodeId && !item.deletedAt && wanted.has(item.id));
+    };
+
+    const pageIds = new Set(pages.map(bundle => bundle.id));
+    const mentioningIds = new Set(mentionedOn.map(bundle => bundle.id));
+
+    return {
+        node,
+        pages,
+        mentionedOn,
+        // Nodes mentioned by the pages on this node.
+        linksTo: nodesWithIds(community.mentions
+            .filter(item => pageIds.has(item.pageId))
+            .map(item => item.nodeId)),
+        // Nodes whose pages mention this one.
+        backlinkNodes: nodesWithIds(community.nodePages
+            .filter(item => mentioningIds.has(item.pageId))
+            .map(item => item.nodeId)),
+        // Pass to parentsOf, childrenOf and relatedTo.
+        graph: visibleGraph(
+            { nodes: community.nodes, links: community.links }, null),
+    };
+}

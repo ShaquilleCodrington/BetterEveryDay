@@ -3,6 +3,8 @@ import { useState} from "react";
 import NotebookBrowser from "../Features/notes/browser/NotebookBrowser";
 import BlockList from "../Features/notes/editor/BlockList";
 import CreateTaskPopup from "../Components/CreateTaskPopup";
+// 2026-11-29
+import NodeButtons from "../Components/NodeButtons";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 import Tooltip from "../Components/Tooltip";
 import { NotebookTabs, PanelLeft } from "lucide-react";
@@ -61,6 +63,14 @@ export default function NotesPage({
 
     handleCanvasClick,
     handleInsertTaskBlock,
+
+    // 2026-11-28
+    handlePageEditEnd,
+    handleTogglePageVisibility,
+    // 2026-11-29
+    handleAddSubnode,
+    handleRemoveSubnode,
+    handleInsertNodeBlock,
     handleCreateTask,
 
     handleCreateFolder,
@@ -371,6 +381,12 @@ const notebookBrowserBasis = "22%";
                                     </div>
                                 )}
                             </div>
+
+                            {/* 2026-11-29: NODE BUTTONS */}
+                            <NodeButtons
+                                userId={selectedPage?.userId ?? null}
+                                onAddNode={handleInsertNodeBlock}
+                            />
                         </div>
 
                         <hr style={{ margin: "40px 0" }} />
@@ -397,6 +413,12 @@ const notebookBrowserBasis = "22%";
                                 onEditTask={handleEditTask}
                                 onDeleteTask={handleDeleteTask}
                                 focusedBlockId={focusedBlockId}
+                                // 2026-11-28
+                                onEditEnd={handlePageEditEnd}
+                                onToggleVisibility={handleTogglePageVisibility}
+                                // 2026-11-29
+                                onAddSubnode={handleAddSubnode}
+                                onRemoveSubnode={handleRemoveSubnode}
                             />
                         </div>
                     </div>

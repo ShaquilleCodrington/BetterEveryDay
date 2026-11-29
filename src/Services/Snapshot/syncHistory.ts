@@ -38,6 +38,11 @@ const COLLECTIONS: {
     { key: "invoices", getId: item => item.id },
     { key: "comments", getId: item => item.id },
     { key: "commentLikes", getId: item => item.id },
+    // 2026-11-28
+    { key: "knowledgeNodes", getId: item => item.id },
+    { key: "knowledgeLinks", getId: item => item.id },
+    { key: "knowledgeNodePages", getId: item => item.id },
+    { key: "knowledgeMentions", getId: item => item.id },
 ];
 
 export interface HistorySummary {
@@ -249,7 +254,20 @@ export function applyItems(
                 continue;
             }
 
-            added.push(entry.item);
+            // 2026-11-28: restored content never comes back public.
+            // It has to be published again.
+            const item = entry.item as { visibility?: string };
+
+            added.push(
+                item.visibility === "public"
+                    ? {
+                        ...item,
+                        visibility: "private",
+                        visibilityChangedAt: new Date().toISOString(),
+                        updatedAt: new Date().toISOString(),
+                    }
+                    : item
+            );
             delete deleted[key][entry.id];
         }
 

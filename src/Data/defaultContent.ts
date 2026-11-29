@@ -272,10 +272,13 @@ export function createDefaultPage(
     id: string,
     notebookId: string,
     title: string,
-    blockIds: string[]
+    blockIds: string[],
+    // 2026-11-28
+    userId: string | null
 ): Page {
     const { page } =
-        createPage(notebookId, title);
+        // 2026-11-28
+        createPage(notebookId, userId, title);
 
     return {
         ...page,
@@ -482,7 +485,9 @@ function saveNotebookExperience(
                 experience.pageId,
                 experience.notebookId,
                 experience.pageTitle,
-                experience.blocks.map(block => block.id)
+                // 2026-11-28
+                experience.blocks.map(block => block.id),
+                userId
             ),
         ]
     );

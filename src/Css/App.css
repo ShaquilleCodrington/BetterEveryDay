@@ -152,6 +152,31 @@
 
 .sidebar-btn:active { transform: none; }
 
+/* 2026-11-29: no link underlines in the sidebar */
+.sidebar a { text-decoration: none; }
+
+/* 2026-11-29: the page you're on */
+.sidebar a.active .sidebar-btn {
+  color: rgba(230, 242, 255, 0.97);
+  background: var(--accent-sidebar-btn-hover-bg);
+  border-color: var(--accent-sidebar-btn-hover-border);
+}
+
+/* 2026-11-29: Community section tabs */
+.community-tab {
+  padding: 8px 14px;
+  color: rgba(220, 235, 255, 0.75);
+  text-decoration: none;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sidebar-btn);
+}
+
+.community-tab.active {
+  color: #fff;
+  background: var(--bg-btn-primary);
+  border-color: var(--border-btn-primary);
+}
+
 /* ── Main Content ───────────────────────────────────────────────────────── */
 .main-content {
   position:relative;

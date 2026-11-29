@@ -12,9 +12,14 @@ import {
 import {
   loadNotebooks,
   saveNotebooks,
+  // 2026-11-28
+  loadPages,
+  savePages,
   loadNotebookFolders,
   saveNotebookFolders,
 } from "../Features/notes/storage/notebookStorage";
+// 2026-11-28
+import { claimGuestKnowledge } from "../Features/notes/storage/knowledgeStorage";
 
 import {
   loadJourneys,
@@ -361,7 +366,8 @@ export default function ProfilePage() {
     // 2026-08-23 — Migrate legacy guest-owned data to the
     // authenticated user's Firebase UID.
     //
-    // Pages and blocks are intentionally excluded for now.
+    // 2026-11-28: pages and knowledge records now have their own owner,
+    // so they are migrated too. Blocks have no owner.
     // ======================================================
 
     const tasks = loadTasks();
@@ -389,6 +395,20 @@ export default function ProfilePage() {
     );
 
     saveNotebooks(migratedNotebooks);
+
+    // 2026-11-28
+    savePages(
+      loadPages().map((page) =>
+        page.userId === null
+          ? {
+              ...page,
+              userId,
+            }
+          : page
+      )
+    );
+
+    claimGuestKnowledge(userId);
 
     const notebookFolders = loadNotebookFolders();
 

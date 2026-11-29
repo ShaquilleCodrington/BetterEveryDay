@@ -9,11 +9,23 @@ import {
     savePages,  loadBlocks,  saveBlocks,
     loadNotebookFolders, saveNotebookFolders,
 } from "../storage/notebookStorage";
+// 2026-11-28
+import {
+    loadNodePages, loadMentions, syncPageMentions,
+    publishPageFromEditor, unpublishPage,
+    // 2026-11-29
+    addSubnode,
+    deleteLink,
+} from "../storage/knowledgeStorage";
+import { autoSync } from "../../../Services/Snapshot/syncManager";
+import { nodeIdsOnPages } from "../utils/knowledgeRules";
 
 import { loadTasks, saveTasks } from "../../../Data/taskStorage";
 
 import {
     createNotebook,  createPage,
+    // 2026-11-29
+    createEmptyBlock,
 } from "../utils/NotesFactory";
 
 import { deleteSession } from "../../journey/Storage/sessionStorage";
@@ -294,7 +306,11 @@ export function useNotesPageFunctions({
     // 2026-11-10: now delegates the append/save to handleAddNotebook
     function handleCreateNotebook()
     {
-        const notebook = createNotebook();
+        // 2026-11-28: the notebook is owned by the signed-in user.
+        const notebook = createNotebook(
+            undefined,
+            currentUser?.uid ?? null
+        );
 
         const notebookToAdd: Notebook = selectedFolderId
             ? { ...notebook, folderId: selectedFolderId }
@@ -385,8 +401,12 @@ export function useNotesPageFunctions({
         notebookId: string
     )
     {
+        // 2026-11-28: the page takes its notebook's owner.
         const { page, block } =
-            createPage(notebookId);
+            createPage(
+                notebookId,
+                notebooks.find((item) => item.id === notebookId)?.userId ?? null
+            );
 
         const updatedPages = [
             ...pages,
@@ -525,11 +545,21 @@ export function useNotesPageFunctions({
      const updatedAt =
             new Date().toISOString();
             
-    const updatedNotebooks = notebooks.map((notebook) => ({
-        ...notebook,
-        pageIds: notebook.pageIds.filter((id) => id !== pageId),
-        updatedAt,
-    }));
+    // 2026-11-28: nodeIds follows the pages that are left.
+    const nodePages = loadNodePages();
+    const mentions = loadMentions();
+
+    const updatedNotebooks = notebooks.map((notebook) => {
+        const pageIds =
+            notebook.pageIds.filter((id) => id !== pageId);
+
+        return {
+            ...notebook,
+            pageIds,
+            nodeIds: nodeIdsOnPages(pageIds, nodePages, mentions),
+            updatedAt,
+        };
+    });
 
     setNotebooks(updatedNotebooks);
     saveNotebooks(updatedNotebooks);
@@ -1260,6 +1290,52 @@ export function useNotesPageFunctions({
     // Task Actions
     // ==================================================
 
+    // 2026-11-29: puts [[Name]] on the open page as its own block, which
+    // makes or reuses the node exactly as typing it does.
+    function handleInsertNodeBlock(title: string): string | null
+    {
+        if (!selectedPage)
+        {
+            return "Open a page first.";
+        }
+
+        const name = title.trim();
+
+        if (name === "" || /[\[\]]/.test(name))
+        {
+            return "Type a node name without [ or ].";
+        }
+
+        const now = new Date().toISOString();
+
+        const nodeBlock: Block =
+        {
+            ...createEmptyBlock(selectedPage.id),
+            type: "text",
+            content: `[[${name}]]`,
+        };
+
+        const updatedBlocks = [...blocks, nodeBlock];
+
+        setBlocks(updatedBlocks);
+        saveBlocks(updatedBlocks);
+
+        savePages(pages.map((page) =>
+            page.id === selectedPage.id
+                ? {
+                    ...page,
+                    blockIds: [...page.blockIds, nodeBlock.id],
+                    updatedAt: now,
+                }
+                : page
+        ));
+
+        syncPageMentions(selectedPage.id, currentUser?.uid ?? null);
+        afterNodeChange();
+
+        return null;
+    }
+
     function handleEditTask(
         updatedTask: Task
     )
@@ -1317,6 +1393,95 @@ export function useNotesPageFunctions({
 
 
     // ==================================================
+    // Knowledge Actions (2026-11-28)
+    // ==================================================
+
+    // Runs when you leave a block: turns [[ ]] into node mentions.
+    function handlePageEditEnd()
+    {
+        if (
+            selectedPageId &&
+            syncPageMentions(selectedPageId, currentUser?.uid ?? null)
+        )
+        {
+            reloadData();
+        }
+    }
+
+    // 2026-11-29: subnodes of the open page's node.
+    function afterNodeChange()
+    {
+        reloadData();
+
+        if (currentUser?.uid)
+        {
+            void autoSync(currentUser.uid).then(reloadData);
+        }
+    }
+
+    function handleAddSubnode(title: string): string | null
+    {
+        if (!selectedPageId)
+        {
+            return "Page not found.";
+        }
+
+        const message =
+            addSubnode(selectedPageId, title, currentUser?.uid ?? null);
+
+        afterNodeChange();
+
+        return message;
+    }
+
+    function handleRemoveSubnode(linkId: string)
+    {
+        deleteLink(linkId, currentUser?.uid ?? null);
+
+        afterNodeChange();
+    }
+
+    // Returns a message if the change couldn't be made.
+    function handleTogglePageVisibility(): string | null
+    {
+        const userId = currentUser?.uid;
+
+        if (!userId)
+        {
+            return "Sign in to publish.";
+        }
+
+        // Read storage, not state, for the current visibility.
+        const page =
+            loadPages().find(
+                (item) => item.id === selectedPageId
+            );
+
+        if (!page)
+        {
+            return "Page not found.";
+        }
+
+        let message: string | null = null;
+
+        if (page.visibility === "public")
+        {
+            unpublishPage(page.id, userId);
+        }
+        else
+        {
+            message = publishPageFromEditor(page.id, userId);
+        }
+
+        reloadData();
+
+        // Update the shared copy now instead of waiting.
+        void autoSync(userId).then(reloadData);
+
+        return message;
+    }
+
+    // ==================================================
     // Return
     // ==================================================
 
@@ -1357,6 +1522,8 @@ export function useNotesPageFunctions({
         handleCreateBlockAtEnd,
         handleCanvasClick,
         handleInsertTaskBlock,
+        // 2026-11-29
+        handleInsertNodeBlock,
 
         handleEditTask,
         handleDeleteTask,
@@ -1364,6 +1531,13 @@ export function useNotesPageFunctions({
         handleCreateTask,
 
         reloadData,
+
+        // 2026-11-28
+        handlePageEditEnd,
+        handleTogglePageVisibility,
+        // 2026-11-29
+        handleAddSubnode,
+        handleRemoveSubnode,
 
         selectedFolderId,
         handleSelectedFolder,

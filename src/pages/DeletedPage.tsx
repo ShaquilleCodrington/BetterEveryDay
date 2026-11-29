@@ -47,6 +47,9 @@ const GROUP_ORDER: { key: string; label: string }[] = [
     { key: "invoices", label: "Invoices" },
     { key: "comments", label: "Comments" },
     { key: "commentLikes", label: "Comment likes" },
+    // 2026-11-28
+    { key: "knowledgeLinks", label: "Knowledge links" },
+    { key: "knowledgeNodePages", label: "Pages on nodes" },
 ];
 
 // Best available name for an item. Falls back to its ID.

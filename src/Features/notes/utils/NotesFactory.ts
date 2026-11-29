@@ -31,6 +31,7 @@ import type { Notebook, Page, EmptyBlock } from "../types";
 
             //page
             export function createPage( notebookId: string,
+                userId: string | null,
                 title = "Untitled Page"
             )
             {
@@ -47,7 +48,10 @@ import type { Notebook, Page, EmptyBlock } from "../types";
                     updatedAt: now,
 
                     title,
-                    blockIds: [],
+                    blockIds: [], 
+                    // 2026-11-28
+                    userId,
+                    visibility: "private",
                 };
 
                 const emptyBlock = createEmptyBlock(pageId);

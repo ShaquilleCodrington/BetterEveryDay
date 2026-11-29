@@ -13,6 +13,9 @@ import {
 // 11/05/2026 — Feedback board sync (shared Firestore collections).
 import { syncFeedback } from "./feedbackSync";
 
+// 2026-11-28 — Shared community space for public knowledge content.
+import { syncKnowledge } from "./knowledgeSync";
+
 import {
     applyItems,
     getHistorySnapshot,
@@ -304,6 +307,20 @@ export async function sync(
     } catch (error) {
         console.error(
             "[sync] Feedback board sync failed, will catch up on the next one:",
+            error
+        );
+    }
+
+    // 2026-11-28 — Runs only after the personal sync succeeded, so it
+    // works from the merged data.
+    try {
+        await syncKnowledge(
+            userId,
+            snapshot?.deleted
+        );
+    } catch (error) {
+        console.error(
+            "[sync] Community sync failed, will catch up on the next one:",
             error
         );
     }
