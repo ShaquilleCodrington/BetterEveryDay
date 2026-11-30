@@ -1,0 +1,64 @@
+/* =========================================================
+   HoverPreview.css             (added 2026-11-30)
+   ---------------------------------------------------------
+   The hover preview card (HoverPreview.tsx). Kept out of
+   App.css.
+   ========================================================= */
+
+/* ── 2026-11-30: Hover preview (HoverPreview.tsx) ────────────────────────── */
+.hover-preview-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Touch screens: the small button after the link. */
+.hover-preview-touch {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.hover-preview-card {
+  position: fixed;
+  z-index: 280;
+  display: flex;
+  flex-direction: column;
+  background: rgb(12, 8, 32);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  animation: popover-in 0.12s ease;
+}
+
+.hover-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.hover-preview-bar strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hover-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  overscroll-behavior: contain;
+}
+
+/* The letter-size sheet, scaled to fit the card. */
+.hover-preview-body .doc-sheets {
+  zoom: 0.42;
+}

@@ -106,8 +106,11 @@ export default function CheckList(
             `${inputElement.scrollHeight}px`;
     }
 
+    // 2026-11-30: atStart puts the cursor at the beginning (used
+    // after Enter splits an item); otherwise it goes to the end.
     function focusItem(
-        itemId: string
+        itemId: string,
+        atStart = false
     )
     {
         const inputElement =
@@ -120,12 +123,12 @@ export default function CheckList(
 
         inputElement.focus();
 
-        const length =
-            inputElement.value.length;
+        const position =
+            atStart ? 0 : inputElement.value.length;
 
         inputElement.setSelectionRange(
-            length,
-            length
+            position,
+            position
         );
     }
 
@@ -187,24 +190,36 @@ export default function CheckList(
     // Create New Item
     // ==================================================
 
+    // 2026-11-30: Enter splits the item at the cursor, like a
+    // word processor. Text before the cursor stays; text after it
+    // (and any selected text is dropped) moves into the new item.
     function handleCreateItemAfter(
-        itemId: string
+        itemId: string,
+        splitStart: number,
+        splitEnd: number
     )
     {
-        const newItem: ChecklistItem =
-        {
-            id: crypto.randomUUID(),
-            text: "",
-            checked: false,
-        };
-
         const currentIndex =
             items.findIndex(
                 (item) => item.id === itemId
             );
 
+        const current = items[currentIndex];
+
+        const newItem: ChecklistItem =
+        {
+            id: crypto.randomUUID(),
+            text: current.text.slice(splitEnd),
+            checked: false,
+        };
+
         const updatedItems =
             [...items];
+
+        updatedItems[currentIndex] = {
+            ...current,
+            text: current.text.slice(0, splitStart),
+        };
 
         updatedItems.splice(
             currentIndex + 1,
@@ -218,7 +233,9 @@ export default function CheckList(
         // actually mounted, so it's deferred a tick.
         requestAnimationFrame(() =>
         {
-            focusItem(newItem.id);
+            focusItem(newItem.id, true);
+            autoResize(itemId);
+            autoResize(newItem.id);
         });
     }
 
@@ -281,7 +298,12 @@ export default function CheckList(
         {
             event.preventDefault();
 
-            handleCreateItemAfter(item.id);
+            // 2026-11-30: split where the cursor is.
+            handleCreateItemAfter(
+                item.id,
+                event.currentTarget.selectionStart,
+                event.currentTarget.selectionEnd
+            );
 
             return;
         }

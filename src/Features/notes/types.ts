@@ -80,6 +80,20 @@ import type { Task } from "../../Data/tasks";
     }
     
 
+    // 2026-11-30: right-click formatting for a whole block.
+    // A block has no format until something is changed; each
+    // field is only present once it differs from the default
+    // for that block type. Font IDs are in DOCUMENT_FONTS
+    // (Features/document/documentFonts.ts); size is in points.
+    export interface BlockFormat
+    {
+        font?: string;
+        size?: number;
+        bold?: boolean;
+        italic?: boolean;
+        underline?: boolean;
+    }
+
     //Shared block fields
 
     interface BaseBlock
@@ -91,6 +105,9 @@ import type { Task } from "../../Data/tasks";
        
         createdAt: string;
         updatedAt: string;
+
+        // 2026-11-30: missing = default formatting.
+        format?: BlockFormat;
     }
 
     //block Content

@@ -36,6 +36,8 @@ interface JourneyBrowserProps
     selectedPageId: string | null;
 
     onCreateJourney: () => void;
+    // 2026-11-30: "+ New Journey" inside an open folder.
+    onCreateJourneyInFolder: (folderId: string) => void;
     onSelectedJourney: (journeyId: string) => void;
 
     onSelectedFolder: (folderId: string | null) => void;
@@ -88,6 +90,7 @@ export default function JourneyBrowser(
     selectedPageId,
 
     onCreateJourney,
+    onCreateJourneyInFolder,
     onSelectedJourney,
 
     onSelectedFolder,
@@ -778,17 +781,39 @@ const looseJourneys =
                 marginLeft:"18px",
             }}
         >
+            {/* 2026-11-30: New Journey sits beside Add Existing Journey. */}
+            <div
+                style={{
+                    display:"flex",
+                    gap:"8px",
+                    flexWrap:"wrap",
+                    marginBottom:"10px",
+                }}
+            >
+            <Tooltip text="Start a new journey inside this folder">
+            <button
+    onClick={() =>
+        onCreateJourneyInFolder(folder.id)
+    }
+    style={{
+        padding:"6px 10px",
+    }}
+>
+    + New Journey
+</button>
+            </Tooltip>
+
             <button
     onClick={() =>
         setShowAddExistingPopup(true)
     }
     style={{
-        marginBottom:"10px",
         padding:"6px 10px",
     }}
 >
     + Add Existing Journey
 </button>
+            </div>
 
 
 {

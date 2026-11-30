@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { Journey } from "../Features/journey/types";
 import CreateTaskPopup from "../Components/CreateTaskPopup";
@@ -24,7 +24,18 @@ import StartSessionPopup from "../Features/journey/Session/StartSessionPopup";
 import JourneyOverview from "../Features/journey/Utils/JourneyOverview";
 // 2026-11-29: useLocation added.
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Road, PanelLeft } from "lucide-react";
+import { Road, PanelLeft,
+    // 2026-11-30
+    FileText,
+} from "lucide-react";
+// 2026-11-30
+import ResizeDivider from "../Components/ResizeDivider";
+// 2026-11-30: view as me / others, collapsible sections
+import ViewAsToggle, { type ViewAs } from "../Components/ViewAsToggle";
+import CollapsibleDivider from "../Components/CollapsibleDivider";
+import { useStoredFlag } from "../Data/useStoredFlag";
+import { useStoredSize } from "../Data/useStoredSize";
+import { useResearchMobile } from "../Features/research/researchStorage";
 import
 {
     type JourneySession, 
@@ -43,6 +54,9 @@ import
 }
 from "../Features/journey/Storage/sessionStorage";
 import { useAuthConnector } from "../Services/firebase/connector";
+
+// 2026-11-30: document preview and PDF export, loaded when opened.
+const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
 
 export default function JourneyPage()
 {
@@ -100,6 +114,8 @@ export default function JourneyPage()
 
     handlePageTitleChange,
     handleUpdateBlock,
+    // 2026-11-30
+    handleFormatBlock,
     handleConvertBlock,
     handleCreateBlockAfter,
     handleDeleteBlock,
@@ -169,15 +185,21 @@ export default function JourneyPage()
     // CREATE JOURNEY
     // ======================================================
 
-    function handleCreateJourney()
+    // 2026-11-30: optional folderId — the "+ New Journey" button
+    // inside a folder files the new journey's notebook there.
+    function handleCreateJourney(folderId?: string)
     {
         const userId = currentUser?.uid ?? null;
 
         const {
             journey,
-            notebook,
+            notebook: createdNotebook,
         } =
             createJourney(userId);
+
+        const notebook = folderId
+            ? { ...createdNotebook, folderId }
+            : createdNotebook;
 
 
 
@@ -206,6 +228,22 @@ export default function JourneyPage()
         setSelectedJourneyId(
             journey.journeyId
         );
+    }
+
+    // ======================================================
+    // CREATE FOLDER
+    // ======================================================
+
+    // 2026-11-30: the folder is made with a starter Journey (which
+    // hosts its own notebook) by the Notebook hook. Journey reloads
+    // its list and opens the starter journey's first page.
+    function handleCreateFolderWithStarter()
+    {
+        const created = handleCreateFolder("journey");
+
+        setJourneys(loadJourneys());
+        setSelectedJourneyId(created.journeyId);
+        setSelectedPageId(created.pageId);
     }
 
 
@@ -607,6 +645,32 @@ const [journeyBrowserCollapsed, setJourneyBrowserCollapsed] =
 
 
 const journeyBrowserBasis = "22%";
+
+// 2026-11-30: drag-to-resize for the Journeys panel (desktop only).
+// Until it is resized, the panel keeps its existing 22% / 320px.
+// The panel is positioned from the page container's edge, so its
+// width adds the container padding to line up with the divider.
+const journeyBrowserRef = useRef<HTMLDivElement>(null);
+const journeyBrowserWidth = useStoredSize("layout.journeyBrowserWidth", 220, 640);
+const isMobile = useResearchMobile();
+const journeyBrowserResized =
+    !isMobile && journeyBrowserWidth.size !== null;
+
+// 2026-11-30: the document preview beside the editor. Its divider
+// resizes the editor (desktop); on a phone the preview covers it.
+const [previewOpen, setPreviewOpen] = useState(false);
+const editorRef = useRef<HTMLElement>(null);
+const editorWidth = useStoredSize("layout.previewEditorWidth", 320, 1600);
+const showPreview = previewOpen && !!selectedPage;
+
+// 2026-11-30: "Others" hides the session area, page tools and node
+// bar; the text stays editable. The two dividers collapse the
+// session area and the page tools, remembered on this device.
+const [viewAs, setViewAs] = useState<ViewAs>("me");
+const [sessionCollapsed, toggleSession] = useStoredFlag("layout.journeySessionCollapsed");
+const [toolsCollapsed, toggleTools] = useStoredFlag("layout.journeyToolsCollapsed");
+const editorResized =
+    showPreview && !isMobile && editorWidth.size !== null;
     // ======================================================
     // RENDER
     // ======================================================
@@ -624,11 +688,21 @@ const journeyBrowserBasis = "22%";
         >
 
     {!journeyBrowserCollapsed && (
+        <>
         <div
+            ref={journeyBrowserRef}
             style={{
-                flex: `0 0 ${journeyBrowserBasis}`,
+                // 2026-11-30: the resized width, once there is one.
+                flex: `0 0 ${
+                    journeyBrowserResized
+                        ? `${journeyBrowserWidth.size}px`
+                        : journeyBrowserBasis
+                }`,
                 minWidth: 0,
                 overflow: "hidden",
+                ...(journeyBrowserResized
+                    ? { ["--browser-panel-width" as string]: `calc(${journeyBrowserWidth.size}px + var(--page-padding))` }
+                    : {}),
             }}
         >
 
@@ -644,7 +718,13 @@ const journeyBrowserBasis = "22%";
     selectedPageId={selectedPageId}
 
 
+    // 2026-11-30: wrapped so the click event isn't passed as a folderId.
     onCreateJourney={
+        () => handleCreateJourney()
+    }
+
+    // 2026-11-30
+    onCreateJourneyInFolder={
         handleCreateJourney
     }
 
@@ -658,8 +738,9 @@ const journeyBrowserBasis = "22%";
     }
     onRemoveNotebookFromFolder={handleRemoveNotebookFromFolder}
 
+    // 2026-11-30
     onCreateFolder={
-        handleCreateFolder
+        handleCreateFolderWithStarter
     }
 
     onDeleteFolder={
@@ -703,12 +784,26 @@ const journeyBrowserBasis = "22%";
 
 />
 </div >
+
+    {/* 2026-11-30 */}
+    {!isMobile && (
+        <ResizeDivider
+            targetRef={journeyBrowserRef}
+            size={journeyBrowserWidth.size}
+            onResize={journeyBrowserWidth.setSize}
+            onResizeEnd={journeyBrowserWidth.saveSize}
+            label="Resize journeys panel"
+        />
+    )}
+    </>
 )}
 
 
             <main 
+                // 2026-11-30: resized by the preview's divider.
+                ref={editorRef}
                 style={{
-                    flex:1,
+                    flex: editorResized ? `0 0 ${editorWidth.size}px` : 1,
                     minWidth: 0,
                     minHeight: 0,
                     display:"flex",
@@ -765,6 +860,11 @@ const journeyBrowserBasis = "22%";
                                     )}
                                 </button>
                             </Tooltip>
+
+                            {/* 2026-11-30 */}
+                            <div style={{ marginLeft: "auto" }}>
+                                <ViewAsToggle value={viewAs} onChange={setViewAs} />
+                            </div>
                                         </div>
 
                         {/* PAGE TITLE */}
@@ -789,6 +889,11 @@ const journeyBrowserBasis = "22%";
                 }}
             />
 
+                        {/* 2026-11-30: the session area, collapsible. */}
+                        {viewAs === "me" && (
+                        <>
+                        {!sessionCollapsed && (
+                        <>
                         {/* SESSION META */}
 
                         <div
@@ -967,6 +1072,16 @@ const journeyBrowserBasis = "22%";
                             </div>
                             )
                             }
+                        </>
+                        )}
+
+                        <CollapsibleDivider
+                            label="Session"
+                            collapsed={sessionCollapsed}
+                            onToggle={toggleSession}
+                        />
+                        </>
+                        )}
                                                {
                             showSessionPopup &&
                             (
@@ -1030,12 +1145,15 @@ const journeyBrowserBasis = "22%";
                                 />
                             )
                         }
+                        {/* 2026-11-30: the page tools, collapsible. */}
+                        {viewAs === "me" && (
+                        <>
+                        {!toolsCollapsed && (
                         <div
                             style={{
                                 display: "flex",
                                 flexWrap: "wrap",
                                 gap: "10px",
-                                marginTop: "20px",
                                 alignItems: "flex-start",
                             }}
                         >
@@ -1180,15 +1298,30 @@ const journeyBrowserBasis = "22%";
                             userId={selectedPage?.userId ?? null}
                             onAddNode={handleInsertNodeBlock}
                         />
+
+                        {/* 2026-11-30: DOCUMENT PREVIEW */}
+                        <Tooltip text="See this page as a document, then save it as a PDF or print it">
+                            <button
+                                onClick={() => setPreviewOpen(open => !open)}
+                                aria-pressed={previewOpen}
+                                className={previewOpen ? "btn-primary" : undefined}
+                                style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: "6px" }}
+                            >
+                                <FileText size={16} aria-hidden="true" />
+                                {previewOpen ? "Close Preview" : "Preview & Export"}
+                            </button>
+                        </Tooltip>
                             </div>
+                        )}
 
-
-
-            <hr
-                style={{
-                    margin:"40px 0"
-                }}
+            {/* 2026-11-30: was a plain <hr>; now collapses the tools. */}
+            <CollapsibleDivider
+                label="Page tools"
+                collapsed={toolsCollapsed}
+                onToggle={toggleTools}
             />
+                        </>
+                        )}
 
                 {/* BLOCK EDITOR */}
             <div
@@ -1219,6 +1352,9 @@ const journeyBrowserBasis = "22%";
                 // 2026-11-29
                 onAddSubnode={handleAddSubnode}
                 onRemoveSubnode={handleRemoveSubnode}
+                // 2026-11-30
+                onFormatBlock={handleFormatBlock}
+                showNodeBar={viewAs === "me"}
 
             />
             </div>
@@ -1263,6 +1399,32 @@ selectedJourneyId
 }
 
 </main>
+
+            {/* 2026-11-30: DOCUMENT PREVIEW */}
+            {showPreview && selectedPage && (
+                <>
+                    {!isMobile && (
+                        <ResizeDivider
+                            targetRef={editorRef}
+                            size={editorWidth.size}
+                            onResize={editorWidth.setSize}
+                            onResizeEnd={editorWidth.saveSize}
+                            label="Resize editor and preview"
+                        />
+                    )}
+                    <Suspense fallback={null}>
+                        <DocumentPreviewPane
+                            page={selectedPage}
+                            notebook={notebooks.find(item => item.id === selectedPage.notebookId)}
+                            pages={pages}
+                            blocks={blocks}
+                            tasks={tasks}
+                            wholeLabel="Whole journey"
+                            onClose={() => setPreviewOpen(false)}
+                        />
+                    </Suspense>
+                </>
+            )}
 
 
         </div>

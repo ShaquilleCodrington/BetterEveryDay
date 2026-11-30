@@ -16,8 +16,9 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import {
     Link, Navigate, useNavigate, useParams, useSearchParams,
 } from "react-router-dom";
-// 2026-11-29
-import { List, Network } from "lucide-react";
+// 2026-11-30: the List / Graph header moved to its own component,
+// shared with Community.
+import ListGraphHeader from "../Components/ListGraphHeader";
 
 import HueRing from "../Components/HueRing";
 import NodeTitlePopup from "../Components/NodeTitlePopup";
@@ -631,37 +632,6 @@ function NodeOpen({ nodeId, userId, onChanged }: NodesPageProps & {
     );
 }
 
-// 2026-11-29: the title and the List / Graph switch, shared by both views.
-function MyNodesHeader({ graph, onView }: {
-    graph: boolean;
-    onView: (graph: boolean) => void;
-}) {
-    const views = [
-        { label: "List view", Icon: List, value: false },
-        { label: "Graph view", Icon: Network, value: true },
-    ];
-
-    return (
-        <div style={{ ...row, justifyContent: "space-between" }}>
-            <h1 style={{ margin: 0 }}>My Nodes</h1>
-            <div style={{ display: "flex", gap: "8px" }} role="group" aria-label="View">
-                {views.map(({ label, Icon, value }) => (
-                    <button
-                        key={label}
-                        type="button"
-                        aria-pressed={graph === value}
-                        className={graph === value ? "btn-primary" : undefined}
-                        onClick={() => onView(value)}
-                        style={{ display: "flex", alignItems: "center", gap: "8px" }}
-                    >
-                        <Icon size={16} aria-hidden="true" /> {label}
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-}
-
 export default function NodesPage({ userId, details = false }: NodesPageProps & {
     // 2026-11-29: the node's own screen, not its page.
     details?: boolean;
@@ -687,7 +657,8 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
     }, [userId]);
 
     const header = (
-        <MyNodesHeader
+        <ListGraphHeader
+            title="My Nodes"
             graph={graph}
             onView={showGraph => setSearch(
                 showGraph ? { view: "graph" } : {}, { replace: true })}

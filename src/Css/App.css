@@ -608,7 +608,8 @@
   left: 0;
   bottom: 0;
   z-index: 50;
-  width: 320px;
+  /* 2026-11-30: set by the resize divider once dragged; 320px until then. */
+  width: var(--browser-panel-width, 320px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;

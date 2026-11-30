@@ -38,7 +38,7 @@
 //
 // ======================================================
 
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import LoginScreen from "./Services/firebase/login";
 import {
@@ -58,6 +58,10 @@ import {
 } from "react-router-dom";
 
 import Sidebar from "./Components/Sidebar";
+// 2026-11-30
+import ResizeDivider from "./Components/ResizeDivider";
+import { useStoredSize } from "./Data/useStoredSize";
+import { useResearchMobile } from "./Features/research/researchStorage";
 import Toolbar from "./Components/Toolbar";
 
 // InvoicePage is loaded at startup because it has its own stylesheet.
@@ -320,6 +324,14 @@ function MainLayout({
   const [sidebarState, setSidebarState] =
     useState<SidebarState>("open");
 
+  // 2026-11-30: drag-to-resize for the open Sidebar (desktop only).
+  // Until it is resized, the Sidebar keeps its existing 13% / 180px.
+  const sidebarWrapRef = useRef<HTMLDivElement>(null);
+  const sidebarWidth = useStoredSize("layout.sidebarWidth", 140, 420);
+  const isMobile = useResearchMobile();
+  const sidebarResized =
+    sidebarState === "open" && !isMobile && sidebarWidth.size !== null;
+
   // Sync when the user leaves a page. Cleanup runs when the
   // path changes and when MainLayout unmounts.
   const location = useLocation();
@@ -398,6 +410,7 @@ function MainLayout({
     >
       {/* Sidebar remains outside the Research split. */}
       <div
+        ref={sidebarWrapRef}
         className="sidebar-wrap"
         style={{
           flex: `0 0 ${
@@ -405,9 +418,16 @@ function MainLayout({
               ? "0%"
               : sidebarState === "collapsed"
                 ? "7%"
-                : "13%"
+                // 2026-11-30: the resized width, once there is one.
+                : sidebarResized
+                  ? `${sidebarWidth.size}px`
+                  : "13%"
           }`,
           minWidth: 0,
+          // 2026-11-30: the Sidebar's own width follows the wrap.
+          ...(sidebarResized
+            ? { ["--sidebar-width" as string]: `${sidebarWidth.size}px` }
+            : {}),
         }}
       >
         <Sidebar
@@ -415,6 +435,17 @@ function MainLayout({
           onToggle={handleSidebarToggle}
         />
       </div>
+
+      {/* 2026-11-30: only the fully open Sidebar can be resized. */}
+      {sidebarState === "open" && !isMobile && (
+        <ResizeDivider
+          targetRef={sidebarWrapRef}
+          size={sidebarWidth.size}
+          onResize={sidebarWidth.setSize}
+          onResizeEnd={sidebarWidth.saveSize}
+          label="Resize sidebar"
+        />
+      )}
 
       {/* Research splits the main application surface, not the sidebar. */}
       <ResearchWorkspace

@@ -10,6 +10,11 @@
 //
 // It only reads. Deleted nodes are left out, and the
 // nodes above and below them stay linked.
+//
+// 2026-11-30: buildCommunityGraph draws the same kinds of
+// line from the shared community copy only (public data),
+// for the Community graph. Both builders share joinLines
+// and toGraphNodes.
 // ======================================================
 
 import {
@@ -17,8 +22,20 @@ import {
     nodeIdsByPage,
     visibleMentions,
 } from "../storage/knowledgeStorage";
-import { parentsOf, relatedTo } from "../utils/knowledgeRules";
+import {
+    parentsOf,
+    relatedTo,
+    // 2026-11-30
+    visibleGraph,
+    type KnowledgeGraph,
+} from "../utils/knowledgeRules";
 import { nodeLook } from "../utils/nodeColors";
+// 2026-11-30
+import type { KnowledgeNode } from "../types";
+import {
+    communityNodePath,
+    loadCommunity,
+} from "../../community/storage/communityStorage";
 
 export type GraphLineKind = "child" | "related" | "backlink";
 
@@ -40,12 +57,14 @@ export interface GraphLineData {
     kind: GraphLineKind;
 }
 
-export function buildNodeGraph(userId: string | null): {
-    nodes: GraphNodeData[];
-    links: GraphLineData[];
-} {
-    const graph = loadGraph(userId);
-    const live = graph.nodes.filter(node => !node.deletedAt);
+// 2026-11-30: the lines between live nodes. Moved out of
+// buildNodeGraph so the Community graph draws them the same way.
+function joinLines(
+    graph: KnowledgeGraph,
+    live: KnowledgeNode[],
+    mentions: { pageId: string; nodeId: string }[],
+    byPage: Map<string, Set<string>>,
+): GraphLineData[] {
     const liveIds = new Set(live.map(node => node.id));
     const lines: GraphLineData[] = [];
     // One line per pair. The first kind added wins, so a backlink is
@@ -70,13 +89,56 @@ export function buildNodeGraph(userId: string | null): {
         for (const other of relatedTo(graph, node.id)) join(node.id, other.id, "related");
     }
 
-    const byPage = nodeIdsByPage(userId);
-
-    for (const mention of visibleMentions(userId)) {
+    for (const mention of mentions) {
         for (const from of byPage.get(mention.pageId) ?? []) {
             join(from, mention.nodeId, "backlink");
         }
     }
+
+    return lines;
+}
+
+// 2026-11-30: the drawn nodes, sized by how many lines touch them.
+// Moved out of buildNodeGraph so both graphs share it.
+function toGraphNodes(
+    graph: KnowledgeGraph,
+    shownNodes: KnowledgeNode[],
+    links: GraphLineData[],
+    userId: string | null,
+    pathFor: (node: KnowledgeNode, own: boolean) => string,
+): GraphNodeData[] {
+    const degrees = new Map<string, number>();
+    for (const id of links.flatMap(line => [line.source, line.target])) {
+        degrees.set(id, (degrees.get(id) ?? 0) + 1);
+    }
+
+    return shownNodes.map(node => {
+        const { color, topicColor, generation } = nodeLook(graph, node);
+        const own = node.userId === userId;
+
+        return {
+            id: node.id,
+            title: node.title,
+            own,
+            color,
+            topicColor,
+            generation,
+            degree: degrees.get(node.id) ?? 0,
+            path: pathFor(node, own),
+        };
+    });
+}
+
+export function buildNodeGraph(userId: string | null): {
+    nodes: GraphNodeData[];
+    links: GraphLineData[];
+} {
+    const graph = loadGraph(userId);
+    const live = graph.nodes.filter(node => !node.deletedAt);
+
+    // 2026-11-30: line building moved to joinLines.
+    const lines = joinLines(
+        graph, live, visibleMentions(userId), nodeIdsByPage(userId));
 
     const ownIds = new Set(live
         .filter(node => node.userId === userId)
@@ -90,28 +152,43 @@ export function buildNodeGraph(userId: string | null): {
 
     const links = lines.filter(line => shown.has(line.source) && shown.has(line.target));
 
-    const degrees = new Map<string, number>();
-    for (const id of links.flatMap(line => [line.source, line.target])) {
-        degrees.set(id, (degrees.get(id) ?? 0) + 1);
+    // 2026-11-30: node building moved to toGraphNodes.
+    const nodes = toGraphNodes(
+        graph,
+        live.filter(node => shown.has(node.id)),
+        links,
+        userId,
+        (node, own) => own ? `/nodes/${node.id}` : `/community/nodes/${node.id}`,
+    );
+
+    return { nodes, links };
+}
+
+// 2026-11-30: every public node and the lines between them, read
+// only from the shared community copy, so nothing private can
+// appear. Clicking a node opens its public page (see
+// communityNodePath). Your own public nodes are drawn solid.
+export function buildCommunityGraph(userId: string | null): {
+    nodes: GraphNodeData[];
+    links: GraphLineData[];
+} {
+    const community = loadCommunity();
+    const graph = visibleGraph(
+        { nodes: community.nodes, links: community.links }, null);
+    const live = graph.nodes.filter(node => !node.deletedAt);
+
+    const byPage = new Map<string, Set<string>>();
+    for (const item of community.nodePages) {
+        if (!byPage.has(item.pageId)) byPage.set(item.pageId, new Set());
+        byPage.get(item.pageId)!.add(item.nodeId);
     }
 
-    const nodes = live
-        .filter(node => shown.has(node.id))
-        .map(node => {
-            const { color, topicColor, generation } = nodeLook(graph, node);
-            const own = node.userId === userId;
+    const links = joinLines(graph, live, community.mentions, byPage);
 
-            return {
-                id: node.id,
-                title: node.title,
-                own,
-                color,
-                topicColor,
-                generation,
-                degree: degrees.get(node.id) ?? 0,
-                path: own ? `/nodes/${node.id}` : `/community/nodes/${node.id}`,
-            };
-        });
+    const nodes = toGraphNodes(
+        graph, live, links, userId,
+        node => communityNodePath(node.id, community),
+    );
 
     return { nodes, links };
 }

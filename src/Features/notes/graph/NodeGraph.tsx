@@ -13,6 +13,10 @@
 //   Faded    someone else's node
 //
 // Drawing and physics: react-force-graph-2d (MIT).
+//
+// 2026-11-30: `community` draws the Community graph
+// instead: public nodes only, from the shared community
+// copy (buildCommunityGraph). Faded = someone else's.
 // ======================================================
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -27,6 +31,8 @@ import { ColorDot } from "../editor/NodeMark";
 import { hueColor, loadGenerationHues } from "../utils/nodeColors";
 import {
     buildNodeGraph,
+    // 2026-11-30
+    buildCommunityGraph,
     type GraphLineData,
     type GraphNodeData,
 } from "./graphData";
@@ -72,9 +78,11 @@ function Legend() {
 }
 
 // version changes whenever the stored nodes may have changed.
-export default function NodeGraph({ userId, version }: {
+export default function NodeGraph({ userId, version, community = false }: {
     userId: string | null;
     version: number;
+    // 2026-11-30: true = the public Community graph.
+    community?: boolean;
 }) {
     const navigate = useNavigate();
     const area = useRef<HTMLDivElement>(null);
@@ -84,8 +92,11 @@ export default function NodeGraph({ userId, version }: {
     const fitted = useRef(false);
 
     // The same text means nothing changed, so the layout isn't restarted.
+    // 2026-11-30: Community reads only the public copy.
     const dataText = useMemo(
-        () => JSON.stringify(buildNodeGraph(userId)), [userId, version]);
+        () => JSON.stringify(
+            community ? buildCommunityGraph(userId) : buildNodeGraph(userId)),
+        [userId, version, community]);
 
     // Nodes keep their places when the data changes.
     const drawn = useRef(new Map<string, DrawnNode>());
@@ -212,7 +223,10 @@ export default function NodeGraph({ userId, version }: {
             >
                 {data.nodes.length === 0 && (
                     <p style={{ opacity: 0.65, padding: "24px" }}>
-                        No nodes yet. Create one in the list view, or type [[Name]] on a page.
+                        {/* 2026-11-30 */}
+                        {community
+                            ? "Nothing has been published yet."
+                            : "No nodes yet. Create one in the list view, or type [[Name]] on a page."}
                     </p>
                 )}
 

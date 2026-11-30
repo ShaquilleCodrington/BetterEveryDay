@@ -1,0 +1,97 @@
+/* =========================================================
+   FormatMenu.css               (added 2026-11-30)
+   ---------------------------------------------------------
+   The right-click formatting bubble (FormatMenu.tsx), and
+   how a formatted block looks in the editor. Kept out of
+   App.css so this feature's styles live in one place;
+   colours and sizes still come from the global tokens.
+   ========================================================= */
+
+/* ── The bubble, like Word's mini toolbar ─────────────────── */
+.format-menu {
+    position: fixed;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: rgb(16, 11, 40);
+    border: 1px solid var(--border-panel-hover);
+    border-radius: 14px;
+    box-shadow: var(--shadow-panel-hover);
+    cursor: default;
+    animation: popover-in 0.12s ease;
+}
+
+.format-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.format-menu select {
+    height: 30px;
+    padding: 0 6px;
+    font-size: var(--font-size-sm);
+}
+
+.format-menu-font {
+    width: 150px;
+}
+
+.format-menu-size {
+    width: 58px;
+}
+
+.format-menu-toggle,
+.format-menu-reset {
+    display: grid;
+    place-items: center;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+}
+
+.format-menu-toggle {
+    width: 34px;
+    padding: 0;
+}
+
+/* On: filled like a pressed Word button. */
+.format-menu-toggle--on {
+    background: var(--bg-panel-hover);
+    border-color: var(--border-btn-hover);
+    box-shadow: var(--shadow-btn-primary);
+}
+
+.format-menu-reset {
+    margin-left: auto;
+    font-size: var(--font-size-sm);
+}
+
+.format-menu-hint {
+    margin: 0;
+    font-size: var(--font-size-label);
+    letter-spacing: 0.04em;
+    opacity: 0.5;
+    text-align: center;
+}
+
+/* ── Formatted blocks in the editor ───────────────────────── */
+/* BlockList writes these attributes on a block only for the
+   fields its format sets (blockFormat.ts), so unformatted
+   blocks look exactly as before. */
+[data-format-font] :is(textarea, input:not([type="checkbox"])) {
+    font-family: var(--format-font);
+}
+
+[data-format-size] :is(textarea, input:not([type="checkbox"])) {
+    font-size: var(--format-size);
+}
+
+[data-format-bold="true"] :is(textarea, input:not([type="checkbox"])) { font-weight: 700; }
+[data-format-bold="false"] :is(textarea, input:not([type="checkbox"])) { font-weight: 400; }
+[data-format-italic="true"] :is(textarea, input:not([type="checkbox"])) { font-style: italic; }
+[data-format-italic="false"] :is(textarea, input:not([type="checkbox"])) { font-style: normal; }
+[data-format-underline="true"] :is(textarea, input:not([type="checkbox"])) { text-decoration: underline; }
+[data-format-underline="false"] :is(textarea, input:not([type="checkbox"])) { text-decoration: none; }

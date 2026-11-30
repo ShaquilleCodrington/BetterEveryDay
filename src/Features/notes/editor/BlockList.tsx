@@ -10,7 +10,10 @@
 // ======================================================
 
 // 2026-11-29
-import type { Page, Block, BlockType, KnowledgeNode } from "../types";
+import type { Page, Block, BlockType, KnowledgeNode,
+    // 2026-11-30
+    BlockFormat,
+} from "../types";
 import BlockRenderer from "./BlockRenderer";
 // 2026-11-29
 import { useState } from "react";
@@ -24,6 +27,10 @@ import PageLinks from "./PageLinks";
 import type { KnowledgeGraph } from "../utils/knowledgeRules";
 import NodeMark from "./NodeMark";
 import type { Task } from "../../../Data/tasks";
+// 2026-11-30: right-click formatting
+import { createPortal } from "react-dom";
+import FormatMenu from "./FormatMenu";
+import { FORMATTABLE, formatAttributes } from "../utils/blockFormat";
 
 interface BlockListProps {
     page: Page;
@@ -51,6 +58,13 @@ interface BlockListProps {
     // 2026-11-29: subnode callbacks. Each returns a message on failure.
     onAddSubnode: (title: string) => string | null;
     onRemoveSubnode: (linkId: string) => void;
+
+    // 2026-11-30: right-click formatting. undefined resets the block.
+    onFormatBlock: (blockId: string, format: BlockFormat | undefined) => void;
+
+    // 2026-11-30: false when viewing as others (hides publish, node
+    // and subnode controls). Missing = shown.
+    showNodeBar?: boolean;
 }
 
 // 2026-11-29: a node's color, name and visibility. Your own node opens
@@ -215,7 +229,14 @@ export default function BlockList({
     // 2026-11-29
     onAddSubnode,
     onRemoveSubnode,
+    // 2026-11-30
+    onFormatBlock,
+    showNodeBar = true,
         }: BlockListProps) {
+    // 2026-11-30: which block's format menu is open, and where.
+    const [formatMenu, setFormatMenu] =
+        useState<{ blockId: string; x: number; y: number } | null>(null);
+
     if (!page) return null;
 
    
@@ -245,29 +266,66 @@ export default function BlockList({
             onBlur={onEditEnd}
         >
             {/* 2026-11-29: the key clears its input on page change. */}
-            <PageNodeBar
+            {/* 2026-11-30: hidden when viewing as others. */}
+            {showNodeBar && <PageNodeBar
                 key={`node-bar-${page.id}`}
                 page={page}
                 onToggleVisibility={onToggleVisibility}
                 onAddSubnode={onAddSubnode}
                 onRemoveSubnode={onRemoveSubnode}
-            />
+            />}
 
-            {pageBlocks.map((block) => (
-                <BlockRenderer
-                    key={block.id}
-                    block={block}
-                    tasks ={tasks}
-                    onUpdateBlock={onUpdateBlock}
-                    onCreateBlockAfter={   onCreateBlockAfter   }
-                    onDeleteBlock={onDeleteBlock}
-                    onEditTask={onEditTask}
-                    onDeleteTask={onDeleteTask}
-                    onConvertBlock={onConvertBlock}
-                    focused={  block.id === focusedBlockId }
+            {pageBlocks.map((block) => {
+                // 2026-11-30: text-like blocks get the right-click
+                // format menu and show their format. Dividers and task
+                // cards keep the browser's menu. Shift + right-click
+                // always opens the browser's menu.
+                const formattable = FORMATTABLE.includes(block.type);
 
-                />
-            ))}
+                return (
+                    <div
+                        key={block.id}
+                        {...(formattable ? formatAttributes(block.format) : {})}
+                        onContextMenu={formattable ? (event) => {
+                            if (event.shiftKey) return;
+
+                            event.preventDefault();
+                            setFormatMenu({ blockId: block.id, x: event.clientX, y: event.clientY });
+                        } : undefined}
+                    >
+                        <BlockRenderer
+                            block={block}
+                            tasks ={tasks}
+                            onUpdateBlock={onUpdateBlock}
+                            onCreateBlockAfter={   onCreateBlockAfter   }
+                            onDeleteBlock={onDeleteBlock}
+                            onEditTask={onEditTask}
+                            onDeleteTask={onDeleteTask}
+                            onConvertBlock={onConvertBlock}
+                            focused={  block.id === focusedBlockId }
+
+                        />
+                    </div>
+                );
+            })}
+
+            {/* 2026-11-30: drawn over the page, so nothing clips it. */}
+            {(() => {
+                const block = formatMenu
+                    && pageBlocks.find(item => item.id === formatMenu.blockId);
+
+                return formatMenu && block && createPortal(
+                    <FormatMenu
+                        x={formatMenu.x}
+                        y={formatMenu.y}
+                        blockType={block.type}
+                        format={block.format}
+                        onChange={format => onFormatBlock(block.id, format)}
+                        onClose={() => setFormatMenu(null)}
+                    />,
+                    document.body,
+                );
+            })()}
 
             {/* 2026-11-29 */}
             <PageBacklinks page={page} />

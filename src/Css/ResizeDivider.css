@@ -1,0 +1,71 @@
+/* =========================================================
+   ResizeDivider.css            (added 2026-11-30)
+   ---------------------------------------------------------
+   The drag-to-resize divider (ResizeDivider.tsx) for the
+   Sidebar, the Notebooks / Journeys panels and the editor /
+   preview split. Kept out of App.css.
+   ========================================================= */
+
+/* ── 2026-11-30: Panel resize divider (Sidebar, Notebooks, Journeys) ──── */
+/* Same look as the Research divider: 1px line, wider invisible hit area. */
+.resize-divider {
+  position: relative;
+  z-index: 60; /* above the absolutely positioned browser panels */
+  flex: 0 0 1px;
+  align-self: stretch;
+  background: var(--border-panel);
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  transition: background 0.15s ease;
+}
+
+.resize-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+}
+
+.resize-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 3px;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--border-btn-hover);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.resize-divider:hover,
+.resize-divider:focus-visible,
+.resize-divider--dragging {
+  background: var(--border-btn-hover);
+}
+
+.resize-divider:hover::after,
+.resize-divider:focus-visible::after,
+.resize-divider--dragging::after {
+  opacity: 1;
+}
+
+/* While any panel is being dragged: direct sizing, no text selection,
+   and the Research iframe can't steal the pointer. */
+body.resize-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.resize-dragging iframe {
+  pointer-events: none;
+}
+
+body.resize-dragging .browser-panel {
+  transition: none;
+}

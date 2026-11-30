@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
-import type { NotebookFolder, Notebook, Page, Block, BlockType } from "../types";
+import type { NotebookFolder, Notebook, Page, Block, BlockType,
+    // 2026-11-30
+    BlockFormat,
+} from "../types";
 import type { Task } from "../../../Data/tasks";
 import {
     getSessionByPageId,
@@ -29,6 +32,9 @@ import {
 } from "../utils/NotesFactory";
 
 import { deleteSession } from "../../journey/Storage/sessionStorage";
+// 2026-11-30: used for the starter Journey in a new folder.
+import { createJourney } from "../../journey/Utils/JourneyFactory";
+import { addJourney } from "../../journey/Storage/journeyStorage";
 import { useAuthConnector } from "../../../Services/firebase/connector";
 import {
     loadCurrentSnapshot,
@@ -119,7 +125,17 @@ export function useNotesPageFunctions({
     // Folder Actions
     // ==================================================
    
-    function handleCreateFolder()
+    // 2026-11-30: a new folder now opens right away with starter
+    // content and one page. From Notebooks the starter is a Notebook;
+    // from Journeys it is a Journey (a Journey record that hosts its
+    // own notebook), so no extra plain notebook is made.
+    // Everything is built first and saved once, so the separate
+    // add/create handlers (which read the same state) can't
+    // overwrite each other. Returns what was made so the page
+    // can open the starter page.
+    function handleCreateFolder(
+        starter: "notebook" | "journey" = "notebook"
+    )
         {
             
              const now = new Date().toISOString();
@@ -144,6 +160,60 @@ export function useNotesPageFunctions({
             setFolders(updatedFolders);
             saveNotebookFolders(updatedFolders);
 
+            // 2026-11-30: the starter's notebook. For a Journey it is
+            // the notebook the Journey record points at.
+            const journeyStarter =
+                starter === "journey" ? createJourney(userId) : null;
+
+            const starterNotebook =
+                journeyStarter?.notebook ?? createNotebook(undefined, userId);
+
+            const start = createPage(starterNotebook.id, userId);
+
+            const updatedNotebooks = [
+                ...notebooks,
+                {
+                    ...starterNotebook,
+                    folderId: newFolder.id,
+                    pageIds: [start.page.id],
+                },
+            ];
+
+            const updatedPages = [
+                ...pages,
+                start.page,
+            ];
+
+            const updatedBlocks = [
+                ...blocks,
+                start.block,
+            ];
+
+            setNotebooks(updatedNotebooks);
+            saveNotebooks(updatedNotebooks);
+
+            setPages(updatedPages);
+            savePages(updatedPages);
+
+            setBlocks(updatedBlocks);
+            saveBlocks(updatedBlocks);
+
+            if (journeyStarter)
+            {
+                addJourney(journeyStarter.journey);
+            }
+
+            // 2026-11-30: open the new folder and its notebook.
+            setSelectedFolderId(newFolder.id);
+            setSelectedNotebookId(starterNotebook.id);
+
+            return {
+                folder: newFolder,
+                notebookId: starterNotebook.id,
+                pageId: start.page.id,
+                // Set only when the starter is a Journey.
+                journeyId: journeyStarter?.journey.journeyId ?? null,
+            };
         }
 
         function handleSelectedFolder(
@@ -641,9 +711,13 @@ export function useNotesPageFunctions({
     // Block Actions
     // ==================================================
 
-    async function handleUpdateBlock(
+    // 2026-11-30: content edits and right-click formatting both
+    // change a block the same way (block, then page, then notebook
+    // timestamps, then the snapshot), so they share this. It was
+    // the body of handleUpdateBlock.
+    async function updateBlockFields(
         blockId: string,
-        content: any
+        fields: { content?: Block["content"]; format?: BlockFormat }
     )
     {
         const block =
@@ -673,9 +747,9 @@ export function useNotesPageFunctions({
 
                 return {
                     ...block,
-                    content,
+                    ...fields,
                     updatedAt,
-                };
+                } as Block;
             });
 
 
@@ -756,6 +830,24 @@ export function useNotesPageFunctions({
             updateBlockSnapshot(snapshot);
 
         saveCurrentSnapshot(updatedSnapshot);
+    }
+
+    async function handleUpdateBlock(
+        blockId: string,
+        content: any
+    )
+    {
+        await updateBlockFields(blockId, { content });
+    }
+
+    // 2026-11-30: right-click formatting. undefined removes the
+    // block's format, so it goes back to its type's defaults.
+    async function handleFormatBlock(
+        blockId: string,
+        format: BlockFormat | undefined
+    )
+    {
+        await updateBlockFields(blockId, { format });
     }
 
 
@@ -1519,6 +1611,8 @@ export function useNotesPageFunctions({
         handlePageTitleChange,
 
         handleUpdateBlock,
+        // 2026-11-30
+        handleFormatBlock,
         handleCreateBlockAfter,
         handleDeleteBlock,
 

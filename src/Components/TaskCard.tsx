@@ -194,6 +194,16 @@ export default function TaskCard({
         {fieldOrder.map((field) => chips[field])}
       </div>
 
+      {/* 2026-11-30: notes sit right under the title, above the
+          checklist, so they're in view while writing the items. */}
+      {isOpen && notes.trim() !== "" && (
+        <div style={{ marginTop: "10px" }}>
+          {lines.map((line, index) => (
+            <p key={index} className="task-note-line">{line}</p>
+          ))}
+        </div>
+      )}
+
       <div
         onClick={(event) => event.stopPropagation()}
         style={{ marginTop: "10px" }}
@@ -206,10 +216,7 @@ export default function TaskCard({
 
       {isOpen && (
         <>
-          {lines.map((line, index) => (
-            <p key={index} className="task-note-line">{line}</p>
-          ))}
-
+          {/* 2026-11-30: notes moved above the checklist. */}
           <div className="task-updated">
             Updated: {updatedAt}
             <button onClick={onEdit} style={{ marginLeft: "10px" }}>Edit Task</button>

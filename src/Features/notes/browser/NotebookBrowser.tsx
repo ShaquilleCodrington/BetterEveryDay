@@ -562,18 +562,41 @@ const looseNotebooks = notebooks.filter(
                                     marginLeft: "18px",
                                 }}
                             >
-                                <Tooltip text="Move one of your unfiled notebooks into this folder">
-                                    <button
-                                        onClick={() => setShowAddExistingPopup(true)}
-                                        style={{
-                                            marginBottom: "12px",
-                                            padding: "6px 10px",
-                                            cursor: "pointer",
-                                        }}
-                                    >
-                                        + Add Existing Notebook
-                                    </button>
-                                </Tooltip>
+                                {/* 2026-11-30: New Notebook sits beside Add Existing
+                                    Notebook. It uses the same create handler as the
+                                    top button, which files it into the open folder. */}
+                                <div
+                                    style={{
+                                        display: "flex",
+                                        gap: "8px",
+                                        flexWrap: "wrap",
+                                        marginBottom: "12px",
+                                    }}
+                                >
+                                    <Tooltip text="Start a new notebook inside this folder">
+                                        <button
+                                            onClick={onCreateNotebook}
+                                            style={{
+                                                padding: "6px 10px",
+                                                cursor: "pointer",
+                                            }}
+                                        >
+                                            + New Notebook
+                                        </button>
+                                    </Tooltip>
+
+                                    <Tooltip text="Move one of your unfiled notebooks into this folder">
+                                        <button
+                                            onClick={() => setShowAddExistingPopup(true)}
+                                            style={{
+                                                padding: "6px 10px",
+                                                cursor: "pointer",
+                                            }}
+                                        >
+                                            + Add Existing Notebook
+                                        </button>
+                                    </Tooltip>
+                                </div>
 
                                 {showAddExistingPopup && (
                                     <div

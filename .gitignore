@@ -48,3 +48,6 @@ release/
 
 # Optional Electron Builder artifacts
 dist/
+
+# 2026-11-30: Claude's working files on this computer; kept local, never committed
+Claude outputs/

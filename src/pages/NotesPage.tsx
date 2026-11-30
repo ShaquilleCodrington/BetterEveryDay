@@ -1,6 +1,6 @@
 import { useNotesPageFunctions } from "../Features/notes/editor/NotesPageFunctions";
 // 2026-11-29
-import { useEffect, useState} from "react";
+import { lazy, Suspense, useEffect, useRef, useState} from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { loadPages } from "../Features/notes/storage/notebookStorage";
 import NotebookBrowser from "../Features/notes/browser/NotebookBrowser";
@@ -11,6 +11,17 @@ import NodeButtons from "../Components/NodeButtons";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 import Tooltip from "../Components/Tooltip";
 import { NotebookTabs, PanelLeft } from "lucide-react";
+// 2026-11-30
+import ResizeDivider from "../Components/ResizeDivider";
+// 2026-11-30
+import ViewAsToggle, { type ViewAs } from "../Components/ViewAsToggle";
+import { useStoredSize } from "../Data/useStoredSize";
+import { useResearchMobile } from "../Features/research/researchStorage";
+// 2026-11-30
+import { FileText } from "lucide-react";
+
+// 2026-11-30: document preview and PDF export, loaded when opened.
+const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
 
 interface NotesPageProps {
     initialNotebookId?: string;
@@ -55,6 +66,8 @@ export default function NotesPage({
     handleRenamePage,
 
     handleUpdateBlock,
+    // 2026-11-30
+    handleFormatBlock,
     handleCreateBlockAfter,
     handleDeleteBlock,
     handleDeletePage,
@@ -110,6 +123,29 @@ const [notebookBrowserCollapsed, setNotebookBrowserCollapsed] =
        
 const notebookBrowserBasis = "22%";
 
+// 2026-11-30: drag-to-resize for the Notebooks panel (desktop only).
+// Until it is resized, the panel keeps its existing 22% / 320px.
+// The panel is positioned from the page container's edge, so its
+// width adds the container padding to line up with the divider.
+const notebookBrowserRef = useRef<HTMLDivElement>(null);
+const notebookBrowserWidth = useStoredSize("layout.notebookBrowserWidth", 220, 640);
+const isMobile = useResearchMobile();
+const notebookBrowserResized =
+    !isMobile && notebookBrowserWidth.size !== null;
+
+// 2026-11-30: the document preview beside the editor. Its divider
+// resizes the editor (desktop); on a phone the preview covers it.
+const [previewOpen, setPreviewOpen] = useState(false);
+const editorRef = useRef<HTMLElement>(null);
+const editorWidth = useStoredSize("layout.previewEditorWidth", 320, 1600);
+const showPreview = previewOpen && !!selectedPage;
+
+// 2026-11-30: "Others" hides the page details and tools; the text
+// stays editable.
+const [viewAs, setViewAs] = useState<ViewAs>("me");
+const editorResized =
+    showPreview && !isMobile && editorWidth.size !== null;
+
 
     return (
         <div 
@@ -125,11 +161,21 @@ const notebookBrowserBasis = "22%";
             
         {!notebookBrowserCollapsed && (
 
+<>
 <div
+    ref={notebookBrowserRef}
     style={{
-        flex: `0 0 ${ notebookBrowserBasis}`,
+        // 2026-11-30: the resized width, once there is one.
+        flex: `0 0 ${
+            notebookBrowserResized
+                ? `${notebookBrowserWidth.size}px`
+                : notebookBrowserBasis
+        }`,
         minWidth: 0,
         overflow: "hidden",
+        ...(notebookBrowserResized
+            ? { ["--browser-panel-width" as string]: `calc(${notebookBrowserWidth.size}px + var(--page-padding))` }
+            : {}),
     }}
 >
             
@@ -153,7 +199,12 @@ const notebookBrowserBasis = "22%";
                 selectedPageId={selectedPageId}
 
 
-                onCreateFolder={handleCreateFolder}
+                // 2026-11-30: a new folder opens on its starter notebook's page.
+                onCreateFolder={() =>
+                {
+                    const created = handleCreateFolder("notebook");
+                    setSelectedPageId(created.pageId);
+                }}
                 selectedFolderId={selectedFolderId}
                 onSelectedFolder={handleSelectedFolder}
                 onRenameFolder={handleRenameFolder}
@@ -166,11 +217,25 @@ const notebookBrowserBasis = "22%";
                 />
                 
             </div>
+
+            {/* 2026-11-30 */}
+            {!isMobile && (
+                <ResizeDivider
+                    targetRef={notebookBrowserRef}
+                    size={notebookBrowserWidth.size}
+                    onResize={notebookBrowserWidth.setSize}
+                    onResizeEnd={notebookBrowserWidth.saveSize}
+                    label="Resize notebooks panel"
+                />
+            )}
+            </>
         )}
             {/* ================= MAIN EDITOR ================= */}
             <main
+                // 2026-11-30: resized by the preview's divider.
+                ref={editorRef}
                 style={{
-                    flex: 1,
+                    flex: editorResized ? `0 0 ${editorWidth.size}px` : 1,
                     minWidth: 0,
                     minHeight: 0,
                     display: "flex",
@@ -249,8 +314,14 @@ const notebookBrowserBasis = "22%";
                                     background: "transparent",
                                 }}
                             />
+
+                            {/* 2026-11-30 */}
+                            <ViewAsToggle value={viewAs} onChange={setViewAs} />
                         </div>
 
+                        {/* 2026-11-30: page details and tools, hidden when viewing as others. */}
+                        {viewAs === "me" && (
+                        <>
                         {/* META */}
                         <p style={{ color: "#777", marginBottom: "24px" }}>
                             Last edited: Just now
@@ -405,9 +476,24 @@ const notebookBrowserBasis = "22%";
                                 userId={selectedPage?.userId ?? null}
                                 onAddNode={handleInsertNodeBlock}
                             />
+
+                            {/* 2026-11-30: DOCUMENT PREVIEW */}
+                            <Tooltip text="See this page as a document, then save it as a PDF or print it">
+                                <button
+                                    onClick={() => setPreviewOpen(open => !open)}
+                                    aria-pressed={previewOpen}
+                                    className={previewOpen ? "btn-primary" : undefined}
+                                    style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: "6px" }}
+                                >
+                                    <FileText size={16} aria-hidden="true" />
+                                    {previewOpen ? "Close Preview" : "Preview & Export"}
+                                </button>
+                            </Tooltip>
                         </div>
 
                         <hr style={{ margin: "40px 0" }} />
+                        </>
+                        )}
 
                         {/* BLOCK EDITOR */}
                         <div
@@ -437,6 +523,9 @@ const notebookBrowserBasis = "22%";
                                 // 2026-11-29
                                 onAddSubnode={handleAddSubnode}
                                 onRemoveSubnode={handleRemoveSubnode}
+                                // 2026-11-30
+                                onFormatBlock={handleFormatBlock}
+                                showNodeBar={viewAs === "me"}
                             />
                         </div>
                     </div>
@@ -455,6 +544,32 @@ const notebookBrowserBasis = "22%";
                     </div>
                 )}
             </main>
+
+            {/* 2026-11-30: DOCUMENT PREVIEW */}
+            {showPreview && selectedPage && (
+                <>
+                    {!isMobile && (
+                        <ResizeDivider
+                            targetRef={editorRef}
+                            size={editorWidth.size}
+                            onResize={editorWidth.setSize}
+                            onResizeEnd={editorWidth.saveSize}
+                            label="Resize editor and preview"
+                        />
+                    )}
+                    <Suspense fallback={null}>
+                        <DocumentPreviewPane
+                            page={selectedPage}
+                            notebook={notebooks.find(item => item.id === selectedPage.notebookId)}
+                            pages={pages}
+                            blocks={blocks}
+                            tasks={tasks}
+                            wholeLabel="Whole notebook"
+                            onClose={() => setPreviewOpen(false)}
+                        />
+                    </Suspense>
+                </>
+            )}
         </div>
     );
 }

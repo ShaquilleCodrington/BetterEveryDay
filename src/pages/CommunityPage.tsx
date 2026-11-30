@@ -7,6 +7,7 @@
 //                               is how you got there, and
 //                               the last ID picks it.
 // /community/pages/<page>       2026-11-29: reads one public page.
+// /community/nodes?view=graph   2026-11-30: the public graph.
 //
 // 2026-11-29
 // The board is the existing FeedbackPage. The node
@@ -15,8 +16,9 @@
 // entry in SECTIONS and one more branch below.
 // ======================================================
 
-import { useEffect, useState } from "react";
-import { Link, NavLink, Navigate, useParams } from "react-router-dom";
+// 2026-11-30: lazy, Suspense and useSearchParams for the graph view.
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-router-dom";
 
 import FeedbackPage from "./FeedbackPage";
 // 2026-11-29
@@ -24,7 +26,12 @@ import PageReader from "../Features/notes/editor/PageReader";
 import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
 import { nodeLook } from "../Features/notes/utils/nodeColors";
 
+// 2026-11-30
+import ListGraphHeader from "../Components/ListGraphHeader";
+
 import {
+    // 2026-11-30
+    communityNodePath,
     listCommunityNodes,
     loadCommunity,
     loadCommunityNode,
@@ -49,6 +56,9 @@ import {
 
 import { autoSync } from "../Services/Snapshot/syncManager";
 import { KNOWLEDGE_SYNCED_EVENT } from "../Services/Snapshot/knowledgeSync";
+
+// 2026-11-30: loaded only when opened, because of the graph library.
+const NodeGraph = lazy(() => import("../Features/notes/graph/NodeGraph"));
 
 interface CommunityPageProps {
     userId: string;
@@ -139,7 +149,7 @@ function NodeList() {
 
     return (
         <>
-            <h1>Knowledge Nodes</h1>
+            {/* 2026-11-30: the title is in ListGraphHeader above. */}
             <p style={muted}>
                 Only what people have made public appears here. Publish a node
                 from My Nodes, or a page from a notebook or journey.
@@ -156,7 +166,8 @@ function NodeList() {
                     return (
                         <div key={node.id} style={{ padding: "6px 0" }}>
                             <NodeMark node={node} graph={graph} />
-                            <Link to={`/community/nodes/${node.id}`} style={linkStyle}>
+                            {/* 2026-11-30: opens its public page (see communityNodePath). */}
+                            <Link to={communityNodePath(node.id)} style={linkStyle}>
                                 {node.title}
                             </Link>
                             <span style={muted}>
@@ -308,7 +319,13 @@ function NodeSection({ section, trail, userId }: {
     userId: string;
 }) {
     // Bumping this redraws the page from local storage.
-    const [, setVersion] = useState(0);
+    // 2026-11-30: version is also handed to the graph.
+    const [version, setVersion] = useState(0);
+
+    // 2026-11-30: List / Graph, kept in the address like My Nodes.
+    const [search, setSearch] = useSearchParams();
+    const atList = section === "nodes" && trail.length === 0;
+    const graph = atList && search.get("view") === "graph";
 
     // 2026-11-29
     // Sync when the section opens, and redraw when the community copy changes.
@@ -332,11 +349,32 @@ function NodeSection({ section, trail, userId }: {
                     style={{
                         width: "95%", maxWidth: "100%", boxSizing: "border-box",
                         padding: "clamp(16px, 4vw, 48px)",
+                        // 2026-11-30: the graph gets the full height.
+                        ...(graph
+                            ? { display: "flex", flexDirection: "column" as const, height: "100%", minHeight: "520px" }
+                            : null),
                     }}
                 >
+                    {/* 2026-11-30: header with the List / Graph switch. */}
+                    {atList && (
+                        <ListGraphHeader
+                            title="Knowledge Nodes"
+                            graph={graph}
+                            onView={showGraph => setSearch(
+                                showGraph ? { view: "graph" } : {}, { replace: true })}
+                        />
+                    )}
+
                     {/* 2026-11-29 */}
                     {section === "pages"
                         ? <CommunityReader pageId={trail[0] ?? ""} userId={userId} />
+                        : graph
+                            ? (
+                                // 2026-11-30: public nodes only.
+                                <Suspense fallback={null}>
+                                    <NodeGraph userId={userId} version={version} community />
+                                </Suspense>
+                            )
                         : trail.length === 0
                             ? <NodeList />
                             : <NodeView trail={trail} userId={userId} />}

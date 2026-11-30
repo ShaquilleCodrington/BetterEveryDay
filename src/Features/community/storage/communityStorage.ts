@@ -56,6 +56,20 @@ function bundlesFor(
         .sort((a, b) => a.page.createdAt.localeCompare(b.page.createdAt));
 }
 
+// 2026-11-30: where clicking a public node goes, in the list and
+// the graph. A node with exactly one public page opens that page;
+// otherwise its node screen, which shows all of its pages.
+export function communityNodePath(
+    nodeId: string,
+    community: CommunityData = loadCommunity(),
+): string {
+    const pages = bundlesFor(community, community.nodePages, nodeId);
+
+    return pages.length === 1
+        ? `/community/pages/${pages[0].id}`
+        : `/community/nodes/${nodeId}`;
+}
+
 // Every node that isn't deleted, by title, with its number of pages.
 export function listCommunityNodes() {
     const community = loadCommunity();
