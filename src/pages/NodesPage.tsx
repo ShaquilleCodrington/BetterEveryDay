@@ -3,19 +3,28 @@
 // ------------------------------------------------------
 // /nodes             your nodes, grouped by topic, and
 //                    the generation colors
-// /nodes/<node>      one of your nodes: name, color,
-//                    visibility, connections, delete
+// /nodes?view=graph  2026-11-29: the same screen as a graph
+// /nodes/<node>      2026-11-29: opens the node's page. With
+//                    no page, shows an empty one
+// /nodes/<node>/details  one of your nodes: name, color,
+//                    visibility, connections, pages, delete
 //
 // Every change goes through knowledgeStorage.
 // ======================================================
 
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { lazy, Suspense, useEffect, useState } from "react";
+import {
+    Link, Navigate, useNavigate, useParams, useSearchParams,
+} from "react-router-dom";
+// 2026-11-29
+import { List, Network } from "lucide-react";
 
 import HueRing from "../Components/HueRing";
 import NodeTitlePopup from "../Components/NodeTitlePopup";
 import { useConfirmDelete } from "../Components/ConfirmDialog";
 import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
+// 2026-11-29
+import PageLinks from "../Features/notes/editor/PageLinks";
 import {
     connectNodes,
     deleteKnowledgeNode,
@@ -25,7 +34,8 @@ import {
     loadLinks,
     loadNodes,
     makeNodePrivate,
-    pagesUsingNode,
+    // 2026-11-29
+    linkedPages,
     publishNode,
     removeAlias,
     renameNode,
@@ -51,6 +61,9 @@ import {
 
 import { autoSync } from "../Services/Snapshot/syncManager";
 import { KNOWLEDGE_SYNCED_EVENT } from "../Services/Snapshot/knowledgeSync";
+
+// 2026-11-29: loaded only when opened, because of the graph library.
+const NodeGraph = lazy(() => import("../Features/notes/graph/NodeGraph"));
 
 interface NodesPageProps {
     userId: string | null;
@@ -164,7 +177,6 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
 
     return (
         <>
-            <h1>My Nodes</h1>
             <p style={muted}>
                 Ideas and topics you keep and connect. Tasks are for work to
                 finish. New nodes are private.
@@ -175,7 +187,11 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
             </button>
 
             {creating && (
-                <NodeTitlePopup onCreate={create} onClose={() => setCreating(false)} />
+                <NodeTitlePopup
+                    userId={userId}
+                    onCreate={create}
+                    onClose={() => setCreating(false)}
+                />
             )}
 
             <hr style={hr} />
@@ -213,8 +229,16 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                                     {node.title}
                                 </Link>
                                 <span style={muted}>
-                                    {" "}· Generation {generation} · {visibilityText(node)}
+                                    {" "}· Generation {generation} · {visibilityText(node)} ·{" "}
                                 </span>
+                                {/* 2026-11-29: the name opens the page; this opens the node. */}
+                                <Link
+                                    to={`/nodes/${node.id}/details`}
+                                    aria-label={`Details for ${node.title}`}
+                                    style={linkStyle}
+                                >
+                                    Details
+                                </Link>
                             </div>
                         ))}
                 </section>
@@ -229,7 +253,8 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                     <h3>Deleted nodes</h3>
                     {deleted.map(node => (
                         <div key={node.id} style={{ padding: "5px 0" }}>
-                            <Link to={`/nodes/${node.id}`} style={linkStyle}>
+                            {/* 2026-11-29: straight to the screen that restores it. */}
+                            <Link to={`/nodes/${node.id}/details`} style={linkStyle}>
                                 {node.title}
                             </Link>
                         </div>
@@ -389,7 +414,8 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
 
     const graph = loadGraph(userId);
     const look = nodeLook(graph, node);
-    const pages = pagesUsingNode(node.id, userId);
+    // 2026-11-29
+    const pages = linkedPages(node.id, userId);
     const isPublic = node.visibility === "public";
 
     function toggleVisibility() {
@@ -430,6 +456,16 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
                 <ColorDot color={look.topicColor} />
                 Topic: {look.topic.title} · Generation {look.generation}
             </p>
+
+            {/* 2026-11-29: the pages come first. Private pages open in
+                Notebook or Journey, public ones in Community. */}
+            <h3>Pages that use this node</h3>
+            <PageLinks
+                pages={pages}
+                empty={`None yet. Name a page "${node.title}", or write [[${node.title}]] on a page.`}
+            />
+
+            <hr style={hr} />
 
             <form
                 style={row}
@@ -538,19 +574,6 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
 
             <hr style={hr} />
 
-            <h3>Your pages using this node</h3>
-            {pages.length === 0 && <p style={muted}>None yet.</p>}
-            {pages.map(({ page, notebookTitle }) => (
-                <div key={page.id} style={{ padding: "4px 0" }}>
-                    {page.title}
-                    <span style={muted}>
-                        {notebookTitle && ` · ${notebookTitle}`}
-                        {" "}· {page.visibility === "public" ? "Public" : "Private"}
-                    </span>
-                </div>
-            ))}
-
-            <hr style={hr} />
 
             <button
                 type="button"
@@ -564,10 +587,91 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
     );
 }
 
-export default function NodesPage({ userId }: NodesPageProps) {
+// 2026-11-29: what clicking a node does. If a page uses the node, that
+// page opens. If none does, the node shows as an empty page.
+function NodeOpen({ nodeId, userId, onChanged }: NodesPageProps & {
+    nodeId: string;
+    onChanged: () => void;
+}) {
+    const navigate = useNavigate();
+    const node = loadNodes().find(
+        item => item.id === nodeId && item.userId === userId);
+
+    // A deleted node, or one that isn't yours, has no page to open.
+    if (!node || node.deletedAt) {
+        return <NodeDetail nodeId={nodeId} userId={userId} onChanged={onChanged} />;
+    }
+
+    const first = linkedPages(node.id, userId)[0];
+
+    // "replace" so Back returns to where you clicked the node.
+    if (first) return <Navigate to={first.path} replace />;
+
+    const graph = loadGraph(userId);
+
+    return (
+        <>
+            <div style={{ ...row, justifyContent: "space-between" }}>
+                <Link to="/nodes" style={linkStyle}>‹ My Nodes</Link>
+                <button type="button" onClick={() => navigate(`/nodes/${node.id}/details`)}>
+                    Node details
+                </button>
+            </div>
+            <h1 style={{ marginBottom: "4px", overflowWrap: "anywhere" }}>
+                <NodeMark node={node} graph={graph} />
+                {node.title}
+            </h1>
+            <p style={{ ...muted, marginTop: 0 }}>{visibilityText(node)} node</p>
+            <hr style={hr} />
+            <p style={{ ...muted, minHeight: "180px" }}>
+                No page uses this node yet. Write [[{node.title}]] on a notebook
+                or journey page, or name a page "{node.title}".
+            </p>
+        </>
+    );
+}
+
+// 2026-11-29: the title and the List / Graph switch, shared by both views.
+function MyNodesHeader({ graph, onView }: {
+    graph: boolean;
+    onView: (graph: boolean) => void;
+}) {
+    const views = [
+        { label: "List view", Icon: List, value: false },
+        { label: "Graph view", Icon: Network, value: true },
+    ];
+
+    return (
+        <div style={{ ...row, justifyContent: "space-between" }}>
+            <h1 style={{ margin: 0 }}>My Nodes</h1>
+            <div style={{ display: "flex", gap: "8px" }} role="group" aria-label="View">
+                {views.map(({ label, Icon, value }) => (
+                    <button
+                        key={label}
+                        type="button"
+                        aria-pressed={graph === value}
+                        className={graph === value ? "btn-primary" : undefined}
+                        onClick={() => onView(value)}
+                        style={{ display: "flex", alignItems: "center", gap: "8px" }}
+                    >
+                        <Icon size={16} aria-hidden="true" /> {label}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export default function NodesPage({ userId, details = false }: NodesPageProps & {
+    // 2026-11-29: the node's own screen, not its page.
+    details?: boolean;
+}) {
     const { nodeId } = useParams();
+    // 2026-11-29: kept in the address, so Back returns to the same view.
+    const [search, setSearch] = useSearchParams();
+    const graph = !nodeId && search.get("view") === "graph";
     // Bumping this redraws the page from local storage.
-    const [, setVersion] = useState(0);
+    const [version, setVersion] = useState(0);
     const redraw = () => setVersion(version => version + 1);
 
     // Sync when the screen opens and again when you leave it.
@@ -581,6 +685,14 @@ export default function NodesPage({ userId }: NodesPageProps) {
             if (userId) void autoSync(userId);
         };
     }, [userId]);
+
+    const header = (
+        <MyNodesHeader
+            graph={graph}
+            onView={showGraph => setSearch(
+                showGraph ? { view: "graph" } : {}, { replace: true })}
+        />
+    );
 
     return (
         <div style={{ display: "flex", height: "100%", minHeight: 0, background: "var(--bg-panel)" }}>
@@ -598,16 +710,38 @@ export default function NodesPage({ userId }: NodesPageProps) {
                         width: "95%", maxWidth: "100%", boxSizing: "border-box",
                         padding: "clamp(16px, 4vw, 48px)",
                         alignSelf: "flex-start",
+                        // 2026-11-29: the graph gets the full height.
+                        ...(graph
+                            ? { display: "flex", flexDirection: "column" as const, height: "100%", minHeight: "520px" }
+                            : null),
                     }}
                 >
-                    {nodeId
+                    {nodeId && details
                         ? <NodeDetail
                             key={nodeId}
                             nodeId={nodeId}
                             userId={userId}
                             onChanged={redraw}
                         />
-                        : <NodeList userId={userId} onChanged={redraw} />}
+                        : nodeId
+                        ? <NodeOpen
+                            key={nodeId}
+                            nodeId={nodeId}
+                            userId={userId}
+                            onChanged={redraw}
+                        />
+                        : (
+                            <>
+                                {header}
+                                {graph ? (
+                                    <Suspense fallback={null}>
+                                        <NodeGraph userId={userId} version={version} />
+                                    </Suspense>
+                                ) : (
+                                    <NodeList userId={userId} onChanged={redraw} />
+                                )}
+                            </>
+                        )}
                 </div>
             </main>
         </div>

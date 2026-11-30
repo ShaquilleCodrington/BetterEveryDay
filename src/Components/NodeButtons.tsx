@@ -105,6 +105,8 @@ export default function NodeButtons({ userId, onAddNode }: NodeButtonsProps) {
 
             {showCreate && (
                 <NodeTitlePopup
+                    // 2026-11-29
+                    userId={userId}
                     onCreate={onAddNode}
                     onClose={() => setShowCreate(false)}
                 />

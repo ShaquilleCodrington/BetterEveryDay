@@ -31,6 +31,8 @@ import {
     deleteNode,
     nodeIdsOnPages,
     // 2026-11-29
+    isSimilarName,
+    nodeKey,
     parentsOf,
     relatedTo,
     publishPage,
@@ -47,6 +49,8 @@ import {
     savePages,
 } from "./notebookStorage";
 import { loadTasks } from "../../../Data/taskStorage";
+// 2026-11-29
+import { loadJourneys } from "../../journey/Storage/journeyStorage";
 // 2026-11-29: the community copy now lives in the Community feature.
 import { loadCommunity } from "../../community/storage/communityStorage";
 
@@ -79,7 +83,8 @@ export const saveMentions = (items: KnowledgeMention[]) => saveList(MENTIONS_KEY
 
     /* ---------- Your own page, with everything it shows ---------- */
 
-export function loadPageBundle(pageId: string, userId: string): PageBundle | null {
+// 2026-11-29: guests (null) can read their own pages too.
+export function loadPageBundle(pageId: string, userId: string | null): PageBundle | null {
     const page = loadPages().find(item => item.id === pageId);
 
     if (!page || page.userId !== userId) return null;
@@ -97,7 +102,7 @@ export function loadPageBundle(pageId: string, userId: string): PageBundle | nul
     const tasks = loadTasks().filter(
         task => taskIds.has(task.id) && task.userId === userId);
 
-    return { id: page.id, userId, page, blocks, tasks };
+    return { id: page.id, userId: userId ?? "", page, blocks, tasks };
 }
 
     /* ---------- Reading your nodes plus public ones ---------- */
@@ -506,8 +511,8 @@ export function renameNode(
         ...node,
         title: name,
         aliases: [...node.aliases, node.title].filter((other, index, all) =>
-            !sameText(other, name) &&
-            all.findIndex(item => sameText(item, other)) === index),
+            !sameName(other, name) &&
+            all.findIndex(item => sameName(item, other)) === index),
     });
 
     return null;
@@ -634,17 +639,163 @@ export function makeNodePrivate(nodeId: string, userId: string): number {
     return stranded.length;
 }
 
-// Your pages that are on this node or mention it.
-export function pagesUsingNode(nodeId: string, userId: string | null) {
-    const pageIds = new Set([...loadNodePages(), ...loadMentions()]
-        .filter(item => item.nodeId === nodeId && item.userId === userId)
-        .map(item => item.pageId));
+    /* ---------- Pages and backlinks (2026-11-29) ---------- */
+
+// One line in a list of pages. path opens the page for reading.
+export interface PageEntry {
+    pageId: string;
+    title: string;
+    own: boolean;
+    detail: string;
+    path: string;
+}
+
+// Your pages are read from your own records (private ones included).
+// Other people's come only from the shared community copy.
+function sharedFromOthers(userId: string | null) {
+    const community = loadCommunity();
+    const theirs = <T extends { userId: string | null }>(items: T[]) =>
+        items.filter(item => item.userId !== userId);
+
+    return {
+        pages: theirs(community.pages),
+        mentions: theirs(community.mentions),
+        nodePages: theirs(community.nodePages),
+    };
+}
+
+// Which nodes each page is on: the nodes it is attached to, plus your
+// own node that has the same name as one of your pages. The second part
+// gives a page backlinks before it is ever published.
+export function nodeIdsByPage(userId: string | null): Map<string, Set<string>> {
+    const found = new Map<string, Set<string>>();
+    const put = (pageId: string, nodeId: string) => {
+        if (!found.has(pageId)) found.set(pageId, new Set());
+        found.get(pageId)!.add(nodeId);
+    };
+
+    const nodePages = [
+        ...loadNodePages().filter(item => item.userId === userId),
+        ...sharedFromOthers(userId).nodePages,
+    ];
+    for (const item of nodePages) put(item.pageId, item.nodeId);
+
+    const named = new Map<string, string[]>();
+    for (const node of loadNodes()) {
+        if (node.userId !== userId || node.deletedAt) continue;
+
+        for (const key of new Set(namesOf(node).map(nodeKey))) {
+            named.set(key, [...(named.get(key) ?? []), node.id]);
+        }
+    }
+
+    for (const page of loadPages()) {
+        const title = page.title.trim();
+
+        if (page.userId !== userId || title === "" || title === "Untitled Page") continue;
+
+        for (const nodeId of named.get(nodeKey(title)) ?? []) put(page.id, nodeId);
+    }
+
+    return found;
+}
+
+// Every mention you can see: all of yours, and other people's public ones.
+export function visibleMentions(userId: string | null): KnowledgeMention[] {
+    return [
+        ...loadMentions().filter(item => item.userId === userId),
+        ...sharedFromOthers(userId).mentions,
+    ];
+}
+
+// 2026-11-29: where one of your pages is written: its journey if its
+// notebook belongs to one, otherwise Notebook.
+export function editorLink(page: { id: string; notebookId: string }) {
+    const journey = loadJourneys().find(
+        item => item.notebookId === page.notebookId);
+
+    return journey
+        ? { place: "Journey", path: `/journey?journeyId=${journey.journeyId}&pageId=${page.id}` }
+        : { place: "Notebook", path: `/notebook?pageId=${page.id}` };
+}
+
+function pageEntries(pageIds: Set<string>, userId: string | null): PageEntry[] {
     const notebooks = new Map(loadNotebooks()
         .map(notebook => [notebook.id, notebook.title] as const));
 
-    return loadPages()
+    // 2026-11-29: public pages open in Community.
+    const inCommunity = new Set(loadCommunity().pages.map(bundle => bundle.id));
+
+    const own: PageEntry[] = loadPages()
         .filter(page => pageIds.has(page.id) && page.userId === userId)
-        .map(page => ({ page, notebookTitle: notebooks.get(page.notebookId) ?? "" }));
+        .map(page => ({
+            pageId: page.id,
+            title: page.title || "Untitled Page",
+            own: true,
+            detail: [
+                notebooks.get(page.notebookId),
+                page.visibility === "public" ? "Public" : "Private",
+            ].filter(Boolean).join(" · "),
+            // 2026-11-29: a private page opens where you write it. So does
+            // a public one that Community doesn't have yet.
+            path: page.visibility === "public" && inCommunity.has(page.id)
+                ? `/community/pages/${page.id}`
+                : editorLink(page).path,
+        }));
+
+    const theirs: PageEntry[] = sharedFromOthers(userId).pages
+        .filter(bundle => pageIds.has(bundle.id))
+        .map(bundle => ({
+            pageId: bundle.id,
+            title: bundle.page.title || "Untitled Page",
+            own: false,
+            detail: "Someone else's public page",
+            path: `/community/pages/${bundle.id}`,
+        }));
+
+    return [...own, ...theirs].sort((a, b) => a.title.localeCompare(b.title));
+}
+
+// The pages on one node.
+export function pagesOnNodeList(nodeId: string, userId: string | null): PageEntry[] {
+    return pageEntries(new Set([...nodeIdsByPage(userId)]
+        .filter(([, nodeIds]) => nodeIds.has(nodeId))
+        .map(([pageId]) => pageId)), userId);
+}
+
+// 2026-11-29: every page that uses a node: pages attached to it, named
+// after it, or writing [[its name]]. The first one is what opens when you
+// click the node: your page named after it, then your other pages on it,
+// then your pages that mention it, then other people's.
+export function linkedPages(nodeId: string, userId: string | null): PageEntry[] {
+    const node = loadNodes().find(item => item.id === nodeId);
+    const key = node ? nodeKey(node.title) : "";
+    const onNode = pagesOnNodeList(nodeId, userId);
+    const mentioning = backlinkPages([nodeId], userId)
+        .filter(page => !onNode.some(item => item.pageId === page.pageId));
+
+    const rank = (page: PageEntry, mention: boolean) =>
+        !page.own ? 3 : mention ? 2 : nodeKey(page.title) === key ? 0 : 1;
+
+    return [
+        ...onNode.map(page => ({ page, order: rank(page, false) })),
+        ...mentioning.map(page => ({ page, order: rank(page, true) })),
+    ]
+        .sort((a, b) => a.order - b.order)
+        .map(item => item.page);
+}
+
+// Pages that write [[ ]] for any of these nodes.
+export function backlinkPages(
+    nodeIds: string[],
+    userId: string | null,
+    excludePageId?: string,
+): PageEntry[] {
+    const wanted = new Set(nodeIds);
+
+    return pageEntries(new Set(visibleMentions(userId)
+        .filter(item => wanted.has(item.nodeId) && item.pageId !== excludePageId)
+        .map(item => item.pageId)), userId);
 }
 
     /* ---------- [[ ]] ---------- */
@@ -664,22 +815,43 @@ export function bracketTitles(block: Block): string[] {
             .filter(title => title !== ""));
 }
 
-const sameText = (a: string, b: string) =>
-    a.trim().toLowerCase() === b.trim().toLowerCase();
+// 2026-11-29: every name comparison uses nodeKey.
+const sameName = (a: string, b: string) => nodeKey(a) === nodeKey(b);
+
+const namesOf = (node: KnowledgeNode) => [node.title, ...node.aliases];
 
 const isNamed = (node: KnowledgeNode, title: string) =>
-    [node.title, ...node.aliases].some(name => sameText(name, title));
+    namesOf(node).some(name => sameName(name, title));
 
-// Your own node with this title first, then the oldest public one.
-// If neither exists, a new private node owned by you.
-export function findOrCreateNode(title: string, userId: string | null): KnowledgeNode {
+// 2026-11-29: the existing node a name refers to. Your own nodes come
+// first, then public ones. Within each, a name typed the same way wins
+// over one that only differs in formatting, then the oldest.
+export function findNode(title: string, userId: string | null): KnowledgeNode | null {
+    const typed = title.trim().toLowerCase();
+    const rank = (node: KnowledgeNode) =>
+        (node.userId === userId ? 0 : 2) +
+        (namesOf(node).some(name => name.trim().toLowerCase() === typed) ? 0 : 1);
+
     const matches = loadGraph(userId).nodes
         .filter(node => !node.deletedAt && isNamed(node, title))
-        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        .sort((a, b) => rank(a) - rank(b) || a.createdAt.localeCompare(b.createdAt));
 
-    return matches.find(node => node.userId === userId)
-        ?? matches[0]
-        ?? createKnowledgeNode(title, userId);
+    return matches[0] ?? null;
+}
+
+// 2026-11-29: nodes with a look-alike name, to offer before making one.
+export function similarNodes(title: string, userId: string | null): KnowledgeNode[] {
+    if (nodeKey(title).length < 3) return [];
+
+    return loadGraph(userId).nodes
+        .filter(node => !node.deletedAt && !isNamed(node, title) &&
+            namesOf(node).some(name => isSimilarName(name, title)))
+        .slice(0, 5);
+}
+
+// The existing node, or else a new private node owned by you.
+export function findOrCreateNode(title: string, userId: string | null): KnowledgeNode {
+    return findNode(title, userId) ?? createKnowledgeNode(title, userId);
 }
 
 // Makes the page's mentions match the [[ ]] written on it.
@@ -701,8 +873,9 @@ export function syncPageMentions(pageId: string, userId: string | null): boolean
 
     const stored = loadMentions();
     const covered = new Set<string>();
+    // 2026-11-29: two spellings of one name in a block count once.
     const covers = (blockId: string, title: string) =>
-        `${blockId}\n${title.toLowerCase()}`;
+        `${blockId}\n${nodeKey(title)}`;
 
     const kept = stored.filter(mention => {
         if (mention.pageId !== pageId || mention.userId !== userId) return true;

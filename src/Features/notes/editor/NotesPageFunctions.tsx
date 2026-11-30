@@ -886,6 +886,13 @@ export function useNotesPageFunctions({
             page.blockIds.length <= 1
         )
         {
+            // 2026-11-29: a page keeps at least one block, so a task
+            // card that is the only block becomes an empty one.
+            if (blocks.find((item) => item.id === blockId)?.type === "task")
+            {
+                handleConvertBlock(blockId, "empty", "");
+            }
+
             return;
         }
 

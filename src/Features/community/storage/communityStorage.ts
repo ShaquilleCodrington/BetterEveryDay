@@ -69,6 +69,29 @@ export function listCommunityNodes() {
         .sort((a, b) => a.node.title.localeCompare(b.node.title));
 }
 
+// 2026-11-29: one public page, with the nodes it is on and the public
+// pages that link to it.
+export function loadCommunityPage(pageId: string) {
+    const community = loadCommunity();
+    const bundle = community.pages.find(item => item.id === pageId);
+
+    if (!bundle) return null;
+
+    const nodeIds = new Set(community.nodePages
+        .filter(item => item.pageId === pageId)
+        .map(item => item.nodeId));
+    const backlinkIds = new Set(community.mentions
+        .filter(item => nodeIds.has(item.nodeId) && item.pageId !== pageId)
+        .map(item => item.pageId));
+
+    return {
+        bundle,
+        nodes: community.nodes.filter(
+            node => nodeIds.has(node.id) && !node.deletedAt),
+        backlinks: community.pages.filter(item => backlinkIds.has(item.id)),
+    };
+}
+
 // Everything on one node's screen, loaded by the node's ID.
 export function loadCommunityNode(nodeId: string) {
     const community = loadCommunity();

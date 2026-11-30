@@ -1,5 +1,8 @@
 import { useNotesPageFunctions } from "../Features/notes/editor/NotesPageFunctions";
-import { useState} from "react";
+// 2026-11-29
+import { useEffect, useState} from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
+import { loadPages } from "../Features/notes/storage/notebookStorage";
 import NotebookBrowser from "../Features/notes/browser/NotebookBrowser";
 import BlockList from "../Features/notes/editor/BlockList";
 import CreateTaskPopup from "../Components/CreateTaskPopup";
@@ -82,6 +85,21 @@ export default function NotesPage({
 } = useNotesPageFunctions({
     selectedPageId,
 });
+
+// 2026-11-29: /notebook?pageId=... opens that page. location.key changes
+// on every visit, so the same link works again.
+const [searchParams] = useSearchParams();
+const location = useLocation();
+
+useEffect(() => {
+    const pageId = searchParams.get("pageId");
+    const page = pageId ? loadPages().find((item) => item.id === pageId) : undefined;
+
+    if (page) {
+        setSelectedPageId(page.id);
+        handleSelectedNotebook(page.notebookId);
+    }
+}, [location.key]);
 
 
 

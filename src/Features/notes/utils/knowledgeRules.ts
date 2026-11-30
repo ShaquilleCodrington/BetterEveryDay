@@ -235,6 +235,87 @@ export function backlinks(
         .map(link => link.fromNodeId));
 }
 
+    /* ---------- Node names (2026-11-29) ---------- */
+
+// The one rule for "is this the same name?". Capitals, extra spaces,
+// accents, apostrophes, a hyphen or underscore between words and
+// ending punctuation don't make a new node. Spelling does: look-alike
+// names are only suggested (isSimilarName), never merged for you.
+export function nodeKey(name: string): string {
+    const key = name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .normalize("NFC")
+        .toLowerCase()
+        .replace(/['\u2018\u2019`]/g, "")
+        .replace(/(?<=[\p{L}\p{N}])[-_\u2010-\u2015]+(?=[\p{L}\p{N}])/gu, " ")
+        .replace(/\s+/g, " ")
+        .replace(/[\s.,;:!?]+$/, "")
+        .trim();
+
+    return key || name.trim().toLowerCase();
+}
+
+// How many single-letter edits separate two words. Two letters
+// swapped count as one.
+function editDistance(a: string, b: string): number {
+    const rows = [Array.from({ length: b.length + 1 }, (_, j) => j)];
+
+    for (let i = 1; i <= a.length; i++) {
+        rows.push([i]);
+
+        for (let j = 1; j <= b.length; j++) {
+            let best = Math.min(
+                rows[i - 1][j] + 1,
+                rows[i][j - 1] + 1,
+                rows[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+
+            if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+                best = Math.min(best, rows[i - 2][j - 2] + 1);
+            }
+
+            rows[i].push(best);
+        }
+    }
+
+    return rows[a.length][b.length];
+}
+
+// True if two different names are close enough to be worth asking
+// about: a plural, a missing space or a likely typo.
+export function isSimilarName(a: string, b: string): boolean {
+    const [x, y] = [a, b].map(name => nodeKey(name).replace(/ /g, ""));
+
+    // "Chapter 1" and "Chapter 2" are meant to be different.
+    const digits = (text: string) => text.replace(/\D/g, "");
+    if (digits(x) !== digits(y)) return false;
+
+    if (x === y) return true;
+    if ([`${x}s`, `${x}es`].includes(y) || [`${y}s`, `${y}es`].includes(x)) return true;
+
+    const shortest = Math.min(x.length, y.length);
+    const allowed = shortest >= 8 ? 2 : shortest >= 4 ? 1 : 0;
+
+    return allowed > 0 && editDistance(x, y) <= allowed;
+}
+
+// 2026-11-29: the node that [[title]] in one block points at, taken
+// from what was recorded when the block was saved.
+export function mentionedNode(
+    blockId: string,
+    title: string,
+    mentions: KnowledgeMention[],
+    nodes: KnowledgeNode[],
+): KnowledgeNode | undefined {
+    const ids = new Set(mentions
+        .filter(item => item.blockId === blockId)
+        .map(item => item.nodeId));
+    const key = nodeKey(title);
+
+    return nodes.find(node => ids.has(node.id) && !node.deletedAt &&
+        [node.title, ...node.aliases].some(name => nodeKey(name) === key));
+}
+
     /* ---------- Deletion and recovery ---------- */
 
 // Changes only this node. Links, children and pages are left alone.

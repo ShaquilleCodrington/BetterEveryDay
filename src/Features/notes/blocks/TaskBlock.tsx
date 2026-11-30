@@ -41,7 +41,11 @@ export default function TaskBlock(
     if (!matchedTask) {
         return (
             <div style={{ opacity: 0.6 }}>
-                Task not found
+                Task not found{" "}
+                {/* 2026-11-29 */}
+                <button type="button" onClick={() => onDeleteBlock(block.id)}>
+                    Remove from Page
+                </button>
             </div>
         );
     }
@@ -65,6 +69,9 @@ export default function TaskBlock(
 
             onChecklistChange={handleChecklistChange}
             onEdit={() => setEditingTask(matchedTask)}
+            // 2026-11-29: removes only the block. No confirm step,
+            // because "+ Add Task Block" puts the card back.
+            onRemove={() => onDeleteBlock(block.id)}
             onDelete={() =>
                 requestDelete(
                     `Delete "${matchedTask.title || "this task"}"?`,

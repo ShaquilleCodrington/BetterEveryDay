@@ -248,6 +248,11 @@ function MainApplication({
           path="/nodes/:nodeId?"
           element={<NodesPage userId={currentUser?.uid ?? null} />}
         />
+        {/* 2026-11-29: /nodes/<node> opens its page; this is the node itself. */}
+        <Route
+          path="/nodes/:nodeId/details"
+          element={<NodesPage userId={currentUser?.uid ?? null} details />}
+        />
 
         {/* 2026-11-29: also matches /community/nodes/<node>... */}
         <Route

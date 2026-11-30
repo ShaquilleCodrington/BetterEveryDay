@@ -22,7 +22,8 @@ import { useNotesPageFunctions } from "../Features/notes/editor/NotesPageFunctio
 import BlockList from "../Features/notes/editor/BlockList";
 import StartSessionPopup from "../Features/journey/Session/StartSessionPopup";
 import JourneyOverview from "../Features/journey/Utils/JourneyOverview";
-import { useSearchParams } from "react-router-dom";
+// 2026-11-29: useLocation added.
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Road, PanelLeft } from "lucide-react";
 import
 {
@@ -434,6 +435,26 @@ function handleEditSession(data:
 
     setShowEditSessionPopup(false);
 }
+
+// ======================================================
+// PAGE FROM A LINK
+// ======================================================
+
+// 2026-11-29: /journey?journeyId=...&pageId=... opens that page.
+// location.key changes on every visit, so the same link works again.
+const location = useLocation();
+
+useEffect(() =>
+{
+    const journeyId = searchParams.get("journeyId");
+    const pageId = searchParams.get("pageId");
+
+    if (journeyId && pageId)
+    {
+        setSelectedJourneyId(journeyId);
+        setSelectedPageId(pageId);
+    }
+}, [location.key]);
 
 // ======================================================
 // ACTIVE SESSION

@@ -6,6 +6,7 @@
 // /community/nodes/<node>...    one node. Nested: the path
 //                               is how you got there, and
 //                               the last ID picks it.
+// /community/pages/<page>       2026-11-29: reads one public page.
 //
 // 2026-11-29
 // The board is the existing FeedbackPage. The node
@@ -18,6 +19,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 
 import FeedbackPage from "./FeedbackPage";
+// 2026-11-29
+import PageReader from "../Features/notes/editor/PageReader";
 import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
 import { nodeLook } from "../Features/notes/utils/nodeColors";
 
@@ -25,8 +28,14 @@ import {
     listCommunityNodes,
     loadCommunity,
     loadCommunityNode,
+    // 2026-11-29
+    loadCommunityPage,
 } from "../Features/community/storage/communityStorage";
-import PublicPageView from "../Features/community/editor/PublicPageView";
+import PublicPageView, { type LinkFor } from "../Features/community/editor/PublicPageView";
+// 2026-11-29
+import PageLinks from "../Features/notes/editor/PageLinks";
+import { editorLink, linkedPages } from "../Features/notes/storage/knowledgeStorage";
+import { loadPages } from "../Features/notes/storage/notebookStorage";
 import type { KnowledgeNode, PageBundle } from "../Features/notes/types";
 import {
     childrenOf,
@@ -34,6 +43,7 @@ import {
     relatedTo,
     // 2026-11-29
     visibleGraph,
+    mentionedNode,
     type KnowledgeGraph,
 } from "../Features/notes/utils/knowledgeRules";
 
@@ -88,16 +98,36 @@ function NodeLinks({ title, nodes, trail, graph }: {
     );
 }
 
+// 2026-11-29: [[ ]] links to public nodes only.
+function communityLinks(): LinkFor {
+    const { nodes, mentions } = loadCommunity();
+
+    return (blockId, title) => {
+        const node = mentionedNode(blockId, title, mentions, nodes);
+        return node ? `/community/nodes/${node.id}` : null;
+    };
+}
+
+const pageEntry = (bundle: PageBundle, userId: string) => ({
+    pageId: bundle.id,
+    title: bundle.page.title || "Untitled Page",
+    detail: bundle.userId === userId ? "Your page" : "",
+    path: `/community/pages/${bundle.id}`,
+});
+
 function PageCard({ bundle, userId }: { bundle: PageBundle; userId: string }) {
     return (
         <article className="glass-panel" style={{ padding: "20px", marginTop: "16px" }}>
             <h2 style={{ marginTop: 0 }}>
-                {bundle.page.title}
+                {/* 2026-11-29: opens the page on its own screen. */}
+                <Link to={`/community/pages/${bundle.id}`} style={{ color: "inherit" }}>
+                    {bundle.page.title || "Untitled Page"}
+                </Link>
                 {bundle.userId === userId && (
                     <span style={{ ...muted, fontSize: "13px" }}> · Your page</span>
                 )}
             </h2>
-            <PublicPageView bundle={bundle} />
+            <PublicPageView bundle={bundle} linkFor={communityLinks()} />
         </article>
     );
 }
@@ -138,6 +168,31 @@ function NodeList() {
                 })
             )}
         </>
+    );
+}
+
+// 2026-11-29: your own pages that use this node and aren't in Community.
+// This reads only your copy on this device; nothing here is shared.
+function YourOtherPages({ nodeId, userId, shown }: {
+    nodeId: string;
+    userId: string;
+    shown: string[];
+}) {
+    const pages = linkedPages(nodeId, userId).filter(page =>
+        page.own && !shown.includes(page.pageId) &&
+        !page.path.startsWith("/community/"));
+
+    if (pages.length === 0) return null;
+
+    return (
+        <section style={{ marginTop: "16px" }}>
+            <h3 style={{ marginBottom: "4px" }}>Your pages that use this node</h3>
+            <p style={{ ...muted, marginTop: 0 }}>
+                These aren't shown on this node in Community. Only you see this
+                list. To share a private page, open it and choose Publish.
+            </p>
+            <PageLinks pages={pages} empty="" />
+        </section>
     );
 }
 
@@ -188,6 +243,13 @@ function NodeView({ trail, userId }: { trail: string[]; userId: string }) {
                         <p style={muted}>No public pages on this node yet.</p>
                     )}
 
+                    {/* 2026-11-29 */}
+                    <YourOtherPages
+                        nodeId={nodeId}
+                        userId={userId}
+                        shown={data.pages.map(bundle => bundle.id)}
+                    />
+
                     {data.pages.map(bundle => (
                         <PageCard key={bundle.id} bundle={bundle} userId={userId} />
                     ))}
@@ -196,14 +258,40 @@ function NodeView({ trail, userId }: { trail: string[]; userId: string }) {
 
                     {/* 2026-11-29 */}
                     <NodeLinks graph={data.graph} title="Links to" nodes={data.linksTo} trail={trail} />
-                    <NodeLinks graph={data.graph} title="Backlinks" nodes={data.backlinkNodes} trail={trail} />
-
-                    {data.backlinkNodes.length === 0 && (
-                        <p style={muted}>No backlinks yet.</p>
-                    )}
+                    {/* 2026-11-29: backlinks are pages you can open. */}
+                    <h3>Backlinks</h3>
+                    <PageLinks
+                        pages={data.mentionedOn.map(bundle => pageEntry(bundle, userId))}
+                        empty="No backlinks yet."
+                    />
+                    <NodeLinks graph={data.graph} title="Linked from nodes" nodes={data.backlinkNodes} trail={trail} />
                 </>
             )}
         </>
+    );
+}
+
+// 2026-11-29: one public page on its own screen.
+function CommunityReader({ pageId, userId }: { pageId: string; userId: string }) {
+    const data = loadCommunityPage(pageId);
+    const graph = publicGraph();
+    // 2026-11-29: your own page can be edited from here.
+    const mine = data?.bundle.userId === userId
+        ? loadPages().find(page => page.id === pageId && page.userId === userId)
+        : undefined;
+
+    return (
+        <PageReader
+            edit={mine ? editorLink(mine) : null}
+            bundle={data?.bundle ?? null}
+            missing="This page isn't in the community."
+            status={data?.bundle.userId === userId ? "Your public page" : "Public page"}
+            nodes={(data?.nodes ?? []).map(node =>
+                ({ node, path: `/community/nodes/${node.id}` }))}
+            graph={graph}
+            linkFor={communityLinks()}
+            backlinks={(data?.backlinks ?? []).map(bundle => pageEntry(bundle, userId))}
+        />
     );
 }
 
@@ -214,7 +302,11 @@ const SECTIONS = [
     { label: "Knowledge Nodes", path: "/community/nodes" },
 ];
 
-function NodeSection({ trail, userId }: { trail: string[]; userId: string }) {
+function NodeSection({ section, trail, userId }: {
+    section: string;
+    trail: string[];
+    userId: string;
+}) {
     // Bumping this redraws the page from local storage.
     const [, setVersion] = useState(0);
 
@@ -242,9 +334,12 @@ function NodeSection({ trail, userId }: { trail: string[]; userId: string }) {
                         padding: "clamp(16px, 4vw, 48px)",
                     }}
                 >
-                    {trail.length === 0
-                        ? <NodeList />
-                        : <NodeView trail={trail} userId={userId} />}
+                    {/* 2026-11-29 */}
+                    {section === "pages"
+                        ? <CommunityReader pageId={trail[0] ?? ""} userId={userId} />
+                        : trail.length === 0
+                            ? <NodeList />
+                            : <NodeView trail={trail} userId={userId} />}
                 </div>
             </main>
         </div>
@@ -256,7 +351,7 @@ export default function CommunityPage({ userId }: CommunityPageProps) {
     const [section = "", ...trail] =
         (useParams()["*"] ?? "").split("/").filter(Boolean);
 
-    if (section !== "" && section !== "nodes") {
+    if (section !== "" && section !== "nodes" && section !== "pages") {
         return <Navigate to="/community" replace />;
     }
 
@@ -279,8 +374,8 @@ export default function CommunityPage({ userId }: CommunityPageProps) {
             </nav>
 
             <div style={{ flex: 1, minHeight: 0 }}>
-                {section === "nodes"
-                    ? <NodeSection trail={trail} userId={userId} />
+                {section !== ""
+                    ? <NodeSection section={section} trail={trail} userId={userId} />
                     : <FeedbackPage userId={userId} />}
             </div>
         </div>

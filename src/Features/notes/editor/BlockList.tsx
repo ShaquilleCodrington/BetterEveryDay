@@ -17,7 +17,10 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
     listLinkedNodes, listSubnodes, loadGraph, pageNodes,
+    // 2026-11-29
+    backlinkPages, linkedPages, nodeIdsByPage,
 } from "../storage/knowledgeStorage";
+import PageLinks from "./PageLinks";
 import type { KnowledgeGraph } from "../utils/knowledgeRules";
 import NodeMark from "./NodeMark";
 import type { Task } from "../../../Data/tasks";
@@ -51,15 +54,19 @@ interface BlockListProps {
 }
 
 // 2026-11-29: a node's color, name and visibility. Your own node opens
-// on the Nodes screen; someone else's public node opens in Community.
-function NodeName({ node, graph, userId }: {
+// its page; if that is the page you're on, it opens the node's details.
+// Someone else's public node opens in Community.
+function NodeName({ node, graph, userId, pageId }: {
     node: KnowledgeNode;
     graph: KnowledgeGraph;
     userId: string | null;
+    pageId: string;
 }) {
-    const path = node.userId === userId
-        ? `/nodes/${node.id}`
-        : `/community/nodes/${node.id}`;
+    const path = node.userId !== userId
+        ? `/community/nodes/${node.id}`
+        : linkedPages(node.id, userId)[0]?.pageId === pageId
+        ? `/nodes/${node.id}/details`
+        : `/nodes/${node.id}`;
 
     return (
         <span>
@@ -110,7 +117,7 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
                 {/* 2026-11-29 */}
                 {ownNodes.map(node => (
                     <span key={node.id} className="task-chip">
-                        <strong>Node</strong> <NodeName node={node} graph={graph} userId={page.userId} />
+                        <strong>Node</strong> <NodeName node={node} graph={graph} userId={page.userId} pageId={page.id} />
                     </span>
                 ))}
 
@@ -119,7 +126,7 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
                 {subnodes.map(({ link, node }) => (
                     <span key={link.id} className="task-chip">
                         {/* 2026-11-29 */}
-                        <NodeName node={node} graph={graph} userId={page.userId} />{" "}
+                        <NodeName node={node} graph={graph} userId={page.userId} pageId={page.id} />{" "}
                         <button
                             type="button"
                             aria-label={`Remove subnode ${node.title}`}
@@ -162,12 +169,31 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
                 ) : (
                     linkedNodes.map(node => (
                         <span key={node.id} className="task-chip">
-                            <NodeName node={node} graph={graph} userId={page.userId} />
+                            <NodeName node={node} graph={graph} userId={page.userId} pageId={page.id} />
                         </span>
                     ))
                 )}
             </div>
         </div>
+    );
+}
+
+
+// 2026-11-29: the pages that write [[ ]] for this page's node. It is
+// at the bottom of every page, in notebooks and journeys.
+function PageBacklinks({ page }: { page: Page }) {
+    const nodeIds = [...nodeIdsByPage(page.userId).get(page.id) ?? []];
+
+    return (
+        // data-block keeps a click here from adding a new block.
+        <section data-block style={{ marginTop: "32px", cursor: "default" }}>
+            <hr />
+            <h3 style={{ marginBottom: "8px" }}>Backlinks</h3>
+            <PageLinks
+                pages={backlinkPages(nodeIds, page.userId, page.id)}
+                empty={`No backlinks yet. Pages that write [[${page.title.trim() || "this page's name"}]] or link this page's node show up here.`}
+            />
+        </section>
     );
 }
 
@@ -242,6 +268,9 @@ export default function BlockList({
 
                 />
             ))}
+
+            {/* 2026-11-29 */}
+            <PageBacklinks page={page} />
         </div>
     );
 }

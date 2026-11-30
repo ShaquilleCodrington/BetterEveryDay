@@ -128,6 +128,9 @@ type TaskCardProps = {
 
   onDelete: () => void;
   onEdit: () => void;
+  // 2026-11-29: given on notebook and journey pages only. Takes the
+  // card off the page and keeps the task.
+  onRemove?: () => void;
 };
 
 export default function TaskCard({
@@ -142,6 +145,8 @@ export default function TaskCard({
   onChecklistChange,
   onDelete,
   onEdit,
+  // 2026-11-29
+  onRemove,
 }: TaskCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const fieldOrder = useSyncExternalStore(subscribeToFieldOrder, getFieldOrderSnapshot);
@@ -208,6 +213,16 @@ export default function TaskCard({
           <div className="task-updated">
             Updated: {updatedAt}
             <button onClick={onEdit} style={{ marginLeft: "10px" }}>Edit Task</button>
+            {/* 2026-11-29 */}
+            {onRemove && (
+              <button
+                onClick={onRemove}
+                title="Take this card off the page. The task is kept."
+                style={{ marginLeft: "8px" }}
+              >
+                Remove from Page
+              </button>
+            )}
             <button onClick={onDelete} style={{ marginLeft: "8px" }}>Delete Task</button>
           </div>
 

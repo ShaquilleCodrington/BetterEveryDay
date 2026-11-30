@@ -33,8 +33,12 @@ check(
     "installer patch file is saved in Git"
 );
 
-// 2. A custom installer script would be included automatically.
-check(!fs.existsSync("build/installer.nsh"), "no unreviewed build/installer.nsh");
+// 2. 2026-11-29: build/installer.nsh is included automatically. It removes
+// the leftover folder that caused update error 2, so it must be saved in Git.
+check(
+    git("ls-files", "build/installer.nsh") !== "",
+    "installer cleanup script is saved in Git"
+);
 
 // 3. The icon exists and is saved in Git.
 check(fs.existsSync("build/icon.ico"), "build/icon.ico exists");
