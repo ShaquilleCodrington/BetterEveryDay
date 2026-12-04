@@ -926,3 +926,28 @@
         padding: 16px 12px;
     }
 }
+
+/* =========================================================
+   2026-12-04: delete a saved invoice
+   ========================================================= */
+
+/* Each saved invoice: the invoice (fills the row) and its ×. */
+.invoice-list-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.invoice-list-row > .hover-preview-anchor {
+    flex: 1;
+    min-width: 0;
+}
+
+.invoice-delete-button {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    line-height: 1;
+}

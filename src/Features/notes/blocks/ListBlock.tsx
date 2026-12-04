@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { Block, BlockType, FormatSpan } from "../types";
 // 2026-12-04: the + button and menu.
 import BlockMenu from "../slash/BlockMenu";
+// 2026-12-04: Enter picks the typed "/" command.
+import { matchingSlashCommands } from "../slash/SlashMenu";
 // 2026-12-04: the rich-text editor, one paragraph per list line, each
 // with its bullet (replaces the text box, its hidden measuring copy and
 // the bullet column). Saved exactly as before: the lines as one piece
@@ -147,6 +149,15 @@ export default function ListBlock({ block, onUpdateBlock,
                     focused={focused}
                     onChange={handleChange}
                     onFormatSpans={(spans) => onFormatSpans?.(block.id, spans)}
+                    // 2026-12-04: with the block menu open from typing "/", Enter
+                    // picks the first matching command (e.g. "/head" + Enter).
+                    onEnterFirst={() => {
+                        if (!showSlashMenu || !value.startsWith("/")) return false;
+                        const choice = matchingSlashCommands(slashQuery)[0];
+                        if (!choice) return false;
+                        handleSlashCommand(choice.command);
+                        return true;
+                    }}
                     onShiftEnter={() => onCreateBlockAfter?.(block.id)}
                     onBackspaceEmpty={() => onDeleteBlock?.(block.id)}
                 />

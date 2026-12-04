@@ -8,6 +8,8 @@ import
 {
     loadSessions,
     updateSession,
+    // 2026-12-04: for folding a page's older sessions into one.
+    saveSessions,
 }
 from "../Storage/sessionStorage";
 
@@ -337,4 +339,64 @@ export function getSessionDuration(
     return Math.floor(
         difference / 1000 / 60
     );
+}
+
+// 2026-12-04: a page keeps one session; every start adds the next part
+// (fifth, sixth, ...). Pages saved before that can have several
+// sessions. This folds them into the oldest one: all their parts in
+// time order (an older session without parts becomes one part from its
+// start to its end), the newest name and planned duration, the newest
+// status. The others are removed. Total time is unchanged. Returns
+// true when something was folded.
+export function mergePageSessions(
+    pageId: string
+): boolean
+{
+    const all = loadSessions();
+    const pageSessions = all
+        .filter((session) => session.pageId === pageId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+    if (pageSessions.length < 2)
+    {
+        return false;
+    }
+
+    const oldest = pageSessions[0];
+    const newest = pageSessions[pageSessions.length - 1];
+
+    const parts: SessionPart[] = pageSessions
+        .flatMap((session) =>
+            session.parts && session.parts.length > 0
+                ? session.parts
+                : session.startedAt
+                    ? [{ startedAt: session.startedAt, endedAt: session.endedAt }]
+                    : []
+        )
+        .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+
+    const merged: JourneySession =
+    {
+        ...oldest,
+        type: newest.type,
+        plannedDuration: newest.plannedDuration,
+        mood: newest.mood,
+        goal: newest.goal,
+        status: newest.status,
+        startedAt: parts[0]?.startedAt ?? oldest.startedAt,
+        endedAt: newest.endedAt,
+        parts,
+    };
+
+    merged.actualDuration = getSessionDuration(merged);
+
+    const removed = new Set(pageSessions.slice(1).map((session) => session.sessionId));
+
+    saveSessions(
+        all
+            .filter((session) => !removed.has(session.sessionId))
+            .map((session) => session.sessionId === oldest.sessionId ? merged : session)
+    );
+
+    return true;
 }

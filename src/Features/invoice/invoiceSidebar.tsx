@@ -11,6 +11,8 @@ interface InvoiceSidebarProps {
     onToggle: () => void;
     onCreateInvoice: () => void;
     onSelectInvoice: (invoice: InvoiceData) => void;
+    // 2026-12-04: deletes a saved invoice (the × beside it).
+    onDeleteInvoice: (invoice: InvoiceData) => void;
 }
 
 export default function InvoiceSidebar({
@@ -20,6 +22,7 @@ export default function InvoiceSidebar({
     onToggle,
     onCreateInvoice,
     onSelectInvoice,
+    onDeleteInvoice,
 }: InvoiceSidebarProps) {
     return (
         <aside className={`invoice-sidebar ${collapsed ? "collapsed" : ""}`}>
@@ -59,8 +62,11 @@ export default function InvoiceSidebar({
             {!collapsed && (
                 <div className="invoice-list">
                     {invoices.map((savedInvoice) => (
-                        // 2026-12-03: the same hover preview as page links;
-                        // Open in the card opens the invoice for editing.
+                        // 2026-12-04: a row: the invoice, and an × to delete it
+                        // (like the × beside notebooks and journeys).
+                        <div key={savedInvoice.id} className="invoice-list-row">
+                        {/* 2026-12-03: the same hover preview as page links;
+                            Open in the card opens the invoice for editing. */}
                         <HoverPreview
                             key={savedInvoice.id}
                             render={() => ({
@@ -90,6 +96,17 @@ export default function InvoiceSidebar({
                             </small>
                         </button>
                         </HoverPreview>
+
+                        <button
+                            type="button"
+                            className="invoice-delete-button"
+                            onClick={() => onDeleteInvoice(savedInvoice)}
+                            title={`Delete invoice ${savedInvoice.invoiceNumber}`}
+                            aria-label={`Delete invoice ${savedInvoice.invoiceNumber}`}
+                        >
+                            ×
+                        </button>
+                        </div>
                     ))}
                 </div>
             )}

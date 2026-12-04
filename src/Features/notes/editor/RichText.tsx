@@ -139,17 +139,20 @@ interface RichTextProps {
     onBackspaceEmpty?: () => void;
     // Replaces Enter (checklists: split the item at the cursor).
     onEnter?: (start: number, end: number) => void;
+    // 2026-12-04: asked first on Enter; true means it was used (the
+    // block menu picked the typed command).
+    onEnterFirst?: () => boolean;
     // The editor, for moving the cursor into it from outside.
     onEditor?: (editor: Editor | null) => void;
 }
 
 export default function RichText({
     text, spans, blockFormat, placeholder, focused, lines = false, className, itemId,
-    onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEditor,
+    onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst, onEditor,
 }: RichTextProps) {
     // The latest props, for the editor's handlers (made once).
-    const latest = useRef({ text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter });
-    latest.current = { text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter };
+    const latest = useRef({ text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst });
+    latest.current = { text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst };
 
     // Ctrl/Cmd + B, I, U on the highlighted part: flips that field,
     // through the same span rules as the right-click menu.
@@ -172,6 +175,8 @@ export default function RichText({
         addKeyboardShortcuts() {
             return {
                 Enter: ({ editor }) => {
+                    if (latest.current.onEnterFirst?.()) return true;
+
                     const handler = latest.current.onEnter;
                     if (handler) {
                         const { from, to } = editor.state.selection;
@@ -265,10 +270,15 @@ export default function RichText({
         const to = Math.min(text.length, positionToText(doc, editor.state.selection.to));
         const next = editor.schema.nodeFromJSON(toDocument(text, spans, lines));
 
+        // 2026-12-04: a formatting change (same text, new parts) is its own
+        // undo step, so Ctrl/Cmd + Z undoes it and Ctrl/Cmd + Shift + Z
+        // redoes it. It was left out of the undo history, so undo after
+        // formatting skipped back over the typing and emptied the block.
+        // Other changes from outside (new text) stay out of it.
         const tr = editor.state.tr
             .replaceWith(0, doc.content.size, next.content)
             .setMeta("fromProps", true)
-            .setMeta("addToHistory", false);
+            .setMeta("addToHistory", shown.text === text);
 
         tr.setSelection(TextSelection.create(tr.doc, textToPosition(tr.doc, from), textToPosition(tr.doc, to)));
         editor.view.dispatch(tr);

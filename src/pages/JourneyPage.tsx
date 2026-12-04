@@ -43,9 +43,10 @@ import
 
     startSession, endSession,
     // 2026-12-04
-    stopSession, isSessionRunning, getSessionsByPageId,
+    stopSession, isSessionRunning,
     getPartMilliseconds, DEFAULT_SESSION_MINUTES,
     ordinalWord,
+    mergePageSessions,
 
     getSessionDuration,
 
@@ -461,6 +462,14 @@ useEffect(() =>
         return;
     }
 
+    // 2026-12-04: one session per page: older ones are folded into it
+    // first (pages saved before sessions carried on).
+    if (mergePageSessions(selectedPageId))
+    {
+        setSessions(loadSessions());
+        return;
+    }
+
     const session =
         getActiveSessionForPage(
             selectedPageId
@@ -873,28 +882,46 @@ const editorResized =
                             const running =
                                 !!activeSession && isSessionRunning(activeSession);
                             const partCount = activeSession?.parts?.length ?? 0;
-                            const pageSessions = getSessionsByPageId(selectedPage.id);
 
                             return (
                         <div className="journey-session">
-                            <div className="glass-panel journey-session__card">
-                                <h3>{shown.type}</h3>
-                                <p>
-                                    <strong>Planned Duration:</strong>{" "}
-                                    {shown.plannedDuration} minutes
-                                </p>
-                                <p>
-                                    <strong>Status:</strong>{" "}
-                                    {/* 2026-12-04: words, not numbers ("Third session running"). */}
-                                    {running
-                                        ? `${ordinalWord(partCount)} session running`
-                                        : activeSession?.status === "Active"
-                                            ? "Stopped"
-                                            : activeSession?.status === "Completed"
-                                                ? "Ended"
-                                                : "Ready to start"}
-                                </p>
-                            </div>
+                            {/* 2026-12-04: one panel: the session and its log (name,
+                                status, planned duration, each start and stop, end,
+                                total time). The separate log card under the buttons
+                                repeated the same things. */}
+                            {(() => {
+                                const status = running
+                                    ? `${ordinalWord(partCount)} session running`
+                                    : activeSession?.status === "Active"
+                                        ? "Stopped"
+                                        : activeSession?.status === "Completed"
+                                            ? "Ended"
+                                            : "Ready to start";
+
+                                return activeSession ? (
+                                    <SessionLog
+                                        session={activeSession}
+                                        status={status}
+                                        className="glass-panel journey-session__card journey-session__entry"
+                                    />
+                                ) : (
+                                    <div className="glass-panel journey-session__card journey-session__entry">
+                                        <div className="journey-session__entry-title">
+                                            <strong>{shown.type}</strong>
+                                        </div>
+                                        <ul>
+                                            <li>
+                                                <span>Status</span>
+                                                <span>{status}</span>
+                                            </li>
+                                            <li>
+                                                <span>Planned duration</span>
+                                                <span>{shown.plannedDuration} min</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                );
+                            })()}
 
                             <div className="journey-session__buttons">
                                 <Tooltip text="Change the name and duration">
@@ -942,13 +969,7 @@ const editorResized =
                                 </Tooltip>
                             </div>
 
-                            {pageSessions.length > 0 && (
-                                <div className="journey-session__log">
-                                    {pageSessions.map((session) => (
-                                        <SessionLog key={session.sessionId} session={session} />
-                                    ))}
-                                </div>
-                            )}
+
                         </div>
                             );
                         })()}
@@ -1309,23 +1330,42 @@ function formatPartLength(milliseconds: number)
     return minutes > 0 ? `${minutes} min ${seconds} s` : `${seconds} s`;
 }
 
+// 2026-12-04: "Dec 4".
+function formatDay(iso: string)
+{
+    return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
+}
+
 function formatTime(iso: string)
 {
     return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-function SessionLog({ session }: { session: JourneySession })
+// 2026-12-04: status and className: the same log shown as the page's
+// session panel (above the buttons).
+function SessionLog({ session, status, className = "journey-session__entry" }: {
+    session: JourneySession;
+    status?: string;
+    className?: string;
+})
 {
     const parts = session.parts ?? [];
 
     return (
-        <div className="journey-session__entry">
+        <div className={className}>
             <div className="journey-session__entry-title">
                 <strong>{session.type}</strong>
                 <span>{new Date(session.createdAt).toLocaleDateString()}</span>
             </div>
 
             <ul>
+                {status && (
+                    <li>
+                        <span>Status</span>
+                        <span>{status}</span>
+                    </li>
+                )}
+
                 <li>
                     <span>Created</span>
                     <span>{formatTime(session.createdAt)}</span>
@@ -1334,8 +1374,9 @@ function SessionLog({ session }: { session: JourneySession })
                 {parts.map((part, index) => (
                     <li key={part.startedAt}>
                         <span>{ordinalWord(index + 1)} session</span>
+                        {/* 2026-12-04: each with its date (they can be days apart). */}
                         <span>
-                            {formatTime(part.startedAt)} –{" "}
+                            {formatDay(part.startedAt)}, {formatTime(part.startedAt)} –{" "}
                             {part.endedAt ? formatTime(part.endedAt) : "running"}
                             {" · "}
                             {formatPartLength(getPartMilliseconds(part))}

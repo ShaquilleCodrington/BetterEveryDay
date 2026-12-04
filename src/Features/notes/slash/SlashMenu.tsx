@@ -1,4 +1,15 @@
 import { SLASH_COMMANDS } from "./SlashCommands";
+
+// 2026-12-04: the commands that match what was typed after "/". The
+// first one is what Enter picks (it's shaded in the menu).
+export function matchingSlashCommands(query: string)
+{
+    return SLASH_COMMANDS.filter((command) =>
+        command.command.startsWith(
+            query.toLowerCase()
+        )
+    );
+}
 import { useSmoothScroll } from "../../../Data/useSmoothScroll";
 
 interface SlashMenuProps
@@ -13,11 +24,7 @@ export default function SlashMenu({
     onSelect,
 }: SlashMenuProps)
 {
-    const filteredCommands = SLASH_COMMANDS.filter((command) =>
-        command.command.startsWith(
-            query.toLowerCase()
-        )
-    );
+    const filteredCommands = matchingSlashCommands(query);
 
     const smoothScroll = useSmoothScroll();
 
@@ -45,9 +52,11 @@ export default function SlashMenu({
                 zIndex: 1000,
             }}
         >
-            {filteredCommands.map((command) => (
+            {filteredCommands.map((command, index) => (
                 <button
                     key={command.id}
+                    // 2026-12-04: Enter picks the first match while typing.
+                    data-enter-choice={query && index === 0 ? "" : undefined}
                     onClick={() =>
                         onSelect(command.command)
                     }
@@ -57,7 +66,8 @@ export default function SlashMenu({
                         padding: "10px",
 
                         border: "none",
-                        background: "transparent",
+                        // 2026-12-04: the first match is shaded while typing.
+                        background: query && index === 0 ? "#3a3a3a" : "transparent",
 
                         color: "white",
 
@@ -70,4 +80,4 @@ export default function SlashMenu({
             ))}
         </div>
     );
-}
+}

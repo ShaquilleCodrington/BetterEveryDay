@@ -5,6 +5,8 @@ import { defaultInvoice } from "../Features/invoice/defaults";
 import type { InvoiceData } from "../Features/invoice/types";
 import InvoiceSidebar from "../Features/invoice/invoiceSidebar";
 import { getInvoices, saveInvoice as saveInvoiceToStorage, } from "../Features/invoice/invoiceStorage";
+// 2026-12-04: deleting saved invoices.
+import { deleteInvoice } from "../Features/invoice/invoiceStorage";
 import { ChevronRight } from "lucide-react";
 import "../Features/invoice/invoice.css";
 // 2026-12-03: print and PDF.
@@ -43,6 +45,16 @@ export default function InvoicePage() {
     function selectInvoice(savedInvoice: InvoiceData) {
         setInvoice(savedInvoice);
         if (isMobile) setSidebarCollapsed(true);
+    }
+
+    // 2026-12-04: deletes a saved invoice, and its logo from this device.
+    // If it's the one open, a new blank invoice takes its place.
+    function deleteSavedInvoice(savedInvoice: InvoiceData) {
+        deleteInvoice(savedInvoice.id);
+        if (savedInvoice.logoId) deleteLogo(savedInvoice.logoId);
+        setInvoices(getInvoices());
+
+        if (savedInvoice.id === invoice.id) setInvoice(defaultInvoice());
     }
 
     function saveInvoice() {
@@ -87,6 +99,7 @@ export default function InvoicePage() {
                 }
                 onCreateInvoice={createInvoice}
                 onSelectInvoice={selectInvoice}
+                onDeleteInvoice={deleteSavedInvoice}
             />
 
         <main className={`invoice-workspace${isMobile ? ` invoice-workspace--mobile-${mobileSide}` : ""}`}>
