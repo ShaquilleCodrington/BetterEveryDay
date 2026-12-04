@@ -116,6 +116,8 @@ export default function JourneyPage()
     handleUpdateBlock,
     // 2026-11-30
     handleFormatBlock,
+    // 2026-12-03
+    handleFormatSpans,
     handleConvertBlock,
     handleCreateBlockAfter,
     handleDeleteBlock,
@@ -139,7 +141,8 @@ export default function JourneyPage()
     handleRenamePage,
 
     // 2026-11-10: Notebook-owned behavior; Journey wraps/uses these below.
-    handleAddNotebook,
+    // 2026-12-03: handleAddNotebook replaced by handleAddNotebookWithPage.
+    handleAddNotebookWithPage,
     handleRenameNotebook: renameNotebook,
     handleDeleteNotebook: deleteNotebook,
 
@@ -221,13 +224,17 @@ export default function JourneyPage()
 
         // 2026-11-10: notebook added through the Notebook implementation
         // (replaces manual notebooks array + saveNotebooks + reloadData)
-        handleAddNotebook(notebook);
+        // 2026-12-03: added with its first session page, which opens
+        // right away so the user can start working.
+        const pageId = handleAddNotebookWithPage(notebook);
 
 
 
         setSelectedJourneyId(
             journey.journeyId
         );
+
+        setSelectedPageId(pageId);
     }
 
     // ======================================================
@@ -254,6 +261,8 @@ export default function JourneyPage()
     // SELECT JOURNEY
     // ======================================================
 
+    // 2026-12-03: selecting a Journey shows its overview (stats and
+    // plan). A page opens when you pick one in the list.
     function handleSelectJourney(
         journeyId:string
     )
@@ -683,7 +692,11 @@ const editorResized =
                 minHeight:"0",
                 height: "100%",
                 background: "var(--bg-panel)",
-               
+                // 2026-12-03: a border around the page area, matching
+                // Notebooks, so the dark background isn't an unframed box.
+                border: "1px solid var(--border-panel)",
+                borderRadius: "var(--radius-panel)",
+                boxSizing: "border-box",
             }}
         >
 
@@ -693,10 +706,15 @@ const editorResized =
             ref={journeyBrowserRef}
             style={{
                 // 2026-11-30: the resized width, once there is one.
+                // 2026-12-03: on desktop the slot now matches the panel's
+                // 320px, so the panel ends exactly at the divider (it ran
+                // past it with 22%). Mobile keeps 22%.
                 flex: `0 0 ${
                     journeyBrowserResized
                         ? `${journeyBrowserWidth.size}px`
-                        : journeyBrowserBasis
+                        : isMobile
+                            ? journeyBrowserBasis
+                            : "calc(320px - var(--page-padding))"
                 }`,
                 minWidth: 0,
                 overflow: "hidden",
@@ -1202,7 +1220,8 @@ const editorResized =
                                             flex: "0 0 auto",
                                         }}
                                     >
-                                        + Add Task Block
+                                        {/* 2026-12-03: was "+ Add Task Block" */}
+                                        + Add Task
                                     </button>
                                 </Tooltip>
 
@@ -1354,6 +1373,8 @@ const editorResized =
                 onRemoveSubnode={handleRemoveSubnode}
                 // 2026-11-30
                 onFormatBlock={handleFormatBlock}
+                // 2026-12-03: formatting highlighted text
+                onFormatSpans={handleFormatSpans}
                 showNodeBar={viewAs === "me"}
 
             />

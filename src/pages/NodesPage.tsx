@@ -6,6 +6,9 @@
 // /nodes?view=graph  2026-11-29: the same screen as a graph
 // /nodes/<node>      2026-11-29: opens the node's page. With
 //                    no page, shows an empty one
+//                    2026-12-03: now the node page itself (pages
+//                    that use it, parents, subnodes, related), like
+//                    a node in Community
 // /nodes/<node>/details  one of your nodes: name, color,
 //                    visibility, connections, pages, delete
 //
@@ -14,7 +17,8 @@
 
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
-    Link, Navigate, useNavigate, useParams, useSearchParams,
+    // 2026-12-03: Navigate no longer needed (NodeOpen's redirect removed).
+    Link, useNavigate, useParams, useSearchParams,
 } from "react-router-dom";
 // 2026-11-30: the List / Graph header moved to its own component,
 // shared with Community.
@@ -26,6 +30,9 @@ import { useConfirmDelete } from "../Components/ConfirmDialog";
 import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
 // 2026-11-29
 import PageLinks from "../Features/notes/editor/PageLinks";
+// 2026-12-03: node links preview on hover with the existing HoverPreview.
+import HoverPreview from "../Features/document/HoverPreview";
+import { loadNodePreviewSource } from "../Features/document/previewSource";
 import {
     connectNodes,
     deleteKnowledgeNode,
@@ -226,13 +233,20 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                                 }}
                             >
                                 <NodeMark node={node} graph={graph} />
-                                <Link to={`/nodes/${node.id}`} style={linkStyle}>
-                                    {node.title}
-                                </Link>
+                                {/* 2026-12-03: opens the node page; hover previews it. */}
+                                <HoverPreview
+                                    path={`/nodes/${node.id}`}
+                                    load={() => loadNodePreviewSource(node, userId)}
+                                >
+                                    <Link to={`/nodes/${node.id}`} style={linkStyle}>
+                                        {node.title}
+                                    </Link>
+                                </HoverPreview>
                                 <span style={muted}>
                                     {" "}· Generation {generation} · {visibilityText(node)} ·{" "}
                                 </span>
                                 {/* 2026-11-29: the name opens the page; this opens the node. */}
+                                {/* 2026-12-03: the name opens the node page; this opens its settings. */}
                                 <Link
                                     to={`/nodes/${node.id}/details`}
                                     aria-label={`Details for ${node.title}`}
@@ -590,7 +604,12 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
 
 // 2026-11-29: what clicking a node does. If a page uses the node, that
 // page opens. If none does, the node shows as an empty page.
-function NodeOpen({ nodeId, userId, onChanged }: NodesPageProps & {
+// 2026-12-03: replaced. Clicking a node now opens its node page, the
+// same kind of page Community shows for a node: the pages that use it,
+// its parents, subnodes and related nodes. Every link previews on
+// hover. Node details (name, color, visibility, delete) stay one click
+// away. Graph View and node links on pages open here too.
+function NodePage({ nodeId, userId, onChanged }: NodesPageProps & {
     nodeId: string;
     onChanged: () => void;
 }) {
@@ -598,17 +617,21 @@ function NodeOpen({ nodeId, userId, onChanged }: NodesPageProps & {
     const node = loadNodes().find(
         item => item.id === nodeId && item.userId === userId);
 
-    // A deleted node, or one that isn't yours, has no page to open.
+    // A deleted node, or one that isn't yours, goes to the details
+    // screen, which explains it (and restores a deleted one).
     if (!node || node.deletedAt) {
         return <NodeDetail nodeId={nodeId} userId={userId} onChanged={onChanged} />;
     }
 
-    const first = linkedPages(node.id, userId)[0];
-
-    // "replace" so Back returns to where you clicked the node.
-    if (first) return <Navigate to={first.path} replace />;
-
     const graph = loadGraph(userId);
+    const look = nodeLook(graph, node);
+    const pages = linkedPages(node.id, userId);
+
+    const nodeSections = [
+        ["Parents", parentsOf(graph, node.id)],
+        ["Subnodes", childrenOf(graph, node.id)],
+        ["Related", relatedTo(graph, node.id)],
+    ] as const;
 
     return (
         <>
@@ -618,15 +641,58 @@ function NodeOpen({ nodeId, userId, onChanged }: NodesPageProps & {
                     Node details
                 </button>
             </div>
+
             <h1 style={{ marginBottom: "4px", overflowWrap: "anywhere" }}>
                 <NodeMark node={node} graph={graph} />
                 {node.title}
             </h1>
-            <p style={{ ...muted, marginTop: 0 }}>{visibilityText(node)} node</p>
+            <p style={{ ...muted, marginTop: 0 }}>
+                <ColorDot color={look.topicColor} />
+                Topic: {look.topic.title} · Generation {look.generation}
+                {" "}· {visibilityText(node)}
+            </p>
+
             <hr style={hr} />
-            <p style={{ ...muted, minHeight: "180px" }}>
-                No page uses this node yet. Write [[{node.title}]] on a notebook
-                or journey page, or name a page "{node.title}".
+
+            {/* Private pages open in Notebook or Journey, public ones in
+                Community. Hover a name to preview the page. */}
+            <h3>Pages that use this node</h3>
+            <PageLinks
+                pages={pages}
+                empty={`None yet. Name a page "${node.title}", or write [[${node.title}]] on a notebook or journey page.`}
+            />
+
+            <hr style={hr} />
+
+            {nodeSections.map(([label, nodes]) => (
+                <section key={label} style={{ marginBottom: "16px" }}>
+                    <h3 style={{ marginBottom: "8px" }}>{label}</h3>
+                    <div style={row}>
+                        {nodes.length === 0 && <span style={muted}>None.</span>}
+                        {nodes.map(other => {
+                            const to = other.userId === userId
+                                ? `/nodes/${other.id}`
+                                : `/community/nodes/${other.id}`;
+
+                            return (
+                                <span key={other.id} className="task-chip">
+                                    <NodeMark node={other} graph={graph} />
+                                    <HoverPreview
+                                        path={to}
+                                        load={() => loadNodePreviewSource(other, userId)}
+                                    >
+                                        <Link to={to} style={linkStyle}>{other.title}</Link>
+                                    </HoverPreview>
+                                </span>
+                            );
+                        })}
+                    </div>
+                </section>
+            ))}
+
+            <p style={muted}>
+                Add or remove connections in{" "}
+                <Link to={`/nodes/${node.id}/details`} style={linkStyle}>Node details</Link>.
             </p>
         </>
     );
@@ -695,7 +761,8 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
                             onChanged={redraw}
                         />
                         : nodeId
-                        ? <NodeOpen
+                        // 2026-12-03: was NodeOpen (jumped to the first page).
+                        ? <NodePage
                             key={nodeId}
                             nodeId={nodeId}
                             userId={userId}

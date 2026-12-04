@@ -7,6 +7,8 @@ import { Signpost, ListTodo, Sticker, NotebookTabs, Road,
   // 2026-11-29
   Users, Network, } from "lucide-react";
 import { toggleResearch } from "../Features/research/researchStorage";
+// 2026-12-03: icons-only Sidebar button sizing.
+import "../Css/Sidebar.css";
 // CHANGED: added props so the parent (MainLayout) can control collapsed state
 
 type SidebarState = "closed" | "collapsed" | "open";

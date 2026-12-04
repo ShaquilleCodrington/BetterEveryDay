@@ -94,6 +94,19 @@ import type { Task } from "../../Data/tasks";
         underline?: boolean;
     }
 
+    // 2026-12-03: formatting on part of a block's text, set by
+    // highlighting text and right-clicking. start and end are
+    // character positions in the block's text (end not included).
+    // format holds only the fields that differ from the block's own
+    // format. Spans never overlap, and they move with the text as it
+    // is edited (shiftSpans in utils/blockFormat.ts).
+    export interface FormatSpan
+    {
+        start: number;
+        end: number;
+        format: BlockFormat;
+    }
+
     //Shared block fields
 
     interface BaseBlock
@@ -108,6 +121,10 @@ import type { Task } from "../../Data/tasks";
 
         // 2026-11-30: missing = default formatting.
         format?: BlockFormat;
+
+        // 2026-12-03: formatted parts of the text. Missing = none.
+        // Used by text, empty and heading blocks.
+        spans?: FormatSpan[];
     }
 
     //block Content

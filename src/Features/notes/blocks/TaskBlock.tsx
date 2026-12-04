@@ -70,7 +70,7 @@ export default function TaskBlock(
             onChecklistChange={handleChecklistChange}
             onEdit={() => setEditingTask(matchedTask)}
             // 2026-11-29: removes only the block. No confirm step,
-            // because "+ Add Task Block" puts the card back.
+            // because "+ Add Task" puts the card back. (2026-12-03: renamed)
             onRemove={() => onDeleteBlock(block.id)}
             onDelete={() =>
                 requestDelete(

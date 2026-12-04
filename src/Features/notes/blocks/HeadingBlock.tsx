@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Block, BlockType } from "../types";
 import SlashMenu from "../slash/SlashMenu";
 import Tooltip from "../../../Components/Tooltip";
+// 2026-12-03: shows formatted parts while you aren't typing here.
+import { FormattedText } from "../editor/FormatMenu";
+import { useFormattedView } from "../utils/blockFormat";
 
 interface Props {
     block: Block;
@@ -57,6 +60,9 @@ export default function HeadingBlock({
     useEffect(() => {
         autoResize();
     }, [value]);
+
+    // 2026-12-03
+    const view = useFormattedView(block.spans, value, inputRef, focused, autoResize);
 
 
     useEffect(() => {
@@ -172,6 +178,15 @@ export default function HeadingBlock({
                         +
                     </button>
                 </Tooltip>
+            {/* 2026-12-03: formatted parts show until you click to type. */}
+            {view.showFormatted ? (
+                <FormattedText
+                    text={value}
+                    spans={block.spans ?? []}
+                    className="block-input block-heading-input"
+                    onEdit={view.startTyping}
+                />
+            ) : (
             <textarea
                 ref={inputRef}
                 value={value}
@@ -179,9 +194,9 @@ export default function HeadingBlock({
                 onKeyDown={handleKeyDown}
                 placeholder="Heading..."
                 className = "block-input block-heading-input"
-
-              
+                {...view.textBoxProps}
             />
+            )}
             </div>
 
             {showSlashMenu && (

@@ -1,7 +1,7 @@
 // ======================================================
 // NodeButtons.tsx              (added 2026-11-29)
 // ------------------------------------------------------
-// "+ Create New Node" and "+ Add Node Block", shown beside
+// "+ Create New Node" and "+ Add Node", shown beside
 // the task buttons on notebook and journey pages. Both put
 // [[Name]] on the page, so they work like typing it.
 // ======================================================
@@ -54,7 +54,8 @@ export default function NodeButtons({ userId, onAddNode }: NodeButtonsProps) {
             <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
                 <Tooltip text="Put an existing node on this page">
                     <button onClick={() => setShowPicker(!showPicker)}>
-                        + Add Node Block
+                        {/* 2026-12-03: was "+ Add Node Block" */}
+                        + Add Node
                     </button>
                 </Tooltip>
 

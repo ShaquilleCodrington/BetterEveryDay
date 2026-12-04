@@ -24,10 +24,15 @@
 //               checklist and notes
 //
 // [[Name]] is written as just Name.
+//
+// 2026-12-03: text, empty and heading blocks can have
+// formatted parts (spans). Those items carry `runs`: the
+// text in pieces, each with its own style, so the preview,
+// hover preview and PDF show the formatted parts too.
 // ======================================================
 
 import type { Task } from "../../Data/tasks";
-import type { Block, BlockFormat, Page } from "../notes/types";
+import type { Block, BlockFormat, FormatSpan, Page } from "../notes/types";
 import { DEFAULT_FONT_ID } from "./documentFonts";
 
 export interface DocStyle {
@@ -38,8 +43,15 @@ export interface DocStyle {
     underline: boolean;
 }
 
+// 2026-12-03: a piece of a block's text with its own style.
+export interface DocRun {
+    text: string;
+    style: DocStyle;
+}
+
 export type DocItem =
-    | { kind: "heading" | "paragraph"; blockId: string; text: string; style: DocStyle }
+    // 2026-12-03: runs is set only when the block has formatted parts.
+    | { kind: "heading" | "paragraph"; blockId: string; text: string; style: DocStyle; runs?: DocRun[] }
     | { kind: "list"; blockId: string; items: string[]; style: DocStyle }
     | { kind: "checklist"; blockId: string; items: { text: string; checked: boolean }[]; style: DocStyle }
     | { kind: "space"; blockId: string }
@@ -88,19 +100,87 @@ export function resolveStyle(defaults: DocStyle, format?: BlockFormat): DocStyle
 export const plainText = (text: string) =>
     text.replace(/\[\[([^[\]\n]+)\]\]/g, (_, name: string) => name.trim());
 
+// 2026-12-03: a block's text cut into pieces at its spans, each piece
+// with the span's format (none for unformatted text). Positions past
+// the end of the text are ignored. Used by the editor's formatted view
+// (FormattedText in FormatMenu.tsx) and by textRuns below.
+export function textSegments(
+    text: string,
+    spans: FormatSpan[] = [],
+): { text: string; format?: BlockFormat }[] {
+    const segments: { text: string; format?: BlockFormat }[] = [];
+    let at = 0;
+
+    for (const span of [...spans].sort((a, b) => a.start - b.start)) {
+        const start = Math.max(at, Math.min(span.start, text.length));
+        const end = Math.min(span.end, text.length);
+
+        if (start > at) segments.push({ text: text.slice(at, start) });
+        if (end > start) segments.push({ text: text.slice(start, end), format: span.format });
+
+        at = Math.max(at, end);
+    }
+
+    if (at < text.length) segments.push({ text: text.slice(at) });
+
+    return segments;
+}
+
+// 2026-12-03: the runs for a block with formatted parts, with [[Name]]
+// written as Name (the same as plainText). The brackets and the spaces
+// trimmed off the name are removed character by character, so every
+// remaining character keeps its own format.
+function textRuns(text: string, spans: FormatSpan[], style: DocStyle): DocRun[] {
+    const keep = new Array<boolean>(text.length).fill(true);
+
+    for (const match of text.matchAll(/\[\[([^[\]\n]+)\]\]/g)) {
+        const at = match.index ?? 0;
+        const name = match[1];
+        const lead = name.length - name.trimStart().length;
+        const trail = name.length - name.trimEnd().length;
+        const nameEnd = at + 2 + name.length;
+
+        for (let i = at; i < at + 2 + lead; i++) keep[i] = false;
+        for (let i = nameEnd - trail; i < nameEnd + 2; i++) keep[i] = false;
+    }
+
+    let offset = 0;
+
+    return textSegments(text, spans).flatMap(segment => {
+        const kept = [...segment.text]
+            .filter((_, index) => keep[offset + index]).join("");
+        offset += segment.text.length;
+
+        return kept
+            ? [{ text: kept, style: resolveStyle(style, segment.format) }]
+            : [];
+    });
+}
+
+// 2026-12-03: runs only when the block has formatted parts, so
+// unformatted blocks are exactly as before.
+function withRuns(block: Block, text: string, style: DocStyle) {
+    return block.spans?.length
+        ? { style, runs: textRuns(text, block.spans, style) }
+        : { style };
+}
+
 function toItem(block: Block, tasks: Task[]): DocItem | null {
     const text = (value: unknown) => plainText(String(value ?? ""));
 
     switch (block.type) {
+        // 2026-12-03: withRuns adds the formatted parts, if any.
         case "heading":
             return { kind: "heading", blockId: block.id, text: text(block.content),
-                style: resolveStyle(BLOCK_DEFAULTS.heading, block.format) };
+                ...withRuns(block, String(block.content ?? ""),
+                    resolveStyle(BLOCK_DEFAULTS.heading, block.format)) };
 
         case "empty":
         case "text":
             return block.content
                 ? { kind: "paragraph", blockId: block.id, text: text(block.content),
-                    style: resolveStyle(BLOCK_DEFAULTS.text, block.format) }
+                    ...withRuns(block, String(block.content),
+                        resolveStyle(BLOCK_DEFAULTS.text, block.format)) }
                 : { kind: "space", blockId: block.id };
 
         case "list":

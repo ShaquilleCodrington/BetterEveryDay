@@ -1,0 +1,27 @@
+/* =========================================================
+   NotePage.css                  (added 2026-12-03)
+   ---------------------------------------------------------
+   Spacing on a Notebook / Journey page (BlockList.tsx):
+   - a taller writing area on a brand-new page
+   - more room above the Backlinks section, which now
+     collapses with the same divider as Journey pages
+   ========================================================= */
+
+/* A new page: its single starting block is a bigger place to
+   write. The textarea still grows past this as you type.
+   Sized to the screen so it stays inside a phone's viewport. */
+.block-list--blank .block-input {
+    min-height: clamp(160px, 35vh, 360px);
+    cursor: text;
+}
+
+/* Backlinks: clear space between the page's content and the
+   divider. The divider brings its own 28px above and below. */
+.page-backlinks {
+    margin-top: var(--space-xl);
+    cursor: default;
+}
+
+.page-backlinks-title {
+    margin: 0 0 var(--space-sm);
+}

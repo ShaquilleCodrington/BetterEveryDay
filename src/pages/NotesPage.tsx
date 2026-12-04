@@ -59,6 +59,8 @@ export default function NotesPage({
 
     handleCreateNotebook,
     handleSelectedNotebook,
+    // 2026-12-03
+    handleOpenNotebook,
     handleRenameNotebook,
 
     handleCreatePage,
@@ -68,6 +70,8 @@ export default function NotesPage({
     handleUpdateBlock,
     // 2026-11-30
     handleFormatBlock,
+    // 2026-12-03
+    handleFormatSpans,
     handleCreateBlockAfter,
     handleDeleteBlock,
     handleDeletePage,
@@ -154,8 +158,12 @@ const editorResized =
                 height: "100%",
                 minHeight: 0,
                 background: "var(--bg-panel)",
-               
-               
+                // 2026-12-03: the page area's dark background had no edge,
+                // so it showed as a large unframed box. Same border as
+                // the page panels; border-box keeps it inside 100%.
+                border: "1px solid var(--border-panel)",
+                borderRadius: "var(--radius-panel)",
+                boxSizing: "border-box",
             }}
         >
             
@@ -166,10 +174,17 @@ const editorResized =
     ref={notebookBrowserRef}
     style={{
         // 2026-11-30: the resized width, once there is one.
+        // 2026-12-03: on desktop the slot now matches the panel's 320px
+        // (the panel is measured from the page edge, the slot from inside
+        // the page padding). With 22% the panel ran past the divider,
+        // leaving a dark strip outside any border, or covering the editor
+        // on narrower screens. Mobile keeps 22%.
         flex: `0 0 ${
             notebookBrowserResized
                 ? `${notebookBrowserWidth.size}px`
-                : notebookBrowserBasis
+                : isMobile
+                    ? notebookBrowserBasis
+                    : "calc(320px - var(--page-padding))"
         }`,
         minWidth: 0,
         overflow: "hidden",
@@ -187,8 +202,11 @@ const editorResized =
                 pages={pages}
 
                 selectedNotebookId={selectedNotebookId}
-                onCreateNotebook={handleCreateNotebook}
-                onSelectedNotebook={handleSelectedNotebook}
+                // 2026-12-03: a new notebook comes with its first page,
+                // and opening a notebook opens a page, so there is
+                // always something to write in.
+                onCreateNotebook={() => setSelectedPageId(handleCreateNotebook())}
+                onSelectedNotebook={(notebookId) => setSelectedPageId(handleOpenNotebook(notebookId))}
                 onDeleteNotebook={handleDeleteNotebook}
                 onRenameNotebook={handleRenameNotebook}
 
@@ -260,9 +278,14 @@ const editorResized =
                     >
 
                         {/* TITLE ROW — toggle button on the same line as the title */}
+                        {/* 2026-12-03: the row wraps. The title keeps at least
+                            14rem (or the full width on a phone), so when space
+                            runs out "Viewing as" moves to its own line instead
+                            of squeezing the title out of sight. */}
                         <div
                             style={{
                                 display: "flex",
+                                flexWrap: "wrap",
                                 alignItems: "center",
                                 gap: "12px",
                                 marginBottom: "12px",
@@ -303,8 +326,10 @@ const editorResized =
                                 }
                                 placeholder="Untitled Page"
                                 style={{
-                                    flex: 1,
-                                    minWidth: 0,
+                                    // 2026-12-03: was flex 1 / minWidth 0, which
+                                    // let the title shrink to nothing.
+                                    flex: "1 1 14rem",
+                                    minWidth: "min(14rem, 100%)",
                                     boxSizing: "border-box",
                                     fontSize: "clamp(1.5rem, 5vw, 2.5rem)",
                                     fontWeight: "bold",
@@ -316,7 +341,10 @@ const editorResized =
                             />
 
                             {/* 2026-11-30 */}
-                            <ViewAsToggle value={viewAs} onChange={setViewAs} />
+                            {/* 2026-12-03: right-aligned, also when it wraps. */}
+                            <div style={{ marginLeft: "auto" }}>
+                                <ViewAsToggle value={viewAs} onChange={setViewAs} />
+                            </div>
                         </div>
 
                         {/* 2026-11-30: page details and tools, hidden when viewing as others. */}
@@ -378,7 +406,8 @@ const editorResized =
                                             alignSelf: "flex-start",
                                         }}
                                     >
-                                        + Add Task Block
+                                        {/* 2026-12-03: was "+ Add Task Block" */}
+                                + Add Task
                                     </button>
                                 </Tooltip>
 
@@ -525,6 +554,8 @@ const editorResized =
                                 onRemoveSubnode={handleRemoveSubnode}
                                 // 2026-11-30
                                 onFormatBlock={handleFormatBlock}
+                                // 2026-12-03: formatting highlighted text
+                                onFormatSpans={handleFormatSpans}
                                 showNodeBar={viewAs === "me"}
                             />
                         </div>

@@ -1,0 +1,36 @@
+/* =========================================================
+   Sidebar.css                   (added 2026-12-03)
+   ---------------------------------------------------------
+   Refinements for the icons-only (collapsed) Sidebar.
+   The base Sidebar styles stay in App.css.
+
+   The icon buttons were stretched to the full width of
+   the column, so they grew with the screen. Now they are
+   a fixed 40px square, centred, and stay that size when
+   the column is dragged wider or narrower.
+   ========================================================= */
+
+/* Links and the Research button stack as a centred column. */
+.sidebar.sidebar--collapsed {
+    align-items: center;
+}
+
+.sidebar.sidebar--collapsed .sidebar-nav {
+    align-items: center;
+    width: 100%;
+}
+
+.sidebar.sidebar--collapsed .sidebar-logo-row {
+    width: 100%;
+}
+
+/* The square icon button. max-width keeps it inside a very
+   narrow column instead of overflowing. */
+.sidebar.sidebar--collapsed .sidebar-btn {
+    width: 40px;
+    height: 40px;
+    max-width: 100%;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+}

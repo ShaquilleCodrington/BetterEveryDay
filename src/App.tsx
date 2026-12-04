@@ -328,9 +328,15 @@ function MainLayout({
   // Until it is resized, the Sidebar keeps its existing 13% / 180px.
   const sidebarWrapRef = useRef<HTMLDivElement>(null);
   const sidebarWidth = useStoredSize("layout.sidebarWidth", 140, 420);
+  // 2026-12-03: the icons-only Sidebar can be resized too, with its
+  // own remembered width (44–120px; 56px until it is dragged).
+  const sidebarIconWidth = useStoredSize("layout.sidebarIconWidth", 44, 120);
   const isMobile = useResearchMobile();
   const sidebarResized =
     sidebarState === "open" && !isMobile && sidebarWidth.size !== null;
+  // 2026-12-03: the width the divider is moving right now.
+  const activeSidebarWidth =
+    sidebarState === "collapsed" ? sidebarIconWidth : sidebarWidth;
 
   // Sync when the user leaves a page. Cleanup runs when the
   // path changes and when MainLayout unmounts.
@@ -413,15 +419,23 @@ function MainLayout({
         ref={sidebarWrapRef}
         className="sidebar-wrap"
         style={{
+          // 2026-12-03: on desktop the wrap is exactly as wide as the
+          // Sidebar (180px, or the dragged width), so there is no empty
+          // strip between the Sidebar and the divider. Mobile keeps the
+          // old 7% / 13%.
           flex: `0 0 ${
             sidebarState === "closed"
               ? "0%"
               : sidebarState === "collapsed"
-                ? "7%"
+                ? isMobile
+                  ? "7%"
+                  : `${sidebarIconWidth.size ?? 56}px`
                 // 2026-11-30: the resized width, once there is one.
                 : sidebarResized
                   ? `${sidebarWidth.size}px`
-                  : "13%"
+                  : isMobile
+                    ? "13%"
+                    : "var(--sidebar-width)"
           }`,
           minWidth: 0,
           // 2026-11-30: the Sidebar's own width follows the wrap.
@@ -437,12 +451,13 @@ function MainLayout({
       </div>
 
       {/* 2026-11-30: only the fully open Sidebar can be resized. */}
-      {sidebarState === "open" && !isMobile && (
+      {/* 2026-12-03: the icons-only Sidebar can be resized too. */}
+      {sidebarState !== "closed" && !isMobile && (
         <ResizeDivider
           targetRef={sidebarWrapRef}
-          size={sidebarWidth.size}
-          onResize={sidebarWidth.setSize}
-          onResizeEnd={sidebarWidth.saveSize}
+          size={activeSidebarWidth.size}
+          onResize={activeSidebarWidth.setSize}
+          onResizeEnd={activeSidebarWidth.saveSize}
           label="Resize sidebar"
         />
       )}

@@ -13,15 +13,18 @@
 import type { Page, Block, BlockType, KnowledgeNode,
     // 2026-11-30
     BlockFormat,
+    // 2026-12-03
+    FormatSpan,
 } from "../types";
 import BlockRenderer from "./BlockRenderer";
 // 2026-11-29
 import { useState } from "react";
 import { Link } from "react-router-dom";
+// 2026-12-03: linkedPages no longer needed here (see NodeName).
 import {
     listLinkedNodes, listSubnodes, loadGraph, pageNodes,
     // 2026-11-29
-    backlinkPages, linkedPages, nodeIdsByPage,
+    backlinkPages, nodeIdsByPage,
 } from "../storage/knowledgeStorage";
 import PageLinks from "./PageLinks";
 import type { KnowledgeGraph } from "../utils/knowledgeRules";
@@ -30,7 +33,18 @@ import type { Task } from "../../../Data/tasks";
 // 2026-11-30: right-click formatting
 import { createPortal } from "react-dom";
 import FormatMenu from "./FormatMenu";
-import { FORMATTABLE, formatAttributes } from "../utils/blockFormat";
+import { FORMATTABLE, formatAttributes,
+    // 2026-12-03: formatting highlighted text
+    SPAN_TYPES, clearSpans, dropSpanFields, formatAt, setSpanField,
+} from "../utils/blockFormat";
+import { highlightedRange } from "./FormatMenu";
+// 2026-12-03: Backlinks collapse with the same divider as Journey pages.
+import CollapsibleDivider from "../../../Components/CollapsibleDivider";
+import { useStoredFlag } from "../../../Data/useStoredFlag";
+import "../../../Css/NotePage.css";
+// 2026-12-03: node links preview on hover with the existing HoverPreview.
+import HoverPreview from "../../document/HoverPreview";
+import { loadNodePreviewSource } from "../../document/previewSource";
 
 interface BlockListProps {
     page: Page;
@@ -60,7 +74,15 @@ interface BlockListProps {
     onRemoveSubnode: (linkId: string) => void;
 
     // 2026-11-30: right-click formatting. undefined resets the block.
-    onFormatBlock: (blockId: string, format: BlockFormat | undefined) => void;
+    // 2026-12-03: options.spans saves the formatted parts in the same write.
+    onFormatBlock: (
+        blockId: string,
+        format: BlockFormat | undefined,
+        options?: { spans: FormatSpan[] | undefined },
+    ) => void;
+
+    // 2026-12-03: formatting on highlighted text.
+    onFormatSpans: (blockId: string, spans: FormatSpan[] | undefined) => void;
 
     // 2026-11-30: false when viewing as others (hides publish, node
     // and subnode controls). Missing = shown.
@@ -70,7 +92,10 @@ interface BlockListProps {
 // 2026-11-29: a node's color, name and visibility. Your own node opens
 // its page; if that is the page you're on, it opens the node's details.
 // Someone else's public node opens in Community.
-function NodeName({ node, graph, userId, pageId }: {
+// 2026-12-03: your own node now always opens its node page in My Nodes
+// (the pages that use it and its related nodes), and the link previews
+// on hover. pageId is no longer needed for that choice.
+function NodeName({ node, graph, userId }: {
     node: KnowledgeNode;
     graph: KnowledgeGraph;
     userId: string | null;
@@ -78,16 +103,16 @@ function NodeName({ node, graph, userId, pageId }: {
 }) {
     const path = node.userId !== userId
         ? `/community/nodes/${node.id}`
-        : linkedPages(node.id, userId)[0]?.pageId === pageId
-        ? `/nodes/${node.id}/details`
         : `/nodes/${node.id}`;
 
     return (
         <span>
             <NodeMark node={node} graph={graph} />
-            <Link to={path} style={{ color: "rgba(160,190,255,0.9)" }}>
-                {node.title} · {node.visibility === "public" ? "Public" : "Private"}
-            </Link>
+            <HoverPreview path={path} load={() => loadNodePreviewSource(node, userId)}>
+                <Link to={path} style={{ color: "rgba(160,190,255,0.9)" }}>
+                    {node.title} · {node.visibility === "public" ? "Public" : "Private"}
+                </Link>
+            </HoverPreview>
         </span>
     );
 }
@@ -193,20 +218,54 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
 }
 
 
+// 2026-12-03: the highlighted text in a block, as positions in its
+// text: from its text box while you're typing in it, or from its
+// formatted view. undefined when nothing is highlighted.
+function highlightOf(blockElement: HTMLElement) {
+    const box = blockElement.querySelector("textarea");
+
+    if (box && document.activeElement === box && box.selectionStart < box.selectionEnd) {
+        return { start: box.selectionStart, end: box.selectionEnd };
+    }
+
+    return highlightedRange(blockElement.querySelector(".formatted-text")) ?? undefined;
+}
+
+// 2026-12-03: the fields that differ between two formats.
+function changedFields(before: BlockFormat | undefined, after: BlockFormat) {
+    const keys = new Set([
+        ...Object.keys(before ?? {}), ...Object.keys(after),
+    ]) as Set<keyof BlockFormat>;
+
+    return [...keys].filter(key => before?.[key] !== after[key]);
+}
+
 // 2026-11-29: the pages that write [[ ]] for this page's node. It is
 // at the bottom of every page, in notebooks and journeys.
+// 2026-12-03: the plain <hr> is now the collapsible divider (the
+// same one Journey pages use), and the spacing lives in NotePage.css.
+// Collapsed or not is remembered on this device, for every page.
 function PageBacklinks({ page }: { page: Page }) {
     const nodeIds = [...nodeIdsByPage(page.userId).get(page.id) ?? []];
+    const [collapsed, toggle] = useStoredFlag("layout.backlinksCollapsed");
 
     return (
         // data-block keeps a click here from adding a new block.
-        <section data-block style={{ marginTop: "32px", cursor: "default" }}>
-            <hr />
-            <h3 style={{ marginBottom: "8px" }}>Backlinks</h3>
-            <PageLinks
-                pages={backlinkPages(nodeIds, page.userId, page.id)}
-                empty={`No backlinks yet. Pages that write [[${page.title.trim() || "this page's name"}]] or link this page's node show up here.`}
+        <section data-block className="page-backlinks">
+            <CollapsibleDivider
+                label="Backlinks"
+                collapsed={collapsed}
+                onToggle={toggle}
             />
+            {!collapsed && (
+                <>
+                    <h3 className="page-backlinks-title">Backlinks</h3>
+                    <PageLinks
+                        pages={backlinkPages(nodeIds, page.userId, page.id)}
+                        empty={`No backlinks yet. Pages that write [[${page.title.trim() || "this page's name"}]] or link this page's node show up here.`}
+                    />
+                </>
+            )}
         </section>
     );
 }
@@ -231,11 +290,16 @@ export default function BlockList({
     onRemoveSubnode,
     // 2026-11-30
     onFormatBlock,
+    // 2026-12-03
+    onFormatSpans,
     showNodeBar = true,
         }: BlockListProps) {
     // 2026-11-30: which block's format menu is open, and where.
-    const [formatMenu, setFormatMenu] =
-        useState<{ blockId: string; x: number; y: number } | null>(null);
+    // 2026-12-03: range = the highlighted text, when there was some.
+    const [formatMenu, setFormatMenu] = useState<{
+        blockId: string; x: number; y: number;
+        range?: { start: number; end: number };
+    } | null>(null);
 
     if (!page) return null;
 
@@ -255,8 +319,16 @@ export default function BlockList({
                 block !== undefined
         );
 
+    // 2026-12-03: a new page holds a single starting block. While it is
+    // the page's only block, it gets a taller writing area
+    // (NotePage.css). Once a second block is added, it goes back to
+    // its normal height, and blocks added later never get it.
+    const blankPage =
+        pageBlocks.length === 1 && pageBlocks[0].type === "empty";
+
     return (
         <div
+            className={blankPage ? "block-list block-list--blank" : "block-list"}
             style={{
                 display: "flex",
                 flexDirection: "column",
@@ -290,7 +362,12 @@ export default function BlockList({
                             if (event.shiftKey) return;
 
                             event.preventDefault();
-                            setFormatMenu({ blockId: block.id, x: event.clientX, y: event.clientY });
+                            setFormatMenu({
+                                blockId: block.id, x: event.clientX, y: event.clientY,
+                                // 2026-12-03: highlighted text in this block, if any.
+                                range: SPAN_TYPES.includes(block.type)
+                                    ? highlightOf(event.currentTarget) : undefined,
+                            });
                         } : undefined}
                     >
                         <BlockRenderer
@@ -314,13 +391,30 @@ export default function BlockList({
                 const block = formatMenu
                     && pageBlocks.find(item => item.id === formatMenu.blockId);
 
+                const range = formatMenu?.range;
+
                 return formatMenu && block && createPortal(
                     <FormatMenu
                         x={formatMenu.x}
                         y={formatMenu.y}
                         blockType={block.type}
                         format={block.format}
-                        onChange={format => onFormatBlock(block.id, format)}
+                        // 2026-12-03: nothing highlighted: the whole block. The
+                        // changed fields are taken off its formatted parts too,
+                        // and Reset clears them, so the whole block changes.
+                        onChange={format => onFormatBlock(block.id, format, {
+                            spans: format === undefined
+                                ? undefined
+                                : dropSpanFields(block.spans, changedFields(block.format, format)),
+                        })}
+                        // 2026-12-03: text was highlighted: only that part.
+                        selection={range && {
+                            format: formatAt(block.spans, range.start),
+                            onField: (key, value) => onFormatSpans(block.id,
+                                setSpanField(block.spans, range.start, range.end, key, value)),
+                            onReset: () => onFormatSpans(block.id,
+                                clearSpans(block.spans, range.start, range.end)),
+                        }}
                         onClose={() => setFormatMenu(null)}
                     />,
                     document.body,

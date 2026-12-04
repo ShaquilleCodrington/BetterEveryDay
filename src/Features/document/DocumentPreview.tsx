@@ -8,6 +8,9 @@
 //
 // Content comes from documentModel.ts, the same source
 // the PDF export uses. Each page is its own sheet.
+//
+// 2026-12-03: headings and paragraphs with formatted parts
+// draw each run with its own style.
 // ======================================================
 
 import { useLayoutEffect, useRef } from "react";
@@ -18,7 +21,7 @@ import "../invoice/invoice.css";
 import "../../Css/DocumentPreview.css";
 import { applyTheme, getDefaultTheme } from "../invoice/invoiceTheme";
 import { findFont } from "./documentFonts";
-import type { DocItem, DocPage, DocStyle } from "./documentModel";
+import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";
 import { TITLE_STYLE } from "./documentModel";
 
 function cssFor(style: DocStyle): CSSProperties {
@@ -31,13 +34,21 @@ function cssFor(style: DocStyle): CSSProperties {
     };
 }
 
+// 2026-12-03: the item's text, or its runs when it has formatted parts.
+function textOf(item: { text: string; runs?: DocRun[] }) {
+    return item.runs
+        ? item.runs.map((run, index) => <span key={index} style={cssFor(run.style)}>{run.text}</span>)
+        : item.text;
+}
+
 function Item({ item }: { item: DocItem }) {
     switch (item.kind) {
+        // 2026-12-03: textOf draws formatted parts.
         case "heading":
-            return <h2 className="doc-heading" style={cssFor(item.style)}>{item.text}</h2>;
+            return <h2 className="doc-heading" style={cssFor(item.style)}>{textOf(item)}</h2>;
 
         case "paragraph":
-            return <p className="doc-paragraph" style={cssFor(item.style)}>{item.text}</p>;
+            return <p className="doc-paragraph" style={cssFor(item.style)}>{textOf(item)}</p>;
 
         case "space":
             return <div className="doc-space" aria-hidden="true" />;

@@ -5,12 +5,16 @@ import { HashRouter } from "react-router-dom";
 
 import { FirebaseUIProvider } from "@firebase-oss/ui-react";
 import { firebaseUI } from "./Services/firebase/config";
+// 2026-12-03: one Google Analytics page view per route.
+import GooglePageViews from "./Services/analytics/googleAnalytics";
 
 import "./Css/index.css";
 import "@firebase-oss/ui-styles/dist.min.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <HashRouter>
+    {/* 2026-12-03: inside HashRouter so it sees every route change. */}
+    <GooglePageViews />
     <FirebaseUIProvider ui={firebaseUI}>
       <App />
     </FirebaseUIProvider>

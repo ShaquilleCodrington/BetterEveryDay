@@ -1,6 +1,8 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAnalytics } from "firebase/analytics";
+// 2026-12-03: initializeAnalytics (was getAnalytics) so Firebase's page
+// views can be turned off. See the note at the bottom.
+import { initializeAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
 import { initializeUI } from "@firebase-oss/ui-core";
 import { getFirestore } from "firebase/firestore";
@@ -22,7 +24,14 @@ const firebaseConfig = {
 
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
-export const analytics = getAnalytics(app);
+// 2026-12-03: Google Analytics now comes from the Google tag in index.html
+// (G-1RNMPXMW2Z), with page views sent by
+// Services/analytics/googleAnalytics.tsx. Firebase Analytics stays on in
+// the background for its own property, but no longer sends page views,
+// so the two never report the same screen twice.
+export const analytics = initializeAnalytics(app, {
+  config: { send_page_view: false },
+});
 export const auth = getAuth(app);
 export const firebaseUI = initializeUI({app,});
 // 2026-08-23 — Initialize Firestore as the cloud persistence layer for Continuity.

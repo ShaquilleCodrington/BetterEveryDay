@@ -2,6 +2,8 @@
 // ViewAsToggle.tsx              (added 2026-11-30)
 // ------------------------------------------------------
 // "View as: Me / Others" on notebook and journey pages.
+// 2026-12-03: the label reads "Viewing as", so it names the view
+// you are already in (the highlighted button).
 // Others hides your tools and page details (sessions,
 // buttons, publish and node bar) so you see the page the
 // way someone else would. The text stays editable in
@@ -22,8 +24,9 @@ export default function ViewAsToggle({ value, onChange }: {
     ];
 
     return (
-        <div role="group" aria-label="View as" style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-            <span style={{ fontSize: "var(--font-size-xs)", opacity: 0.6 }}>View as</span>
+        <div role="group" aria-label="Viewing as" style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
+            {/* 2026-12-03: was "View as" */}
+            <span style={{ fontSize: "var(--font-size-xs)", opacity: 0.6 }}>Viewing as</span>
             {options.map(({ value: option, label, Icon, hint }) => (
                 <button
                     key={option}

@@ -246,7 +246,8 @@ const notebookBody: ReactNode = (
       </p>
       <p>
         Task blocks work a little differently: use the <strong>+ Create New Task</strong>{" "}
-        or <strong>+ Add Task Block</strong> buttons at the top of a notebook page to insert
+        {/* 2026-12-03: button renamed from "+ Add Task Block" */}
+        or <strong>+ Add Task</strong> buttons at the top of a notebook page to insert
         a live task card, rather than the slash menu.
       </p>
     </div>

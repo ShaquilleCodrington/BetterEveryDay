@@ -2,7 +2,11 @@ import { useState, useEffect } from "react";
 import type { NotebookFolder, Notebook, Page, Block, BlockType,
     // 2026-11-30
     BlockFormat,
+    // 2026-12-03
+    FormatSpan,
 } from "../types";
+// 2026-12-03: moves formatted parts with the text as it is edited.
+import { shiftSpans } from "../utils/blockFormat";
 import type { Task } from "../../../Data/tasks";
 import {
     getSessionByPageId,
@@ -36,6 +40,8 @@ import { deleteSession } from "../../journey/Storage/sessionStorage";
 import { createJourney } from "../../journey/Utils/JourneyFactory";
 import { addJourney } from "../../journey/Storage/journeyStorage";
 import { useAuthConnector } from "../../../Services/firebase/connector";
+// 2026-12-03: the browser's page order, used to open a notebook's first page.
+import { getNotebookPages } from "../browser/useNotebookBrowserState";
 import {
     loadCurrentSnapshot,
     saveCurrentSnapshot,
@@ -373,8 +379,48 @@ export function useNotesPageFunctions({
         saveNotebooks(updatedNotebooks);
     }
 
+    // 2026-12-03: adds a notebook together with its first page, so a
+    // new notebook (or Journey) is never empty and the user can start
+    // writing right away. The notebook, page and block are built first
+    // and each list is saved once. Returns the first page's id.
+    function handleAddNotebookWithPage(notebook: Notebook): string
+    {
+        const start = createPage(notebook.id, notebook.userId);
+
+        const updatedNotebooks = [
+            ...notebooks,
+            {
+                ...notebook,
+                pageIds: [...notebook.pageIds, start.page.id],
+            },
+        ];
+
+        const updatedPages = [
+            ...pages,
+            start.page,
+        ];
+
+        const updatedBlocks = [
+            ...blocks,
+            start.block,
+        ];
+
+        setNotebooks(updatedNotebooks);
+        saveNotebooks(updatedNotebooks);
+
+        setPages(updatedPages);
+        savePages(updatedPages);
+
+        setBlocks(updatedBlocks);
+        saveBlocks(updatedBlocks);
+
+        return start.page.id;
+    }
+
     // 2026-11-10: now delegates the append/save to handleAddNotebook
-    function handleCreateNotebook()
+    // 2026-12-03: now makes the first page too (handleAddNotebookWithPage)
+    // and returns its id, so Notebooks can open it.
+    function handleCreateNotebook(): string
     {
         // 2026-11-28: the notebook is owned by the signed-in user.
         const notebook = createNotebook(
@@ -386,9 +432,11 @@ export function useNotesPageFunctions({
             ? { ...notebook, folderId: selectedFolderId }
             : notebook;
 
-        handleAddNotebook(notebookToAdd);
+        const pageId = handleAddNotebookWithPage(notebookToAdd);
 
         setSelectedNotebookId(notebookToAdd.id);
+
+        return pageId;
     }
 
     function handleSelectedNotebook(
@@ -396,6 +444,31 @@ export function useNotesPageFunctions({
     )
     {
         setSelectedNotebookId(notebookId);
+    }
+
+    // 2026-12-03: clicking a notebook (or Journey) opens a page instead
+    // of showing nothing. Returns the page to open:
+    // - the page already open, if it belongs to this notebook
+    // - otherwise the notebook's first page (same order as the browser)
+    // - an empty notebook gets its first page made now, so older
+    //   notebooks without pages work too. Nothing is made otherwise.
+    function handleOpenNotebook(notebookId: string): string
+    {
+        setSelectedNotebookId(notebookId);
+
+        if (selectedPage?.notebookId === notebookId)
+        {
+            return selectedPage.id;
+        }
+
+        const firstPage = getNotebookPages(pages, notebookId)[0];
+
+        if (firstPage)
+        {
+            return firstPage.id;
+        }
+
+        return handleCreatePage(notebookId).id;
     }
 
     function handleRenameNotebook(
@@ -717,7 +790,8 @@ export function useNotesPageFunctions({
     // the body of handleUpdateBlock.
     async function updateBlockFields(
         blockId: string,
-        fields: { content?: Block["content"]; format?: BlockFormat }
+        // 2026-12-03: spans (formatted parts) can be updated too.
+        fields: { content?: Block["content"]; format?: BlockFormat; spans?: FormatSpan[] }
     )
     {
         const block =
@@ -837,17 +911,42 @@ export function useNotesPageFunctions({
         content: any
     )
     {
+        // 2026-12-03: formatted parts move with the edit, saved together
+        // with the new text.
+        const block = blocks.find((item) => item.id === blockId);
+
+        if (block?.spans && typeof block.content === "string" && typeof content === "string")
+        {
+            await updateBlockFields(blockId, {
+                content,
+                spans: shiftSpans(block.spans, block.content, content),
+            });
+            return;
+        }
+
         await updateBlockFields(blockId, { content });
     }
 
     // 2026-11-30: right-click formatting. undefined removes the
     // block's format, so it goes back to its type's defaults.
+    // 2026-12-03: options.spans, when given, saves the block's formatted
+    // parts in the same write (a whole-block change also updates them).
     async function handleFormatBlock(
         blockId: string,
-        format: BlockFormat | undefined
+        format: BlockFormat | undefined,
+        options?: { spans: FormatSpan[] | undefined }
     )
     {
-        await updateBlockFields(blockId, { format });
+        await updateBlockFields(blockId, options ? { format, spans: options.spans } : { format });
+    }
+
+    // 2026-12-03: formatting on highlighted text. undefined = none left.
+    async function handleFormatSpans(
+        blockId: string,
+        spans: FormatSpan[] | undefined
+    )
+    {
+        await updateBlockFields(blockId, { spans });
     }
 
 
@@ -1103,10 +1202,13 @@ export function useNotesPageFunctions({
                     return block;
                 }
 
+                // 2026-12-03: a new type starts with new content, so the
+                // old formatted parts no longer fit and are dropped.
                 return {
                     ...block,
                     type,
                     content,
+                    spans: undefined,
                     updatedAt,
                 };
             });
@@ -1603,6 +1705,9 @@ export function useNotesPageFunctions({
         handleCreateNotebook,
         // 2026-11-10: exposed for Journey
         handleAddNotebook,
+        // 2026-12-03
+        handleAddNotebookWithPage,
+        handleOpenNotebook,
         handleSelectedNotebook,
         handleRenameNotebook,
 
@@ -1613,6 +1718,8 @@ export function useNotesPageFunctions({
         handleUpdateBlock,
         // 2026-11-30
         handleFormatBlock,
+        // 2026-12-03
+        handleFormatSpans,
         handleCreateBlockAfter,
         handleDeleteBlock,
 

@@ -80,18 +80,34 @@
 /* ── Formatted blocks in the editor ───────────────────────── */
 /* BlockList writes these attributes on a block only for the
    fields its format sets (blockFormat.ts), so unformatted
-   blocks look exactly as before. */
-[data-format-font] :is(textarea, input:not([type="checkbox"])) {
+   blocks look exactly as before.
+   2026-12-03: .formatted-text (the view of a block with
+   formatted parts) follows the block's format too. */
+[data-format-font] :is(textarea, input:not([type="checkbox"]), .formatted-text) {
     font-family: var(--format-font);
 }
 
-[data-format-size] :is(textarea, input:not([type="checkbox"])) {
+[data-format-size] :is(textarea, input:not([type="checkbox"]), .formatted-text) {
     font-size: var(--format-size);
 }
 
-[data-format-bold="true"] :is(textarea, input:not([type="checkbox"])) { font-weight: 700; }
-[data-format-bold="false"] :is(textarea, input:not([type="checkbox"])) { font-weight: 400; }
-[data-format-italic="true"] :is(textarea, input:not([type="checkbox"])) { font-style: italic; }
-[data-format-italic="false"] :is(textarea, input:not([type="checkbox"])) { font-style: normal; }
-[data-format-underline="true"] :is(textarea, input:not([type="checkbox"])) { text-decoration: underline; }
-[data-format-underline="false"] :is(textarea, input:not([type="checkbox"])) { text-decoration: none; }
+[data-format-bold="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { font-weight: 700; }
+[data-format-bold="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { font-weight: 400; }
+[data-format-italic="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { font-style: italic; }
+[data-format-italic="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { font-style: normal; }
+[data-format-underline="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { text-decoration: underline; }
+[data-format-underline="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text) { text-decoration: none; }
+
+/* ── 2026-12-03: formatted parts of a block (FormattedText) ── */
+/* Shown in place of the text box while you aren't typing in
+   the block. It carries the text box's own class, so size,
+   spacing and font match; these lines make a div wrap and
+   keep line breaks the way a text box does. */
+.formatted-text {
+    display: block;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+    outline: none;
+}

@@ -11,10 +11,13 @@
 // same fonts, sizes, bold / italic / underline, margins.
 // Each page of the notebook starts on a new PDF page, and
 // a heading is never left alone at the bottom of a page.
+//
+// 2026-12-03: formatted parts of a block's text (runs) are
+// written as pdfmake inline text, each with its own style.
 // ======================================================
 
 import { findFont } from "./documentFonts";
-import type { DocItem, DocPage, DocStyle } from "./documentModel";
+import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";
 import { TITLE_STYLE } from "./documentModel";
 
 // US Letter, with the preview's 0.65in margins.
@@ -53,14 +56,22 @@ function checkRow(text: string, checked: boolean, size: number) {
     };
 }
 
+// 2026-12-03: plain text, or one inline piece per run.
+function textOf(item: { text: string; runs?: DocRun[] }) {
+    return item.runs
+        ? item.runs.map(run => ({ text: run.text, ...textStyle(run.style) }))
+        : item.text;
+}
+
 function itemContent(item: DocItem): unknown {
     switch (item.kind) {
+        // 2026-12-03: textOf writes formatted parts.
         case "heading":
             // headlineLevel lets pageBreakBefore keep it with what follows.
-            return { text: item.text, ...textStyle(item.style), margin: [0, 10, 0, 4], headlineLevel: 1 };
+            return { text: textOf(item), ...textStyle(item.style), margin: [0, 10, 0, 4], headlineLevel: 1 };
 
         case "paragraph":
-            return { text: item.text, ...textStyle(item.style), margin: [0, 0, 0, 4] };
+            return { text: textOf(item), ...textStyle(item.style), margin: [0, 0, 0, 4] };
 
         case "space":
             return { text: " ", fontSize: 11 };

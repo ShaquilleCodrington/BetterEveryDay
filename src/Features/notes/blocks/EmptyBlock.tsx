@@ -2,6 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import type { Block, BlockType } from "../types";
 import SlashMenu from "../slash/SlashMenu";
 import Tooltip from "../../../Components/Tooltip";
+// 2026-12-03: shows formatted parts while you aren't typing here.
+import { FormattedText } from "../editor/FormatMenu";
+import { useFormattedView } from "../utils/blockFormat";
 
 
 
@@ -59,6 +62,9 @@ export default function EmptyBlock({
         useEffect(() => {
         resize();
     }, [value]);
+
+    // 2026-12-03
+    const view = useFormattedView(block.spans, value, ref, focused, resize);
 
 
     function change(e: React.ChangeEvent<HTMLTextAreaElement>) {
@@ -123,6 +129,15 @@ export default function EmptyBlock({
                         +
                     </button>
                 </Tooltip>
+                    {/* 2026-12-03: formatted parts show until you click to type. */}
+                    {view.showFormatted ? (
+                        <FormattedText
+                            text={value}
+                            spans={block.spans ?? []}
+                            className="block-input"
+                            onEdit={view.startTyping}
+                        />
+                    ) : (
                     <textarea
                         ref={ref}
                         value={value}
@@ -130,7 +145,9 @@ export default function EmptyBlock({
                         onKeyDown={keyDown}
                         className = "block-input"
                         placeholder="Click here to start writing..."
+                        {...view.textBoxProps}
                     />
+                    )}
 
                     {showSlashMenu && (
                         <SlashMenu
