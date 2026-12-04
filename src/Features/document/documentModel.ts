@@ -31,6 +31,8 @@
 // hover preview and PDF show the formatted parts too.
 // ======================================================
 
+// 2026-12-04: list lines with their formatted parts.
+import { splitLinesWithSpans } from "../notes/editor/richTextModel";
 import type { Task } from "../../Data/tasks";
 import type { Block, BlockFormat, FormatSpan, Page } from "../notes/types";
 import { DEFAULT_FONT_ID } from "./documentFonts";
@@ -52,11 +54,15 @@ export interface DocRun {
 export type DocItem =
     // 2026-12-03: runs is set only when the block has formatted parts.
     | { kind: "heading" | "paragraph"; blockId: string; text: string; style: DocStyle; runs?: DocRun[] }
-    | { kind: "list"; blockId: string; items: string[]; style: DocStyle }
-    | { kind: "checklist"; blockId: string; items: { text: string; checked: boolean }[]; style: DocStyle }
+    // 2026-12-04: list lines and checklist items carry runs too when
+    // they have formatted parts.
+    | { kind: "list"; blockId: string; items: { text: string; runs?: DocRun[] }[]; style: DocStyle }
+    | { kind: "checklist"; blockId: string; items: { text: string; checked: boolean; runs?: DocRun[] }[]; style: DocStyle }
     | { kind: "space"; blockId: string }
     | { kind: "divider"; blockId: string }
-    | { kind: "task"; blockId: string; task: Task };
+    // 2026-12-04: checklistRuns: each checklist row's formatted parts
+    // (undefined for a row without any), in the same order.
+    | { kind: "task"; blockId: string; task: Task; checklistRuns?: (DocRun[] | undefined)[] };
 
 export interface DocPage {
     pageId: string;
@@ -183,18 +189,31 @@ function toItem(block: Block, tasks: Task[]): DocItem | null {
                         resolveStyle(BLOCK_DEFAULTS.text, block.format)) }
                 : { kind: "space", blockId: block.id };
 
-        case "list":
+        // 2026-12-04: each line / item with its formatted parts, if any.
+        case "list": {
+            const style = resolveStyle(BLOCK_DEFAULTS.list, block.format);
             return { kind: "list", blockId: block.id,
-                items: String(block.content ?? "").split("\n")
-                    .filter(line => line.trim() !== "").map(text),
-                style: resolveStyle(BLOCK_DEFAULTS.list, block.format) };
+                items: splitLinesWithSpans(String(block.content ?? ""), block.spans)
+                    .filter(line => line.text.trim() !== "")
+                    .map(line => ({
+                        text: text(line.text),
+                        ...(line.spans?.length ? { runs: textRuns(line.text, line.spans, style) } : {}),
+                    })),
+                style };
+        }
 
-        case "checklist":
+        case "checklist": {
+            const style = resolveStyle(BLOCK_DEFAULTS.checklist, block.format);
             return { kind: "checklist", blockId: block.id,
                 items: (block.content ?? [])
                     .filter(item => item.text.trim() !== "")
-                    .map(item => ({ text: text(item.text), checked: item.checked })),
-                style: resolveStyle(BLOCK_DEFAULTS.checklist, block.format) };
+                    .map(item => ({
+                        text: text(item.text),
+                        checked: item.checked,
+                        ...(item.spans?.length ? { runs: textRuns(item.text, item.spans, style) } : {}),
+                    })),
+                style };
+        }
 
         case "divider":
             return { kind: "divider", blockId: block.id };
@@ -203,12 +222,17 @@ function toItem(block: Block, tasks: Task[]): DocItem | null {
             const task = tasks.find(item => item.id === block.content.taskId);
 
             // Blank checklist rows are left out, as in checklist blocks.
-            return task
-                ? { kind: "task", blockId: block.id, task: {
-                    ...task,
-                    checklist: task.checklist.filter(item => item.text.trim() !== ""),
-                } }
-                : null;
+            if (!task) return null;
+
+            const checklist = task.checklist.filter(item => item.text.trim() !== "");
+            // 2026-12-04: the rows' formatted parts (task cards' rich items).
+            const style = resolveStyle(BLOCK_DEFAULTS.checklist, undefined);
+            const checklistRuns = checklist.map(item =>
+                item.spans?.length ? textRuns(item.text, item.spans, style) : undefined);
+
+            return { kind: "task", blockId: block.id,
+                task: { ...task, checklist },
+                ...(checklistRuns.some(Boolean) ? { checklistRuns } : {}) };
         }
 
         default:

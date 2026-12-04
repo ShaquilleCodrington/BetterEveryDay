@@ -101,7 +101,9 @@ export function getSessionsByJourneyId(
 
 // 2026-12-04: also starts a new part, so a session can be started
 // again after it was stopped (Session 1, Session 2, ...). startedAt
-// stays the time the first part began.
+// stays the time the first part began. Starting after End Session
+// carries on the same session (the next part is added to it) instead
+// of making a new one; it's open again until the next End Session.
 export function startSession(
     sessionId: string
 )
@@ -121,6 +123,7 @@ export function startSession(
         ...session,
         status: "Active",
         startedAt: session.startedAt ?? now,
+        endedAt: undefined,
         parts: [
             ...(session.parts ?? []),
             { startedAt: now },
@@ -223,9 +226,9 @@ function closeRunningPart(
     };
 }
 
-// 2026-12-04: the page's open session (not yet ended), newest first.
-// Ended sessions stay saved as the page's history; once the open one
-// is ended, the page starts again from the preset.
+// 2026-12-04: the page's session: its newest one, ended or not. A page
+// keeps one session that grows (Start after End adds to it); pages with
+// more than one from before show their newest here and all in the log.
 export function getActiveSessionForPage(
     pageId: string
 )
@@ -233,10 +236,33 @@ export function getActiveSessionForPage(
     return loadSessions()
         .filter(
             (session) =>
-                session.pageId === pageId &&
-                session.status !== "Completed"
+                session.pageId === pageId
         )
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null;
+}
+
+// 2026-12-04: "First", "Second", ... for the session buttons and log.
+const ORDINALS = [
+    "First", "Second", "Third", "Fourth", "Fifth",
+    "Sixth", "Seventh", "Eighth", "Ninth", "Tenth",
+];
+
+export function ordinalWord(n: number): string
+{
+    if (n >= 1 && n <= ORDINALS.length)
+    {
+        return ORDINALS[n - 1];
+    }
+
+    const tens = n % 100;
+    const suffix =
+        tens >= 11 && tens <= 13 ? "th"
+            : n % 10 === 1 ? "st"
+            : n % 10 === 2 ? "nd"
+            : n % 10 === 3 ? "rd"
+            : "th";
+
+    return `${n}${suffix}`;
 }
 
 // 2026-12-04: every session on a page (for the page's log), newest first.

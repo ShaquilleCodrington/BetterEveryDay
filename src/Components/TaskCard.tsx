@@ -208,7 +208,12 @@ export default function TaskCard({
         onClick={(event) => event.stopPropagation()}
         style={{ marginTop: "10px" }}
       >
+        {/* 2026-12-04: the same rich-text items as checklist blocks:
+            Ctrl/Cmd + B, I, U and right-click formatting, saved with
+            the task. Older items (no formatting) show as before. */}
         <CheckList
+          rich
+          ownFormatMenu
           items={checklist}
           onItemsChange={onChecklistChange}
         />
@@ -238,4 +243,4 @@ export default function TaskCard({
       )}
     </div>
   );
-}
+}

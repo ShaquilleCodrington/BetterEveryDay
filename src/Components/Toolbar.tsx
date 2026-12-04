@@ -77,12 +77,14 @@ function ProfileButton() {
 }
 // CHANGED: reverted — Toolbar no longer needs collapsed/onToggleSidebar props
 export default function Toolbar({
-     currentUser, onLogin, onLogout, onToggleSidebar, 
+     currentUser, onLogin, onLogout, onToggleSidebar, sidebarState,
     }: {
    currentUser: User | null;
    onLogin: () => void;
    onLogout: () => Promise<void>;
    onToggleSidebar: () => void;
+   // 2026-12-04: for the toggle's tooltip (same wording as the sidebar's).
+   sidebarState: "closed" | "collapsed" | "open";
       })
     {
 
@@ -121,7 +123,13 @@ async function handleSync() {
     <div className="toolbar">
 
           {/* Sidebar toggle */}
-      <Tooltip text="Toggle sidebar">
+      {/* 2026-12-04: says what the next click does, like the sidebar's own
+          button (words -> icons -> hidden -> words). Was "Toggle sidebar". */}
+      <Tooltip text={
+        sidebarState === "open" ? "Show icons only"
+          : sidebarState === "collapsed" ? "Hide sidebar"
+          : "Show sidebar"
+      }>
         <button
           className="toolbar-icon-btn"
           onClick={onToggleSidebar}

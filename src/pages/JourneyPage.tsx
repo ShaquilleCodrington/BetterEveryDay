@@ -45,6 +45,7 @@ import
     // 2026-12-04
     stopSession, isSessionRunning, getSessionsByPageId,
     getPartMilliseconds, DEFAULT_SESSION_MINUTES,
+    ordinalWord,
 
     getSessionDuration,
 
@@ -61,6 +62,8 @@ import { useAuthConnector } from "../Services/firebase/connector";
 import { getPlanByJourneyId } from "../Features/journey/Plan/journeyPlan";
 // 2026-12-04: the session panel's layout.
 import "../Css/JourneySession.css";
+// 2026-12-04: the page area layout.
+import "../Css/PageArea.css";
 
 // 2026-11-30: document preview and PDF export, loaded when opened.
 const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
@@ -382,8 +385,8 @@ function handleStartStopSession()
 
 // END SESSION
 // 2026-12-04: ends the page's session (a running part is stopped
-// first). The journey isn't touched; the page goes back to the preset
-// for its next session, and this one stays in the log.
+// first) and logs the end time and total. The journey isn't touched.
+// Starting again carries on the same session (the next part is added).
 function handleEndSession()
 {
     if(!activeSession)
@@ -629,19 +632,14 @@ const editorResized =
 
     return (
 
+        // 2026-12-04: the page area fills everything under the toolbar
+        // and right of the sidebar, with no gap (Css/PageArea.css).
         <div 
+            className="page-area"
             style={{
                 display:"flex",
                 minHeight:"0",
-                // 2026-12-04: reaches the bottom of the screen, like the
-                // side panels (the page's bottom padding is cancelled).
-                height: "calc(100% + var(--page-padding))",
-                marginBottom: "calc(-1 * var(--page-padding))",
                 background: "var(--bg-panel)",
-                // 2026-12-03: a border around the page area, matching
-                // Notebooks, so the dark background isn't an unframed box.
-                border: "1px solid var(--border-panel)",
-                borderRadius: "var(--radius-panel)",
                 boxSizing: "border-box",
             }}
         >
@@ -660,12 +658,12 @@ const editorResized =
                         ? `${journeyBrowserWidth.size}px`
                         : isMobile
                             ? journeyBrowserBasis
-                            : "calc(320px - var(--page-padding))"
+                            : "320px" // 2026-12-04: the page area now starts at the page edge, like the panel
                 }`,
                 minWidth: 0,
                 overflow: "hidden",
                 ...(journeyBrowserResized
-                    ? { ["--browser-panel-width" as string]: `calc(${journeyBrowserWidth.size}px + var(--page-padding))` }
+                    ? { ["--browser-panel-width" as string]: `${journeyBrowserWidth.size}px` }
                     : {}),
             }}
         >
@@ -774,29 +772,28 @@ const editorResized =
             <main 
                 // 2026-11-30: resized by the preview's divider.
                 ref={editorRef}
+                // 2026-12-04: no padding; the note fills the area.
+                className="page-area-editor"
                 style={{
                     flex: editorResized ? `0 0 ${editorWidth.size}px` : 1,
                     minWidth: 0,
                     minHeight: 0,
                     display:"flex",
                     justifyContent:"center",
-                    padding:"clamp(12px, 4vw, 40px)",
-                    overflowY:"auto",
+                                        overflowY:"auto",
                     overflowX:"hidden",
                 }}
             >
             {  selectedPage  ?
     (
-        <div className="glass-panel"
+        <div className="glass-panel page-area-sheet"
             style={{
-                width:"95%",
+                // 2026-12-04: fills the area (Css/PageArea.css); was 95% wide.
                 maxWidth: "100%",
                 boxSizing: "border-box",
                 padding: "clamp(16px, 4vw, 48px)",
-                minHeight: 0,
                 display: "flex",
                 flexDirection: "column",
-                alignSelf: "flex-start",
             }}
         >
             {/* TITLE ROW — toggle button on the same line as the title */}
@@ -888,11 +885,14 @@ const editorResized =
                                 </p>
                                 <p>
                                     <strong>Status:</strong>{" "}
+                                    {/* 2026-12-04: words, not numbers ("Third session running"). */}
                                     {running
-                                        ? `Session ${partCount} running`
+                                        ? `${ordinalWord(partCount)} session running`
                                         : activeSession?.status === "Active"
                                             ? "Stopped"
-                                            : "Ready to start"}
+                                            : activeSession?.status === "Completed"
+                                                ? "Ended"
+                                                : "Ready to start"}
                                 </p>
                             </div>
 
@@ -915,9 +915,16 @@ const editorResized =
                                         className={running ? "btn-primary" : undefined}
                                         onClick={handleStartStopSession}
                                     >
+                                        {/* 2026-12-04: Start Session, then Start Second
+                                            Session, Start Third Session, ... (after End
+                                            too: it carries on the same session). */}
                                         {running
-                                            ? `Stop Session ${partCount}`
-                                            : `Start Session${partCount > 0 ? ` ${partCount + 1}` : ""}`}
+                                            ? partCount === 1
+                                                ? "Stop Session"
+                                                : `Stop ${ordinalWord(partCount)} Session`
+                                            : partCount === 0
+                                                ? "Start Session"
+                                                : `Start ${ordinalWord(partCount + 1)} Session`}
                                     </button>
                                 </Tooltip>
 
@@ -1326,7 +1333,7 @@ function SessionLog({ session }: { session: JourneySession })
 
                 {parts.map((part, index) => (
                     <li key={part.startedAt}>
-                        <span>Session {index + 1}</span>
+                        <span>{ordinalWord(index + 1)} session</span>
                         <span>
                             {formatTime(part.startedAt)} –{" "}
                             {part.endedAt ? formatTime(part.endedAt) : "running"}

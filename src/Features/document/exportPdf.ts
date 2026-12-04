@@ -45,7 +45,8 @@ function textStyle(style: DocStyle) {
 }
 
 // A drawn box, so it looks the same in every font.
-function checkRow(text: string, checked: boolean, size: number) {
+// 2026-12-04: text may be inline runs (formatted parts).
+function checkRow(text: string | unknown[], checked: boolean, size: number) {
     const box = size * 0.7;
 
     return {
@@ -85,11 +86,12 @@ function itemContent(item: DocItem): unknown {
             return { text: " ", fontSize: 11 };
 
         case "list":
-            return { ul: item.items, ...textStyle(item.style), margin: [0, 0, 0, 4] };
+            // 2026-12-04: each line with its formatted parts, if any.
+            return { ul: item.items.map(line => ({ text: textOf(line) })), ...textStyle(item.style), margin: [0, 0, 0, 4] };
 
         case "checklist":
             return {
-                stack: item.items.map(entry => checkRow(entry.text, entry.checked, item.style.size)),
+                stack: item.items.map(entry => checkRow(textOf(entry), entry.checked, item.style.size)),
                 ...textStyle(item.style),
                 margin: [0, 0, 0, 4],
             };
@@ -115,7 +117,9 @@ function itemContent(item: DocItem): unknown {
                         stack: [
                             { text: task.title || "Untitled task", bold: true, fontSize: 11 },
                             { text: meta, color: INK_MUTE },
-                            ...task.checklist.map(entry => checkRow(entry.text, entry.checked, 10)),
+                            // 2026-12-04: with formatted parts.
+                            ...task.checklist.map((entry, index) =>
+                                checkRow(textOf({ text: entry.text, runs: item.checklistRuns?.[index] }), entry.checked, 10)),
                             ...(task.notes ? [{ text: task.notes, margin: [0, 4, 0, 0] }] : []),
                         ],
                         margin: [4, 4, 4, 4],

@@ -48,7 +48,9 @@ export function withField<K extends keyof DocStyle>(
 // 2026-12-03: block types whose text can be formatted in parts. Their
 // content is one piece of text. Lists and checklists format as a
 // whole block only.
-export const SPAN_TYPES: BlockType[] = ["text", "empty", "heading"];
+// 2026-12-04: lists too (their lines are one piece of text), and
+// checklists, whose items each keep their own parts (item.spans).
+export const SPAN_TYPES: BlockType[] = ["text", "empty", "heading", "list", "checklist"];
 
 type FormatKey = keyof BlockFormat;
 

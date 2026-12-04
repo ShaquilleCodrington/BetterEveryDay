@@ -312,6 +312,19 @@ export default function ResearchPage() {
   const [shortcutsHidden, setShortcutsHidden] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
 
+  // 2026-12-04: bringing the shortcuts back also takes the focus back
+  // from the page. The page kept it, so the next click in the page
+  // wasn't a change of focus and the shortcuts stayed (second time on
+  // the same page).
+  function showShortcuts() {
+    setShortcutsHidden(false);
+
+    if (document.activeElement === frame.current) {
+      frame.current?.blur();
+      window.focus();
+    }
+  }
+
   useEffect(() => {
     const focusLeft = () => {
       // Runs after focus has moved, so activeElement is the frame.
@@ -331,7 +344,7 @@ export default function ResearchPage() {
           <ResearchHome
             isMobile={isMobile}
             shortcutsHidden={shortcutsHidden}
-            onShowShortcuts={() => setShortcutsHidden(false)}
+            onShowShortcuts={showShortcuts}
           />
           {/* 2026-12-04: while they're hidden, a strip over the top of
               the page brings them back as the pointer heads up to them,
@@ -340,7 +353,7 @@ export default function ResearchPage() {
             <div
               className="research-reveal"
               aria-hidden="true"
-              onPointerEnter={() => setShortcutsHidden(false)}
+              onPointerEnter={showShortcuts}
             />
           )}
         </>

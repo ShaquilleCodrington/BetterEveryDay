@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 // 2026-12-04: checklist items, for changing a block's type.
 import type { ChecklistItem } from "../../../Components/Checklist";
+import { joinWithSpans, splitLinesWithSpans } from "./richTextModel";
 import type { NotebookFolder, Notebook, Page, Block, BlockType,
     // 2026-11-30
     BlockFormat,
@@ -1163,56 +1164,60 @@ export function useNotesPageFunctions({
     }
 
 
-    // 2026-12-04: the text of a block, whatever its type. A command typed
+    // 2026-12-04: the text of a block and its formatted parts, whatever
+    // its type (checklist items are joined into lines). A command typed
     // with "/" (e.g. "/heading") is not text and is left out.
-    function blockText(block: Block): string
+    function blockText(block: Block): { text: string; spans: FormatSpan[] | undefined }
     {
-        const raw =
+        const joined =
             typeof block.content === "string"
-                ? block.content
+                ? { text: block.content, spans: block.spans }
                 : Array.isArray(block.content)
-                    ? (block.content as ChecklistItem[]).map((item) => item.text).join("\n")
-                    : "";
+                    ? joinWithSpans((block.content as ChecklistItem[])
+                        .map((item) => ({ text: item.text, spans: item.spans })))
+                    : { text: "", spans: undefined };
 
-        return /^\/\S*$/.test(raw.trim()) ? "" : raw;
+        return /^\/\S*$/.test(joined.text.trim())
+            ? { text: "", spans: undefined }
+            : joined;
     }
 
-    // 2026-12-04: the new type's content, made from what the block held.
+    // 2026-12-04: the new type's content and formatted parts, made from
+    // what the block held. Text, heading, list and empty keep one piece
+    // of text; a checklist gets one item per line (each with its parts).
     function carryBlockContent(
         block: Block,
         type: BlockType,
         fallback: any
-    ): any
+    ): { content: any; spans: FormatSpan[] | undefined }
     {
         if (type === "divider" || type === "task")
         {
-            return fallback;
+            return { content: fallback, spans: undefined };
         }
 
-        const text = blockText(block);
+        if (type === "checklist" && block.type === "checklist")
+        {
+            return { content: block.content, spans: undefined };
+        }
+
+        const { text, spans } = blockText(block);
 
         if (type === "checklist")
         {
-            if (block.type === "checklist")
-            {
-                return block.content;
-            }
+            const items = splitLinesWithSpans(text, spans)
+                .filter((line) => line.text.trim() !== "")
+                .map((line) => ({
+                    id: crypto.randomUUID(),
+                    text: line.text,
+                    checked: false,
+                    ...(line.spans ? { spans: line.spans } : {}),
+                }));
 
-            const lines = text.split("\n").filter((line) => line.trim() !== "");
-
-            return lines.length > 0
-                ? lines.map((line) => ({ id: crypto.randomUUID(), text: line, checked: false }))
-                : fallback;
+            return { content: items.length > 0 ? items : fallback, spans: undefined };
         }
 
-        // Text, heading, list and empty blocks all hold a string. The same
-        // string is kept as is (so its formatting stays).
-        if (typeof block.content === "string" && text === block.content)
-        {
-            return block.content;
-        }
-
-        return text;
+        return { content: text, spans };
     }
 
     function handleConvertBlock(
@@ -1264,11 +1269,12 @@ export function useNotesPageFunctions({
                 // old formatted parts no longer fit and are dropped.
                 // 2026-12-04: they're kept when the text is unchanged
                 // (e.g. text to heading).
+                // 2026-12-04: formatted parts come along too.
                 return {
                     ...block,
                     type,
-                    content: carried,
-                    spans: carried === block.content ? block.spans : undefined,
+                    content: carried.content,
+                    spans: carried.spans,
                     updatedAt,
                 };
             });

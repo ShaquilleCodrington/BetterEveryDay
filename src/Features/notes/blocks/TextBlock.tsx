@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { Block, BlockType, FormatSpan } from "../types";
 // 2026-12-04: the + button and menu.
 import BlockMenu from "../slash/BlockMenu";
-// 2026-12-04 (trial): the rich-text editor replaces this block's text
+// 2026-12-04: the rich-text editor replaces this block's text
 // box and its separate formatted view. The block is saved exactly as
 // before (text + formatted parts).
 import RichText from "../editor/RichText";
@@ -17,7 +17,7 @@ interface Props {
     onCreateBlockAfter?: (  blockId: string  ) => void;
     onDeleteBlock?: (  blockId: string  ) => void;
 
-    // 2026-12-04 (trial): Ctrl/Cmd + B, I, U save formatted parts.
+    // 2026-12-04: Ctrl/Cmd + B, I, U save formatted parts.
     onFormatSpans?: (blockId: string, spans: FormatSpan[] | undefined) => void;
 
     focused?: boolean;
@@ -71,7 +71,7 @@ export default function TextBlock(
     }
 
      // Text Changes
-    // 2026-12-04 (trial): from the rich-text editor (was the text box).
+    // 2026-12-04: from the rich-text editor (was the text box).
     function handleChange(newValue: string) {
         updateSlashMenu(newValue);
 
@@ -127,7 +127,7 @@ export default function TextBlock(
                     buttonClassName="block-action"
                 />
 
-        {/* 2026-12-04 (trial): formatting shows while you type.
+        {/* 2026-12-04: formatting shows while you type.
             Enter: new line. Shift + Enter: new block. Backspace in an
             empty block: delete it (as the text box did). */}
         <RichText

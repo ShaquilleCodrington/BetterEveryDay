@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 interface TooltipProps {
   text: string;
@@ -16,6 +16,29 @@ interface TooltipProps {
 export default function Tooltip({ text, children, side = "bottom" }: TooltipProps) {
   const [visible, setVisible] = useState(false);
 
+  // 2026-12-04: a bubble that would run off the left or right edge of the
+  // window (e.g. the sidebar buttons at the far left) slides back in.
+  const bubble = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!visible || !bubble.current) {
+      setShift(0);
+      return;
+    }
+
+    const margin = 8;
+    const rect = bubble.current.getBoundingClientRect();
+    const left = rect.left - shift;
+    const right = rect.right - shift;
+
+    setShift(
+      left < margin ? margin - left
+        : right > window.innerWidth - margin ? window.innerWidth - margin - right
+        : 0,
+    );
+  }, [visible, text]);
+
   return (
     <span
       className="tooltip-wrapper"
@@ -26,7 +49,12 @@ export default function Tooltip({ text, children, side = "bottom" }: TooltipProp
     >
       {children}
       {visible && (
-        <span className={`tooltip-bubble tooltip-${side}`} role="tooltip">
+        <span
+          ref={bubble}
+          className={`tooltip-bubble tooltip-${side}`}
+          role="tooltip"
+          style={shift ? { marginLeft: shift } : undefined}
+        >
           {text}
         </span>
       )}

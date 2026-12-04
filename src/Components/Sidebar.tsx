@@ -7,6 +7,8 @@ import { Signpost, ListTodo, Sticker, NotebookTabs, Road,
   // 2026-11-29
   Users, Network, } from "lucide-react";
 import { toggleResearch } from "../Features/research/researchStorage";
+// 2026-12-04: the logo row's line lines up with the toolbar's line.
+import { useLayoutEffect } from "react";
 // 2026-12-03: icons-only Sidebar button sizing.
 import "../Css/Sidebar.css";
 // CHANGED: added props so the parent (MainLayout) can control collapsed state
@@ -20,6 +22,22 @@ interface SidebarProps {
 
 // CHANGED: now accepts `collapsed` prop
 export default function Sidebar({ state, onToggle }: SidebarProps) {
+
+  // 2026-12-04: the toolbar's height, as --toolbar-height, so the line
+  // under the logo sits level with the toolbar's line (Css/Sidebar.css).
+  // The toolbar can wrap to two rows on narrow screens, so it's watched.
+  useLayoutEffect(() => {
+    const toolbar = document.querySelector<HTMLElement>(".toolbar");
+    if (!toolbar) return;
+
+    const update = () =>
+      document.documentElement.style.setProperty("--toolbar-height", `${toolbar.offsetHeight}px`);
+
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [state]);
 
 
 // Completely gone

@@ -490,6 +490,7 @@ function MainLayout({
             onLogin={onLogin}
             onLogout={onLogout}
             onToggleSidebar={handleSidebarToggle}
+            sidebarState={sidebarState}
           />
 
           <div className="page-container">

@@ -34,3 +34,18 @@
     gap: 0;
     justify-content: center;
 }
+
+/* ── 2026-12-04: the logo row's line lines up with the toolbar's ───────── */
+/* The row reaches from the top of the sidebar down to the toolbar's
+   bottom edge (--toolbar-height, set by Sidebar.tsx), so the line under
+   it continues the toolbar's line, and the Notebook / Journey panels and
+   the page area start on that same line. */
+.sidebar .sidebar-logo-row,
+.sidebar.sidebar--collapsed .sidebar-logo-row {
+    box-sizing: border-box;
+    height: var(--toolbar-height, auto);
+    /* The sidebar's top padding (first value of --sidebar-padding). */
+    margin-top: calc(-1 * clamp(12px, 1.5vw, 20px));
+    padding-top: 0;
+    padding-bottom: 0;
+}

@@ -1,0 +1,34 @@
+/* =========================================================
+   PageArea.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   The Notebook and Journey page area: one dark area that
+   fills everything under the toolbar and right of the
+   sidebar, with the note filling it (no gaps or padding
+   around it). Its top edge is the toolbar's line, so the
+   lines meet as one.
+   ========================================================= */
+
+/* Cancels the page container's padding on every side. The Notebooks /
+   Journeys panel is placed from the same edge, so its slot is the
+   panel's own width (320px, or the dragged width). */
+.page-area {
+  margin: calc(-1 * var(--page-padding));
+  height: calc(100% + 2 * var(--page-padding));
+}
+
+/* The editor column: no padding around the note. */
+.page-area-editor {
+  padding: 0;
+}
+
+/* The note: the whole column, square corners, a border on the
+   sides and bottom (the toolbar's line is its top). */
+.glass-panel.page-area-sheet {
+  width: 100%;
+  min-height: 100%;
+  align-self: flex-start;
+  border-radius: 0;
+  border-top: none;
+  /* The glass panel's inner highlight drew a second, brighter line. */
+  box-shadow: none;
+}

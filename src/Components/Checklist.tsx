@@ -1,4 +1,15 @@
-import { useEffect, useRef} from "react";
+import { useEffect, useRef, useState } from "react";
+// 2026-12-04: task cards open the right-click format menu themselves.
+import { createPortal } from "react-dom";
+import FormatMenu from "../Features/notes/editor/FormatMenu";
+import { clearSpans, formatAt, setSpanField } from "../Features/notes/utils/blockFormat";
+import { positionToText } from "../Features/notes/editor/richTextModel";
+// 2026-12-04: checklist blocks use the rich-text editor for each item.
+import type { Editor } from "@tiptap/react";
+import type { BlockFormat, FormatSpan } from "../Features/notes/types";
+import RichText from "../Features/notes/editor/RichText";
+import { shiftSpans } from "../Features/notes/utils/blockFormat";
+import { spansInRange } from "../Features/notes/editor/richTextModel";
 
 
 export interface ChecklistItem
@@ -6,6 +17,9 @@ export interface ChecklistItem
     id: string;
     text: string;
     checked: boolean;
+    // 2026-12-04: formatted parts of this item's text (checklist
+    // blocks). Missing = none; task card checklists never have any.
+    spans?: FormatSpan[];
 }
 
 
@@ -20,6 +34,15 @@ interface CheckListProps
     onExit?: () => void;
 
     focused?: boolean;
+
+    // 2026-12-04: each item in the rich-text editor (checklist blocks).
+    // Task cards keep the plain text boxes.
+    rich?: boolean;
+    // The block's own format, for Ctrl/Cmd + B, I, U (rich only).
+    blockFormat?: BlockFormat;
+    // 2026-12-04: right-click opens the format menu for the item here
+    // (task cards). Checklist blocks leave it to the page's menu.
+    ownFormatMenu?: boolean;
 }
 
 
@@ -29,9 +52,59 @@ export default function CheckList(
     onItemsChange,
     onExit,
     focused,
+    rich = false,
+    blockFormat,
+    ownFormatMenu = false,
 
 }: CheckListProps)
 {
+    // 2026-12-04: the open format menu (ownFormatMenu): which item, where,
+    // and which part of its text (the whole item when nothing is
+    // highlighted).
+    const [formatMenu, setFormatMenu] = useState<{
+        itemId: string; x: number; y: number; start: number; end: number;
+    } | null>(null);
+
+    function openFormatMenu(
+        event: React.MouseEvent,
+        item: ChecklistItem
+    )
+    {
+        // Shift + right-click: the browser's menu, as in blocks.
+        if (event.shiftKey)
+        {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        const editor = editorRefs.current[item.id];
+        const selection = editor?.state.selection;
+        const highlighted =
+            editor && selection && selection.to > selection.from
+                ? {
+                    start: positionToText(editor.state.doc, selection.from),
+                    end: positionToText(editor.state.doc, selection.to),
+                }
+                : { start: 0, end: item.text.length };
+
+        if (highlighted.end <= highlighted.start)
+        {
+            return;
+        }
+
+        setFormatMenu({ itemId: item.id, x: event.clientX, y: event.clientY, ...highlighted });
+    }
+
+    // 2026-12-04: each item's editor (rich), for moving the cursor.
+    const editorRefs =
+        useRef<Record<string, Editor | null>>({});
+
+    // 2026-12-04: an item to put the cursor in as soon as its editor
+    // exists (a new item after Enter), so the first key typed lands in it.
+    const pendingFocus =
+        useRef<{ itemId: string; atStart: boolean } | null>(null);
 
     const inputRefs =
         useRef<Record<string, HTMLTextAreaElement | null>>({});
@@ -80,6 +153,12 @@ export default function CheckList(
             return;
         }
 
+        if (rich)
+        {
+            editorRefs.current[firstItem.id]?.commands.focus("start");
+            return;
+        }
+
         inputRefs.current[firstItem.id]?.focus();
 
     }, [focused]);
@@ -113,6 +192,23 @@ export default function CheckList(
         atStart = false
     )
     {
+        // 2026-12-04
+        if (rich)
+        {
+            const editor = editorRefs.current[itemId];
+
+            if (editor)
+            {
+                editor.commands.focus(atStart ? "start" : "end");
+            }
+            else
+            {
+                pendingFocus.current = { itemId, atStart };
+            }
+
+            return;
+        }
+
         const inputElement =
             inputRefs.current[itemId];
 
@@ -174,9 +270,13 @@ export default function CheckList(
                     return item;
                 }
 
+                // 2026-12-04: its formatted parts follow the edit.
                 return {
                     ...item,
                     text: newText,
+                    ...(item.spans
+                        ? { spans: shiftSpans(item.spans, item.text, newText) }
+                        : {}),
                 };
             });
 
@@ -206,11 +306,18 @@ export default function CheckList(
 
         const current = items[currentIndex];
 
+        // 2026-12-04: formatted parts are split with the text.
+        const afterSpans =
+            spansInRange(current.spans, splitEnd, current.text.length);
+        const beforeSpans =
+            spansInRange(current.spans, 0, splitStart);
+
         const newItem: ChecklistItem =
         {
             id: crypto.randomUUID(),
             text: current.text.slice(splitEnd),
             checked: false,
+            ...(afterSpans ? { spans: afterSpans } : {}),
         };
 
         const updatedItems =
@@ -219,6 +326,7 @@ export default function CheckList(
         updatedItems[currentIndex] = {
             ...current,
             text: current.text.slice(0, splitStart),
+            spans: beforeSpans,
         };
 
         updatedItems.splice(
@@ -228,6 +336,13 @@ export default function CheckList(
         );
 
         onItemsChange(updatedItems);
+
+        // 2026-12-04: rich items take the cursor when their editor is made.
+        if (rich)
+        {
+            pendingFocus.current = { itemId: newItem.id, atStart: true };
+            return;
+        }
 
         // Focus needs to happen after the new textarea has
         // actually mounted, so it's deferred a tick.
@@ -274,6 +389,24 @@ export default function CheckList(
                 focusItem(previousItem.id);
             });
         }
+    }
+
+    // ==================================================
+    // Formatted parts (2026-12-04, rich)
+    // ==================================================
+
+    function handleItemSpans(
+        itemId: string,
+        spans: FormatSpan[] | undefined
+    )
+    {
+        onItemsChange(
+            items.map((item) =>
+                item.id === itemId
+                    ? { ...item, spans }
+                    : item
+            )
+        );
     }
 
     // ==================================================
@@ -359,47 +492,110 @@ export default function CheckList(
                         }}
                     />
 
+                    {/* 2026-12-04: checklist blocks: the rich-text editor.
+                        Enter splits the item at the cursor, Shift + Enter
+                        leaves the checklist, Backspace in an empty item
+                        removes it (as the text box did). */}
+                    {rich ? (
+                        <div
+                            className={item.checked ? "rich-text--checked" : undefined}
+                            style={{ flex: 1, minWidth: 0 }}
+                            onContextMenu={ownFormatMenu
+                                ? (event) => openFormatMenu(event, item)
+                                : undefined}
+                        >
+                            <RichText
+                                text={item.text}
+                                spans={item.spans}
+                                blockFormat={blockFormat}
+                                placeholder="Type here..."
+                                itemId={item.id}
+                                onChange={(text) => handleTextChange(item.id, text)}
+                                onFormatSpans={(spans) => handleItemSpans(item.id, spans)}
+                                onEnter={(start, end) => handleCreateItemAfter(item.id, start, end)}
+                                onShiftEnter={() => onExit?.()}
+                                onBackspaceEmpty={() => handleDeleteItem(item.id)}
+                                onEditor={(editor) => {
+                                    editorRefs.current[item.id] = editor;
+
+                                    const pending = pendingFocus.current;
+                                    if (editor && pending?.itemId === item.id) {
+                                        pendingFocus.current = null;
+                                        editor.commands.focus(pending.atStart ? "start" : "end");
+                                    }
+                                }}
+                            />
+                        </div>
+                    ) : (
                     <textarea
-                        ref={(element) =>
-                        {
-                            inputRefs.current[item.id] = element;
-                        }}
-                        value={item.text}
-                        onChange={(event) =>
-                            handleTextChange(
-                                item.id,
-                                event.target.value
-                            )
-                        }
-                        onKeyDown={(event) =>
-                            handleKeyDown(event, item)
-                        }
-                        placeholder="Type here..."
-                        rows={1}
-                        style={{
-                            width: "100%",
-                            minHeight: "24px",
-                            overflow: "hidden",
-                            resize: "none",
-                            border: "none",
-                            outline: "none",
-                            fontSize: "1rem",
-                            lineHeight: "1.5",
-                            background: "transparent",
-                            color: "inherit",
-                            fontFamily: "inherit",
-                            textDecoration:
-                                item.checked
-                                    ? "line-through"
-                                    : "none",
-                            opacity:
-                                item.checked
-                                    ? 0.6
-                                    : 1,
-                        }}
-                    />
+                            ref={(element) =>
+                            {
+                                inputRefs.current[item.id] = element;
+                            }}
+                            value={item.text}
+                            onChange={(event) =>
+                                handleTextChange(
+                                    item.id,
+                                    event.target.value
+                                )
+                            }
+                            onKeyDown={(event) =>
+                                handleKeyDown(event, item)
+                            }
+                            placeholder="Type here..."
+                            rows={1}
+                            style={{
+                                width: "100%",
+                                minHeight: "24px",
+                                overflow: "hidden",
+                                resize: "none",
+                                border: "none",
+                                outline: "none",
+                                fontSize: "1rem",
+                                lineHeight: "1.5",
+                                background: "transparent",
+                                color: "inherit",
+                                fontFamily: "inherit",
+                                textDecoration:
+                                    item.checked
+                                        ? "line-through"
+                                        : "none",
+                                opacity:
+                                    item.checked
+                                        ? 0.6
+                                        : 1,
+                            }}
+                        />
+                    )}
                 </div>
             ))}
+
+            {/* 2026-12-04: the format menu for an item (task cards). */}
+            {formatMenu && (() => {
+                const item = items.find((entry) => entry.id === formatMenu.itemId);
+                if (!item) return null;
+
+                const { start, end } = formatMenu;
+
+                return createPortal(
+                    <FormatMenu
+                        x={formatMenu.x}
+                        y={formatMenu.y}
+                        blockType="checklist"
+                        format={blockFormat}
+                        onChange={() => undefined}
+                        selection={{
+                            format: formatAt(item.spans, start),
+                            onField: (key, value) => handleItemSpans(item.id,
+                                setSpanField(item.spans, start, end, key, value)),
+                            onReset: () => handleItemSpans(item.id,
+                                clearSpans(item.spans, start, end)),
+                        }}
+                        onClose={() => setFormatMenu(null)}
+                    />,
+                    document.body,
+                );
+            })()}
         </div>
     );
-}
+}

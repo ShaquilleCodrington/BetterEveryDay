@@ -1,10 +1,10 @@
 /* =========================================================
-   RichText.css                 (added 2026-12-04, trial)
+   RichText.css                 (added 2026-12-04)
    ---------------------------------------------------------
-   The rich-text editor in the Text block (RichText.tsx).
+   The rich-text editor in every writing block (RichText.tsx).
    It has the text box's class (block-input), so it looks
    and sizes the same; these rules only cover what a text
-   box did by itself.
+   box did by itself, plus list bullets.
    ========================================================= */
 
 .rich-text {
@@ -31,4 +31,34 @@
   position: absolute;
   pointer-events: none;
   opacity: 0.45;
+}
+
+/* ── Lists: one paragraph per line, each with a bullet ─────────────────── */
+/* As before, a blank line shows its bullet only while you're typing in
+   the list. */
+.rich-text-input--lines p {
+  position: relative;
+  padding-left: 1.25em;
+}
+
+.rich-text-input--lines p::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  user-select: none;
+}
+
+.rich-text-input--lines:not(.ProseMirror-focused) p:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  visibility: hidden;
+}
+
+.rich-text--empty .rich-text-input--lines::before {
+  padding-left: 1.25em;
+}
+
+/* ── Checklist items ──────────────────────────────────────────────────── */
+/* A checked item is struck through and faded, as before. */
+.rich-text--checked .rich-text-input {
+  text-decoration: line-through;
+  opacity: 0.6;
 }

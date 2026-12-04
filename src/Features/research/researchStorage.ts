@@ -115,7 +115,11 @@ function readPreferences(): ResearchPreferences {
     const stored = data as Record<string, unknown>;
     const rememberLastUrl = stored.rememberLastUrl === true;
     return {
-      splitPercent: isValidSplit(stored.splitPercent) ? stored.splitPercent : defaults.splitPercent,
+      // 2026-12-04: 50 was the old starting split (never dragged); it
+      // opens at the new default now. A width you dragged to is kept.
+      splitPercent: isValidSplit(stored.splitPercent) && stored.splitPercent !== 50
+        ? stored.splitPercent
+        : defaults.splitPercent,
       rememberLastUrl,
       lastUrl: rememberLastUrl && isResearchHttpUrl(stored.lastUrl) ? stored.lastUrl : null,
     };
@@ -213,7 +217,7 @@ export function useResearchMobile(): boolean {
 /* ------------------------------------------------------------------ */
 
 /**
- * Opens Research in split mode at the saved proportion (50/50 the first time).
+ * Opens Research in split mode at the saved proportion (58/42 the first time).
  * The destination is kept as it was: reopening does not send the user back to
  * the homepage; only goHomeResearch() does that. On mobile it opens with the
  * Research side in front.
@@ -295,4 +299,4 @@ export function saveResearchSplitPercent(): void {
 export function setRememberLastUrl(enabled: boolean): void {
   const prefs = getPreferences();
   savePreferences({ ...prefs, rememberLastUrl: enabled, lastUrl: enabled ? prefs.lastUrl : null });
-}
+}

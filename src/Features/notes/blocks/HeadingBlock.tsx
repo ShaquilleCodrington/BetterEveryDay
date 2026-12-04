@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import type { Block, BlockType } from "../types";
+import { useEffect, useState } from "react";
+import type { Block, BlockType, FormatSpan } from "../types";
 // 2026-12-04: the + button and menu.
 import BlockMenu from "../slash/BlockMenu";
-// 2026-12-03: shows formatted parts while you aren't typing here.
-import { FormattedText } from "../editor/FormatMenu";
-import { useFormattedView } from "../utils/blockFormat";
+// 2026-12-04: the rich-text editor (was a text box plus a separate
+// formatted view). The block is saved exactly as before.
+import RichText from "../editor/RichText";
 
 interface Props {
     block: Block;
@@ -18,6 +18,8 @@ interface Props {
     onDeleteBlock?: (blockId: string) => void;
 
     focused?: boolean;
+    // 2026-12-04: Ctrl/Cmd + B, I, U save formatted parts.
+    onFormatSpans?: (blockId: string, spans: FormatSpan[] | undefined) => void;
 }
 
 export default function HeadingBlock({
@@ -26,7 +28,8 @@ export default function HeadingBlock({
     onConvertBlock,
     onCreateBlockAfter,
     onDeleteBlock,
-    focused
+    focused,
+    onFormatSpans,
 }: Props) {
 
     if (block.type !== "heading") return null;
@@ -37,8 +40,6 @@ export default function HeadingBlock({
                             : ""
                     );
 
-    const inputRef = useRef<HTMLTextAreaElement | null>(null);
-
     const [showSlashMenu, setShowSlashMenu] = useState(false);
     const [slashQuery, setSlashQuery] = useState("");
 
@@ -48,35 +49,11 @@ export default function HeadingBlock({
             setValue(block.content);
         }
     }, [block.content]);
-     
-    // focus behavior
-    useEffect(() => {
-        if (focused && inputRef.current) {
-            inputRef.current.focus();
-        }
-    }, [focused]);
-
-    // auto resize
-    useEffect(() => {
-        autoResize();
-    }, [value]);
-
-    // 2026-12-03
-    const view = useFormattedView(block.spans, value, inputRef, focused, autoResize);
-
 
     useEffect(() => {
     setShowSlashMenu(false);
     setSlashQuery("");
 }, [block.type]);
-
-    function autoResize() {
-        if (!inputRef.current) return;
-
-        inputRef.current.style.height = "0px";
-        inputRef.current.style.height =
-            `${inputRef.current.scrollHeight}px`;
-    }
 
     function updateSlashMenu(input: string) {
         if (!input.startsWith("/")) {
@@ -90,16 +67,11 @@ export default function HeadingBlock({
     }
 
    // Text Changes
-    function handleChange(
-        event: React.ChangeEvent<HTMLTextAreaElement>
-    ) {
-        console.log("handleChange");
-        const newValue = event.target.value;
-
+    // 2026-12-04: from the rich-text editor (was the text box).
+    function handleChange(newValue: string) {
         updateSlashMenu(newValue);
 
         setValue(newValue);
-        autoResize();
 
         onUpdateBlock?.(
             block.id,
@@ -107,35 +79,6 @@ export default function HeadingBlock({
         );
     }
 
-    
-    // ==================================================
-    // Keyboard Controls
-    // ==================================================
-
-    function handleKeyDown(
-        event: React.KeyboardEvent<HTMLTextAreaElement>
-    ) {
-
-        //create new blocks
-        if (event.key === "Enter" &&  event.shiftKey) 
-        {
-            event.preventDefault();
-
-            onCreateBlockAfter?.(
-                block.id  );
-        }
-
-            //delete existing blocls
-        if (
-            event.key === "Backspace" && value === ""
-        )
-        {
-            event.preventDefault();
-            onDeleteBlock?.(   block.id );
-        }
-
-                 //  SLASH SYSTEM WILL GO HERE LATER
-    }
     function handleSlashCommand(command: string) {
 
         
@@ -179,25 +122,19 @@ export default function HeadingBlock({
                     onSelect={handleSlashCommand}
                     buttonClassName="block-action"
                 />
-            {/* 2026-12-03: formatted parts show until you click to type. */}
-            {view.showFormatted ? (
-                <FormattedText
-                    text={value}
-                    spans={block.spans ?? []}
-                    className="block-input block-heading-input"
-                    onEdit={view.startTyping}
-                />
-            ) : (
-            <textarea
-                ref={inputRef}
-                value={value}
-                onChange={handleChange}
-                onKeyDown={handleKeyDown}
+            {/* 2026-12-04: formatting shows while you type. */}
+            <RichText
+                text={value}
+                spans={block.spans}
+                blockFormat={block.format}
                 placeholder="Heading..."
-                className = "block-input block-heading-input"
-                {...view.textBoxProps}
+                className="block-heading-input"
+                focused={focused}
+                onChange={handleChange}
+                onFormatSpans={(spans) => onFormatSpans?.(block.id, spans)}
+                onShiftEnter={() => onCreateBlockAfter?.(block.id)}
+                onBackspaceEmpty={() => onDeleteBlock?.(block.id)}
             />
-            )}
             </div>
 
         </div>

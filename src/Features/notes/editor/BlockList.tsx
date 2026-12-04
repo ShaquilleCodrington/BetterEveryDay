@@ -39,7 +39,7 @@ import { FORMATTABLE, formatAttributes,
     SPAN_TYPES, clearSpans, dropSpanFields, formatAt, setSpanField,
 } from "../utils/blockFormat";
 import { highlightedRange } from "./FormatMenu";
-// 2026-12-04 (trial)
+// 2026-12-04
 import { getRichTextSelection } from "./RichText";
 // 2026-12-03: Backlinks collapse with the same divider as Journey pages.
 import CollapsibleDivider from "../../../Components/CollapsibleDivider";
@@ -193,7 +193,7 @@ function PageNodeBar({ page, onToggleVisibility, onRemoveSubnode }:
 // text: from its text box while you're typing in it, or from its
 // formatted view. undefined when nothing is highlighted.
 function highlightOf(blockElement: HTMLElement) {
-    // 2026-12-04 (trial): the Text block's rich-text editor.
+    // 2026-12-04: the blocks' rich-text editor (a checklist's item too).
     const rich = getRichTextSelection(blockElement);
     if (rich) return rich;
 
@@ -272,7 +272,8 @@ export default function BlockList({
     // 2026-12-03: range = the highlighted text, when there was some.
     const [formatMenu, setFormatMenu] = useState<{
         blockId: string; x: number; y: number;
-        range?: { start: number; end: number };
+        // 2026-12-04: itemId: the checklist item with the highlight.
+        range?: { start: number; end: number; itemId?: string };
     } | null>(null);
 
     if (!page) return null;
@@ -353,7 +354,7 @@ export default function BlockList({
                             onDeleteTask={onDeleteTask}
                             onConvertBlock={onConvertBlock}
                             focused={  block.id === focusedBlockId }
-                            // 2026-12-04 (trial)
+                            // 2026-12-04
                             onFormatSpans={onFormatSpans}
 
                         />
@@ -383,13 +384,30 @@ export default function BlockList({
                                 : dropSpanFields(block.spans, changedFields(block.format, format)),
                         })}
                         // 2026-12-03: text was highlighted: only that part.
-                        selection={range && {
-                            format: formatAt(block.spans, range.start),
-                            onField: (key, value) => onFormatSpans(block.id,
-                                setSpanField(block.spans, range.start, range.end, key, value)),
-                            onReset: () => onFormatSpans(block.id,
-                                clearSpans(block.spans, range.start, range.end)),
-                        }}
+                        // 2026-12-04: in a checklist, that part of the item.
+                        selection={range && (range.itemId && block.type === "checklist"
+                            ? (() => {
+                                const items = block.content;
+                                const item = items.find(entry => entry.id === range.itemId);
+                                const setItemSpans = (spans: FormatSpan[] | undefined) =>
+                                    onUpdateBlock(block.id, items.map(entry =>
+                                        entry.id === range.itemId ? { ...entry, spans } : entry));
+
+                                return {
+                                    format: formatAt(item?.spans, range.start),
+                                    onField: (key: keyof BlockFormat, value: BlockFormat[keyof BlockFormat] | undefined) =>
+                                        setItemSpans(setSpanField(item?.spans, range.start, range.end, key, value)),
+                                    onReset: () =>
+                                        setItemSpans(clearSpans(item?.spans, range.start, range.end)),
+                                };
+                            })()
+                            : {
+                                format: formatAt(block.spans, range.start),
+                                onField: (key, value) => onFormatSpans(block.id,
+                                    setSpanField(block.spans, range.start, range.end, key, value)),
+                                onReset: () => onFormatSpans(block.id,
+                                    clearSpans(block.spans, range.start, range.end)),
+                            })}
                         onClose={() => setFormatMenu(null)}
                     />,
                     document.body,

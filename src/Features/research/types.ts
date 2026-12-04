@@ -30,7 +30,9 @@ export const RESEARCH_STORAGE_KEY = "bettereveryday.research";
 export const RESEARCH_HOME_URL = "https://en.wikipedia.org/wiki/Main_Page";
 
 /** Initial split: main BetterEveryDay pane percentage (Research gets the rest). */
-export const DEFAULT_SPLIT_PERCENT = 50;
+// 2026-12-04: 58 (Research opens at 42%); half the screen was
+// overwhelming and 30% too small.
+export const DEFAULT_SPLIT_PERCENT = 58;
 
 /** Open/close transition. Matches the sidebar's 0.2s ease. */
 export const RESEARCH_TRANSITION_MS = 200;

@@ -25,7 +25,7 @@ interface BlockRendererProps {
     onDeleteTask: (id: string) => void;
     focused?: boolean;
 
-    // 2026-12-04 (trial): the Text block's Ctrl/Cmd + B, I, U.
+    // 2026-12-04: the writing blocks' Ctrl/Cmd + B, I, U.
     onFormatSpans?: (blockId: string, spans: FormatSpan[] | undefined) => void;
 }
 
@@ -58,6 +58,7 @@ export default function BlockRenderer({
                 <div data-block>
                 <EmptyBlock
                     block={block}
+                    onFormatSpans={onFormatSpans}
                     onUpdateBlock={onUpdateBlock}
                     onCreateBlockAfter={  onCreateBlockAfter }
                     onDeleteBlock={ onDeleteBlock}
@@ -85,6 +86,7 @@ export default function BlockRenderer({
             return (
             <div data-block>
                 <HeadingBlock block={block}
+                    onFormatSpans={onFormatSpans}
                     onUpdateBlock={onUpdateBlock}
                     onConvertBlock={onConvertBlock}
                     onCreateBlockAfter={onCreateBlockAfter}
@@ -96,7 +98,8 @@ export default function BlockRenderer({
         case "list":
             return   (
             <div data-block>
-               <ListBlock block={block} 
+               <ListBlock block={block}
+                    onFormatSpans={onFormatSpans} 
                     onUpdateBlock={onUpdateBlock}
                     onConvertBlock={onConvertBlock}
                     onCreateBlockAfter={onCreateBlockAfter}

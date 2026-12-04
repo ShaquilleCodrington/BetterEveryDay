@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from "react";
-import type { Block, BlockType } from "../types";
+import { useState, useEffect } from "react";
+import type { Block, BlockType, FormatSpan } from "../types";
 // 2026-12-04: the + button and menu.
 import BlockMenu from "../slash/BlockMenu";
-// 2026-12-03: shows formatted parts while you aren't typing here.
-import { FormattedText } from "../editor/FormatMenu";
-import { useFormattedView } from "../utils/blockFormat";
+// 2026-12-04: the rich-text editor (was a text box plus a separate
+// formatted view). The block is saved exactly as before.
+import RichText from "../editor/RichText";
 
 
 
@@ -17,6 +17,8 @@ interface EmptyBlockProps {
     onConvertBlock: (  blockId: string, type: BlockType,
                         content: any  ) => void;
     focused?: boolean;
+    // 2026-12-04: Ctrl/Cmd + B, I, U save formatted parts.
+    onFormatSpans?: (blockId: string, spans: FormatSpan[] | undefined) => void;
 }
 
 
@@ -27,6 +29,7 @@ export default function EmptyBlock({
     onDeleteBlock,
     onConvertBlock,
     focused,
+    onFormatSpans,
 
 }: EmptyBlockProps) {
 
@@ -39,50 +42,26 @@ export default function EmptyBlock({
      const [showSlashMenu, setShowSlashMenu] =
         useState(false);
 
-    const [, setSlashQuery] =
+    // 2026-12-04: typing "/" opens the block menu here too, as in the
+    // other blocks (this one had the menu on + only).
+    const [slashQuery, setSlashQuery] =
         useState("");
-
-
-    const ref = useRef<HTMLTextAreaElement | null>(null);
 
     useEffect(() => {
         setValue(typeof block.content === "string" ? block.content : "");
     }, [block.content]);
 
-    useEffect(() => {
-        if (focused) ref.current?.focus();
-    }, [focused]);
-
-    function resize() {
-        if (!ref.current) return;
-        ref.current.style.height = "0px";
-        ref.current.style.height = ref.current.scrollHeight + "px";
-    }
-
-        useEffect(() => {
-        resize();
-    }, [value]);
-
-    // 2026-12-03
-    const view = useFormattedView(block.spans, value, ref, focused, resize);
-
-
-    function change(e: React.ChangeEvent<HTMLTextAreaElement>) {
-        setValue(e.target.value);
-        resize();
-        onUpdateBlock?.(block.id, e.target.value);
-    }
-
-    function keyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-        if (e.key === "Enter" && e.shiftKey) {
-            e.preventDefault();
-            onCreateBlockAfter?.(block.id);
+    function change(newValue: string) {
+        if (newValue.startsWith("/")) {
+            setShowSlashMenu(true);
+            setSlashQuery(newValue.substring(1).toLowerCase());
+        } else if (showSlashMenu && slashQuery !== "") {
+            setShowSlashMenu(false);
+            setSlashQuery("");
         }
 
-        if (e.key === "Backspace" && value === "") {
-            e.preventDefault();
-            onDeleteBlock?.(block.id);
-        }
+        setValue(newValue);
+        onUpdateBlock?.(block.id, newValue);
     }
 
   
@@ -125,30 +104,23 @@ export default function EmptyBlock({
                     and closes when you tap elsewhere (BlockMenu). */}
                 <BlockMenu
                     open={showSlashMenu}
-                    query=""
+                    query={slashQuery}
                     onOpenChange={setShowSlashMenu}
                     onSelect={handleSlashCommand}
                     buttonClassName="block-action"
                 />
-                    {/* 2026-12-03: formatted parts show until you click to type. */}
-                    {view.showFormatted ? (
-                        <FormattedText
-                            text={value}
-                            spans={block.spans ?? []}
-                            className="block-input"
-                            onEdit={view.startTyping}
-                        />
-                    ) : (
-                    <textarea
-                        ref={ref}
-                        value={value}
-                        onChange={change}
-                        onKeyDown={keyDown}
-                        className = "block-input"
+                    {/* 2026-12-04: formatting shows while you type. */}
+                    <RichText
+                        text={value}
+                        spans={block.spans}
+                        blockFormat={block.format}
                         placeholder="Click here to start writing..."
-                        {...view.textBoxProps}
+                        focused={focused}
+                        onChange={change}
+                        onFormatSpans={(spans) => onFormatSpans?.(block.id, spans)}
+                        onShiftEnter={() => onCreateBlockAfter?.(block.id)}
+                        onBackspaceEmpty={() => onDeleteBlock?.(block.id)}
                     />
-                    )}
 
             </div>
         </div>

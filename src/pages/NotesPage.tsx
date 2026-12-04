@@ -19,6 +19,8 @@ import { useStoredSize } from "../Data/useStoredSize";
 import { useResearchMobile } from "../Features/research/researchStorage";
 // 2026-11-30
 import { FileText } from "lucide-react";
+// 2026-12-04: the page area layout.
+import "../Css/PageArea.css";
 
 // 2026-11-30: document preview and PDF export, loaded when opened.
 const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
@@ -152,20 +154,14 @@ const editorResized =
 
 
     return (
+        // 2026-12-04: the page area fills everything under the toolbar
+        // and right of the sidebar, with no gap (Css/PageArea.css).
         <div 
+            className="page-area"
             style={{
                 display: "flex",
-                // 2026-12-04: reaches the bottom of the screen, like the
-                // side panels (the page's bottom padding is cancelled).
-                height: "calc(100% + var(--page-padding))",
-                marginBottom: "calc(-1 * var(--page-padding))",
                 minHeight: 0,
                 background: "var(--bg-panel)",
-                // 2026-12-03: the page area's dark background had no edge,
-                // so it showed as a large unframed box. Same border as
-                // the page panels; border-box keeps it inside 100%.
-                border: "1px solid var(--border-panel)",
-                borderRadius: "var(--radius-panel)",
                 boxSizing: "border-box",
             }}
         >
@@ -187,12 +183,12 @@ const editorResized =
                 ? `${notebookBrowserWidth.size}px`
                 : isMobile
                     ? notebookBrowserBasis
-                    : "calc(320px - var(--page-padding))"
+                    : "320px" // 2026-12-04: the page area now starts at the page edge, like the panel
         }`,
         minWidth: 0,
         overflow: "hidden",
         ...(notebookBrowserResized
-            ? { ["--browser-panel-width" as string]: `calc(${notebookBrowserWidth.size}px + var(--page-padding))` }
+            ? { ["--browser-panel-width" as string]: `${notebookBrowserWidth.size}px` }
             : {}),
     }}
 >
@@ -255,28 +251,27 @@ const editorResized =
             <main
                 // 2026-11-30: resized by the preview's divider.
                 ref={editorRef}
+                // 2026-12-04: no padding; the note fills the area.
+                className="page-area-editor"
                 style={{
                     flex: editorResized ? `0 0 ${editorWidth.size}px` : 1,
                     minWidth: 0,
                     minHeight: 0,
                     display: "flex",
                     justifyContent: "center",
-                    padding: "clamp(12px, 4vw, 40px)",
-                    overflowY: "auto",
+                                        overflowY: "auto",
                     overflowX: "hidden",
                 }}
             >
                 {selectedPage ? (
-                    <div className="glass-panel"
+                    <div className="glass-panel page-area-sheet"
                         style={{
-                            width: "95%",
+                            // 2026-12-04: fills the area (Css/PageArea.css); was 95% wide.
                             maxWidth: "100%",
                             boxSizing: "border-box",
                             padding: "clamp(16px, 4vw, 48px)",
-                            minHeight: 0,
                             display: "flex",
                             flexDirection: "column",
-                            alignSelf: "flex-start",
                         }}
                     >
 

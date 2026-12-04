@@ -56,7 +56,8 @@ function Item({ item }: { item: DocItem }) {
         case "list":
             return (
                 <ul className="doc-list" style={cssFor(item.style)}>
-                    {item.items.map((line, index) => <li key={index}>{line}</li>)}
+                    {/* 2026-12-04: textOf draws formatted parts. */}
+                    {item.items.map((line, index) => <li key={index}>{textOf(line)}</li>)}
                 </ul>
             );
 
@@ -66,7 +67,7 @@ function Item({ item }: { item: DocItem }) {
                     {item.items.map((entry, index) => (
                         <li key={index}>
                             <span className={`doc-box${entry.checked ? " doc-box--checked" : ""}`} aria-hidden="true" />
-                            <span>{entry.text}</span>
+                            <span>{textOf(entry)}</span>
                         </li>
                     ))}
                 </ul>
@@ -88,10 +89,11 @@ function Item({ item }: { item: DocItem }) {
                     </div>
                     {task.checklist.length > 0 && (
                         <ul className="doc-checklist">
-                            {task.checklist.map(entry => (
+                            {task.checklist.map((entry, index) => (
                                 <li key={entry.id}>
                                     <span className={`doc-box${entry.checked ? " doc-box--checked" : ""}`} aria-hidden="true" />
-                                    <span>{entry.text}</span>
+                                    {/* 2026-12-04: with its formatted parts. */}
+                                    <span>{textOf({ text: entry.text, runs: item.checklistRuns?.[index] })}</span>
                                 </li>
                             ))}
                         </ul>
