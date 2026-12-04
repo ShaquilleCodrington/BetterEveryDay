@@ -1,8 +1,8 @@
 import type { Block, BlockType } from "../types";
 import CheckList from "../../../Components/Checklist";
 import { useState } from "react";
-import SlashMenu from "../slash/SlashMenu";
-import Tooltip from "../../../Components/Tooltip";
+// 2026-12-04: the + button and menu.
+import BlockMenu from "../slash/BlockMenu";
 
 interface Props {
     block: Block;
@@ -135,13 +135,14 @@ function handleWrapperKeyDown(
                 gap: 8,
             }}
         >
-            <Tooltip text="Insert or convert this into a different block type" side="right">
-                <button
-                    onClick={() => setShowSlashMenu(true)}
-                >
-                    +
-                </button>
-            </Tooltip>
+            {/* 2026-12-04: + and its menu, which opens under the +
+                and closes when you tap elsewhere (BlockMenu). */}
+            <BlockMenu
+                open={showSlashMenu}
+                query={slashQuery}
+                onOpenChange={setShowSlashMenu}
+                onSelect={handleSlashCommand}
+            />
 
         <div
             style={{
@@ -159,12 +160,6 @@ function handleWrapperKeyDown(
         </div>
         </div>
 
-        {showSlashMenu && (
-            <SlashMenu
-                query={slashQuery}
-                onSelect={handleSlashCommand}
-            />
-        )}
     </div>
 );
-}
+}

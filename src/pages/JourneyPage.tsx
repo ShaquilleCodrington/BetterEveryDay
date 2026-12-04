@@ -42,6 +42,9 @@ import
     getSessionsByJourneyId, getActiveSessionForPage,
 
     startSession, endSession,
+    // 2026-12-04
+    stopSession, isSessionRunning, getSessionsByPageId,
+    getPartMilliseconds, DEFAULT_SESSION_MINUTES,
 
     getSessionDuration,
 
@@ -54,6 +57,10 @@ import
 }
 from "../Features/journey/Storage/sessionStorage";
 import { useAuthConnector } from "../Services/firebase/connector";
+// 2026-12-04: the journey's purpose fills a new session's goal.
+import { getPlanByJourneyId } from "../Features/journey/Plan/journeyPlan";
+// 2026-12-04: the session panel's layout.
+import "../Css/JourneySession.css";
 
 // 2026-11-30: document preview and PDF export, loaded when opened.
 const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
@@ -83,8 +90,8 @@ export default function JourneyPage()
     const [showCreateTaskPopup, setShowCreateTaskPopup] =
         useState(false);
 
-    const [showSessionPopup, setShowSessionPopup] =
-    useState(false);
+    // 2026-12-04: showSessionPopup (Plan Session) removed; the page's
+    // session starts from a preset and Edit Session changes it.
 
 
     const [sessions, setSessions] =
@@ -290,126 +297,93 @@ export default function JourneyPage()
 
 
 
-function handleStartSession(data:
+// 2026-12-04: Plan Session removed. A page's session starts from this
+// preset: the journey's name (or its folder's), 45 minutes, and the
+// journey's purpose as the goal. Nothing is saved until the session is
+// edited or started.
+function getSessionPreset()
 {
-    type:string;
-    plannedDuration:number;
-    mood:string;
-    goal:string;
-})
+    const folderTitle =
+        folders.find(
+            (folder) =>
+                folder.id === selectedNotebook?.folderId
+        )?.title;
+
+    const name =
+        selectedNotebook?.title?.trim() ||
+        folderTitle?.trim() ||
+        "Session";
+
+    return {
+        type: name,
+        plannedDuration: DEFAULT_SESSION_MINUTES,
+        mood: "Focused" as const,
+        goal: selectedJourneyId
+            ? getPlanByJourneyId(selectedJourneyId)?.purpose ?? ""
+            : "",
+    };
+}
+
+// 2026-12-04: saves the preset as this page's session (status Planning),
+// with any edits. Same record shape as before.
+function createPageSession(
+    data: { type: string; plannedDuration: number }
+): JourneySession | null
 {
-
-    if(!selectedJourneyId)
+    if (!selectedJourneyId || !selectedPageId)
     {
-        return;
-    }
-
-
-    const selectedJourney =
-        journeys.find(
-            (journey) =>
-                journey.journeyId === selectedJourneyId
-        );
-
-
-    if(!selectedJourney)
-    {
-        return;
-    }
-
- if(!selectedPageId)
-    {
-        // Defensive fallback — shouldn't happen since the popup can
-        // only be triggered from a selected page, but keeps this
-        // function safe if that ever changes.
-        return;
+        return null;
     }
 
     const session: JourneySession =
-{
-    sessionId:
-        crypto.randomUUID(),
+    {
+        ...getSessionPreset(),
+        ...data,
+        sessionId: crypto.randomUUID(),
+        journeyId: selectedJourneyId,
+        pageId: selectedPageId,
+        status: "Planning",
+        createdAt: new Date().toISOString(),
+        startedAt: undefined,
+        endedAt: undefined,
+        parts: [],
+    };
 
-    journeyId:
-        selectedJourneyId,
+    addSession(session);
 
-    pageId:
-        selectedPageId,
-
-    status:
-        "Planning",
-
-
-    createdAt:
-        new Date().toISOString(),
-
-    startedAt:
-        undefined,
-
-    endedAt:
-        undefined,
-
-    type:
-        data.type,
-
-    plannedDuration:
-        data.plannedDuration,
-
-    mood:
-        data.mood as any,
-
-    goal:
-        data.goal,
-};
-
-
-    const updatedSessions =
-        addSession(session);
-
-
-    setSessions(
-        updatedSessions
-    );
-
-
-setShowSessionPopup(false);
+    return session;
 }
 
-
-// START ACTIVE SESSION
-function handleActivateSession()
+// 2026-12-04: Start Session / Stop Session N. Starting saves the preset
+// first if needed; stopping keeps the session open for the next start.
+function handleStartStopSession()
 {
-    if(!activeSession)
+    if (activeSession && isSessionRunning(activeSession))
     {
-        return;
+        stopSession(activeSession.sessionId);
+    }
+    else
+    {
+        const session =
+            activeSession ??
+            createPageSession(getSessionPreset());
+
+        if (!session)
+        {
+            return;
+        }
+
+        startSession(session.sessionId);
     }
 
-
-    const updatedSession =
-        startSession(
-            activeSession.sessionId
-        );
-
-
-    if(!updatedSession)
-    {
-        return;
-    }
-
-
-    setSessions(
-        loadSessions()
-    );
-
-
-    setActiveSession(
-        updatedSession
-    );
+    setSessions(loadSessions());
 }
-
 
 
 // END SESSION
+// 2026-12-04: ends the page's session (a running part is stopped
+// first). The journey isn't touched; the page goes back to the preset
+// for its next session, and this one stays in the log.
 function handleEndSession()
 {
     if(!activeSession)
@@ -417,67 +391,36 @@ function handleEndSession()
         return;
     }
 
-
-    const updatedSession =
-        endSession(
-            activeSession.sessionId
-        );
-
-
-    if(!updatedSession)
-    {
-        return;
-    }
-
+    endSession(activeSession.sessionId);
 
     setSessions(
         loadSessions()
     );
-
-
-    setActiveSession(
-        updatedSession
-    );
 }
 
+// 2026-12-04: edits the shown session, or the preset (which saves it
+// as the page's session).
 function handleEditSession(data:
 {
     type:string;
     plannedDuration:number;
-    mood:string;
-    goal:string;
 })
 {
     if(!activeSession)
     {
-        return;
+        createPageSession(data);
     }
-
-    const updatedSession: JourneySession =
+    else
     {
-        ...activeSession, 
-
-        type:
-            data.type,
-
-        plannedDuration:
-            data.plannedDuration,
-
-        mood:
-            data.mood as any,
-
-        goal:
-            data.goal,
-    };
-
-    updateSession(updatedSession);
+        updateSession({
+            ...activeSession,
+            type: data.type,
+            plannedDuration: data.plannedDuration,
+        });
+    }
 
     setSessions(
         loadSessions()
-    );
-
-    setActiveSession(
-        updatedSession
     );
 
     setShowEditSessionPopup(false);
@@ -774,9 +717,17 @@ const editorResized =
 
 
     // 2026-11-10: was handleSelectPage
-    onSelectedPage={
-        setSelectedPageId
-    }
+    // 2026-12-04: on a phone the Journeys panel covers the page, so it
+    // closes once a page is picked.
+    onSelectedPage={(pageId: string | null) =>
+    {
+        setSelectedPageId(pageId);
+
+        if (pageId && isMobile)
+        {
+            setJourneyBrowserCollapsed(true);
+        }
+    }}
 
     onCreatePage={
         handleCreatePage
@@ -915,184 +866,85 @@ const editorResized =
                         <>
                         {!sessionCollapsed && (
                         <>
-                        {/* SESSION META */}
+                        {/* 2026-12-04: the session panel. It always shows
+                            what the next session will be (the preset, or
+                            the page's open session), with the buttons
+                            under it and the log of times at the bottom.
+                            Plan Session was removed. */}
+                        {(() => {
+                            const shown = activeSession ?? getSessionPreset();
+                            const running =
+                                !!activeSession && isSessionRunning(activeSession);
+                            const partCount = activeSession?.parts?.length ?? 0;
+                            const pageSessions = getSessionsByPageId(selectedPage.id);
 
-                        <div
-                            style={{
-                                display:"flex",
-                                flexWrap: "wrap",
-                                gap:"10px",
-                                marginTop:"20px",
-                            }}
-                        >
-
-                            {/* PLAN SESSION */}
-                            <Tooltip text="Set up a reason, duration, mood, and goal for this session">
-                                <button
-                                    onClick={() =>
-                                        setShowSessionPopup(true)
-                                    }
-                                >
-                                    Plan Session
-                                </button>
-                            </Tooltip>
-
-                            <Tooltip text="Adjust the plan before or during the session">
-                                <button
-                                    onClick={() =>
-                                        setShowEditSessionPopup(true)
-                                    }
-                                    disabled={
-                                        !activeSession ||
-                                        activeSession.status === "Completed"
-                                    }
-                                >
-                                    Edit Session
-                                </button>
-                            </Tooltip>
-
-                            {/* START SESSION */}
-                            <Tooltip text="Begin the session and start tracking the actual time">
-                                <button
-                                    onClick={handleActivateSession}
-                                    disabled={
-                                        !activeSession ||
-                                        activeSession.status !== "Planning"
-                                    }
-                                >
-                                    Start Session
-                                </button>
-                            </Tooltip>
-
-
-                            {/* END SESSION */}
-                            <Tooltip text="Wrap up the session and log the actual time it took">
-                                <button
-                                    onClick={handleEndSession}
-                                    disabled={
-                                        !activeSession ||
-                                        activeSession.status !== "Active"
-                                    }
-                                >
-                                    End Session
-                                </button>
-                            </Tooltip>
-
-                        </div>
-
-
-                        {
-                            activeSession &&
-                            (
-                            <div className="glass-panel"
-                            style={{
-                                marginTop:"20px",
-                                padding:"16px",
-                            }}
-                            >
-
-                            <h3>
-                                Session
-                            </h3>
-
-                            <p>
-                                <strong>Status:</strong>{" "}
-                                {activeSession.status}
-                            </p>
-
-                            <p>
-                                <strong>Type:</strong>{" "}
-                                {activeSession.type}
-                            </p>
-
-                            <p>
-                                <strong>Mood:</strong>{" "}
-                                {activeSession.mood}
-                            </p>
-
-
-                            <hr style={{ margin:"20px 0" }}/>
-
-
-                            <h4>
-                                Planning
-                            </h4>
-
-                            <p>
-                                <strong>Goal:</strong>{" "}
-                                {activeSession.goal}
-                            </p>
-
-                            <p>
-                                <strong>Planned Duration:</strong>{" "}
-                                {activeSession.plannedDuration}
-                                {" "}
-                                minutes
-                            </p>
-
-
-                            <hr style={{ margin:"20px 0" }}/>
-
-
-                            <h4>
-                                Timeline
-                            </h4>
-
-                            <p>
-                                <strong>Created:</strong>{" "}
-                                {
-                                    activeSession.createdAt
-                                        ? new Date(
-                                            activeSession.createdAt
-                                        ).toLocaleString()
-                                        : "Unknown"
-                                }
-                            </p>
-
-                            <p>
-                                <strong>Started:</strong>{" "}
-                                {
-                                    activeSession.startedAt
-                                        ? new Date(
-                                            activeSession.startedAt
-                                        ).toLocaleString()
-                                        : "Not started"
-                                }
-                            </p>
-
-                            <p>
-                                <strong>Ended:</strong>{" "}
-                                {
-                                    activeSession.endedAt
-                                        ? new Date(
-                                            activeSession.endedAt
-                                        ).toLocaleString()
-                                        : "Not completed"
-                                }
-                            </p>
-
-
-                            <hr style={{ margin:"20px 0" }}/>
-
-
-                            <h4>
-                                Results
-                            </h4>
-
-                            <p>
-                                <strong>Actual Duration:</strong>{" "}
-                                {
-                                    getSessionDuration(
-                                        activeSession
-                                    )
-                                }
-                                {" "}
-                                minutes
-                            </p>
-
+                            return (
+                        <div className="journey-session">
+                            <div className="glass-panel journey-session__card">
+                                <h3>{shown.type}</h3>
+                                <p>
+                                    <strong>Planned Duration:</strong>{" "}
+                                    {shown.plannedDuration} minutes
+                                </p>
+                                <p>
+                                    <strong>Status:</strong>{" "}
+                                    {running
+                                        ? `Session ${partCount} running`
+                                        : activeSession?.status === "Active"
+                                            ? "Stopped"
+                                            : "Ready to start"}
+                                </p>
                             </div>
-                            )
-                            }
+
+                            <div className="journey-session__buttons">
+                                <Tooltip text="Change the name and duration">
+                                    <button
+                                        onClick={() =>
+                                            setShowEditSessionPopup(true)
+                                        }
+                                    >
+                                        Edit Session
+                                    </button>
+                                </Tooltip>
+
+                                {/* START / STOP SESSION */}
+                                <Tooltip text={running
+                                    ? "Stop this part and log its time"
+                                    : "Start tracking the time"}>
+                                    <button
+                                        className={running ? "btn-primary" : undefined}
+                                        onClick={handleStartStopSession}
+                                    >
+                                        {running
+                                            ? `Stop Session ${partCount}`
+                                            : `Start Session${partCount > 0 ? ` ${partCount + 1}` : ""}`}
+                                    </button>
+                                </Tooltip>
+
+                                {/* END SESSION */}
+                                <Tooltip text="Finish this session and log the total time. The journey keeps going.">
+                                    <button
+                                        onClick={handleEndSession}
+                                        disabled={
+                                            !activeSession ||
+                                            activeSession.status !== "Active"
+                                        }
+                                    >
+                                        End Session
+                                    </button>
+                                </Tooltip>
+                            </div>
+
+                            {pageSessions.length > 0 && (
+                                <div className="journey-session__log">
+                                    {pageSessions.map((session) => (
+                                        <SessionLog key={session.sessionId} session={session} />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                            );
+                        })()}
                         </>
                         )}
 
@@ -1103,34 +955,14 @@ const editorResized =
                         />
                         </>
                         )}
-                                               {
-                            showSessionPopup &&
-                            (
-                                <StartSessionPopup
-
-                                    onClose={() =>
-                                        setShowSessionPopup(false)
-                                    }
-
-                                    onStart={
-                                        handleStartSession
-                                    }
-
-                                />
-                            )
-                        }
+                        {/* 2026-12-04: edits the shown session or the preset. */}
                         {
-                            showEditSessionPopup && activeSession &&
+                            showEditSessionPopup &&
                             (
                                 <StartSessionPopup
-                                    mode="edit"
-
-                                    initialData={{
-                                        type: activeSession.type,
-                                        plannedDuration: activeSession.plannedDuration,
-                                        mood: activeSession.mood,
-                                        goal: activeSession.goal,
-                                    }}
+                                    initialData={
+                                        activeSession ?? getSessionPreset()
+                                    }
 
                                     onClose={() =>
                                         setShowEditSessionPopup(false)
@@ -1457,4 +1289,86 @@ selectedJourneyId
 
     );
 
-}
+}
+
+
+// 2026-12-04: one session's log: created, each part's start and stop
+// and length, ended, planned and actual duration.
+function formatPartLength(milliseconds: number)
+{
+    const minutes = Math.floor(milliseconds / 60000);
+    const seconds = Math.floor((milliseconds % 60000) / 1000);
+
+    return minutes > 0 ? `${minutes} min ${seconds} s` : `${seconds} s`;
+}
+
+function formatTime(iso: string)
+{
+    return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function SessionLog({ session }: { session: JourneySession })
+{
+    const parts = session.parts ?? [];
+
+    return (
+        <div className="journey-session__entry">
+            <div className="journey-session__entry-title">
+                <strong>{session.type}</strong>
+                <span>{new Date(session.createdAt).toLocaleDateString()}</span>
+            </div>
+
+            <ul>
+                <li>
+                    <span>Created</span>
+                    <span>{formatTime(session.createdAt)}</span>
+                </li>
+
+                {parts.map((part, index) => (
+                    <li key={part.startedAt}>
+                        <span>Session {index + 1}</span>
+                        <span>
+                            {formatTime(part.startedAt)} –{" "}
+                            {part.endedAt ? formatTime(part.endedAt) : "running"}
+                            {" · "}
+                            {formatPartLength(getPartMilliseconds(part))}
+                        </span>
+                    </li>
+                ))}
+
+                {/* Sessions saved before parts existed. */}
+                {parts.length === 0 && session.startedAt && (
+                    <li>
+                        <span>Started</span>
+                        <span>{formatTime(session.startedAt)}</span>
+                    </li>
+                )}
+
+                {session.endedAt && (
+                    <li>
+                        <span>Ended</span>
+                        <span>{formatTime(session.endedAt)}</span>
+                    </li>
+                )}
+
+                <li>
+                    <span>Planned duration</span>
+                    <span>{session.plannedDuration} min</span>
+                </li>
+
+                <li>
+                    <span>Actual duration</span>
+                    <span>
+                        {parts.length > 0
+                            ? formatPartLength(
+                                  parts
+                                      .filter((part) => part.endedAt)
+                                      .reduce((sum, part) => sum + getPartMilliseconds(part), 0)
+                              )
+                            : `${getSessionDuration(session)} min`}
+                    </span>
+                </li>
+            </ul>
+        </div>
+    );
+}

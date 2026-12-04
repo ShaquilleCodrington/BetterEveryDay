@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+// 2026-12-04: checklist items, for changing a block's type.
+import type { ChecklistItem } from "../../../Components/Checklist";
 import type { NotebookFolder, Notebook, Page, Block, BlockType,
     // 2026-11-30
     BlockFormat,
@@ -9,7 +11,7 @@ import type { NotebookFolder, Notebook, Page, Block, BlockType,
 import { shiftSpans } from "../utils/blockFormat";
 import type { Task } from "../../../Data/tasks";
 import {
-    getSessionByPageId,
+    getSessionsByPageId,
 } from "../../journey/Session/journeySession";
 import {
     loadNotebooks,  saveNotebooks,    loadPages,
@@ -708,16 +710,13 @@ export function useNotesPageFunctions({
     saveNotebooks(updatedNotebooks);
 
    
-    const session =
-    getSessionByPageId(pageId);
-
-
-        if(session)
-        {
-            deleteSession(
-                session.sessionId
-            );
-        }
+    // 2026-12-04: a page can have several sessions now (its log);
+    // all of them go with the page. Was only the first one.
+    getSessionsByPageId(pageId).forEach((session) =>
+        deleteSession(
+            session.sessionId
+        )
+    );
     }
 
      function handleRenamePage(
@@ -1164,6 +1163,58 @@ export function useNotesPageFunctions({
     }
 
 
+    // 2026-12-04: the text of a block, whatever its type. A command typed
+    // with "/" (e.g. "/heading") is not text and is left out.
+    function blockText(block: Block): string
+    {
+        const raw =
+            typeof block.content === "string"
+                ? block.content
+                : Array.isArray(block.content)
+                    ? (block.content as ChecklistItem[]).map((item) => item.text).join("\n")
+                    : "";
+
+        return /^\/\S*$/.test(raw.trim()) ? "" : raw;
+    }
+
+    // 2026-12-04: the new type's content, made from what the block held.
+    function carryBlockContent(
+        block: Block,
+        type: BlockType,
+        fallback: any
+    ): any
+    {
+        if (type === "divider" || type === "task")
+        {
+            return fallback;
+        }
+
+        const text = blockText(block);
+
+        if (type === "checklist")
+        {
+            if (block.type === "checklist")
+            {
+                return block.content;
+            }
+
+            const lines = text.split("\n").filter((line) => line.trim() !== "");
+
+            return lines.length > 0
+                ? lines.map((line) => ({ id: crypto.randomUUID(), text: line, checked: false }))
+                : fallback;
+        }
+
+        // Text, heading, list and empty blocks all hold a string. The same
+        // string is kept as is (so its formatting stays).
+        if (typeof block.content === "string" && text === block.content)
+        {
+            return block.content;
+        }
+
+        return text;
+    }
+
     function handleConvertBlock(
         blockId: string,
         type: BlockType,
@@ -1189,6 +1240,13 @@ export function useNotesPageFunctions({
             return;
         }
 
+        // 2026-12-04: the block keeps what was written in it; only its
+        // type changes (text becomes heading, list lines become
+        // checklist items, and back). The menus pass empty content, which
+        // is only used when there is nothing to carry over. A divider has
+        // no text, so it starts empty as before.
+        const carried = carryBlockContent(block, type, content);
+
         const updatedAt =
             new Date().toISOString();
 
@@ -1204,11 +1262,13 @@ export function useNotesPageFunctions({
 
                 // 2026-12-03: a new type starts with new content, so the
                 // old formatted parts no longer fit and are dropped.
+                // 2026-12-04: they're kept when the text is unchanged
+                // (e.g. text to heading).
                 return {
                     ...block,
                     type,
-                    content,
-                    spans: undefined,
+                    content: carried,
+                    spans: carried === block.content ? block.spans : undefined,
                     updatedAt,
                 };
             });
@@ -1755,4 +1815,4 @@ export function useNotesPageFunctions({
         handleAssignNotebookToFolder,
         handleRemoveNotebookFromFolder,
     };
-}
+}

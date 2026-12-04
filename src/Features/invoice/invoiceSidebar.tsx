@@ -65,7 +65,7 @@ export default function InvoiceSidebar({
                             key={savedInvoice.id}
                             render={() => ({
                                 title: `Invoice ${savedInvoice.invoiceNumber}`,
-                                body: <InvoicePreview invoice={savedInvoice} themed />,
+                                body: <InvoicePreview invoice={savedInvoice} />,
                             })}
                             onOpen={() => onSelectInvoice(savedInvoice)}
                         >
@@ -95,4 +95,4 @@ export default function InvoiceSidebar({
             )}
         </aside>
     );
-}
+}

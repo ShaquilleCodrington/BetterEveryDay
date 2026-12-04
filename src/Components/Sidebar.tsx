@@ -32,7 +32,8 @@ export default function Sidebar({ state, onToggle }: SidebarProps) {
  return (
    <div className={`sidebar${collapsed ? " sidebar--collapsed" : ""}`}>
      <div className="sidebar-logo-row">
-        <Tooltip text={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
+        {/* 2026-12-04: says what the next click does (words -> icons -> hidden). */}
+        <Tooltip text={collapsed ? "Hide sidebar" : "Show icons only"}>
           <button className="toolbar-icon-btn"
                     onClick={onToggle} aria-label="Toggle sidebar" >
 
@@ -150,4 +151,4 @@ export default function Sidebar({ state, onToggle }: SidebarProps) {
       </NavLink>
     </div>
   );
-}
+}

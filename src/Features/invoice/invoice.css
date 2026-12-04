@@ -522,14 +522,13 @@
         visibility: visible !important;
     }
 
+    /* 2026-12-04: the sheet now carries its template's colours, so
+       print uses them too (they were forced to Classic here). The
+       fitted size on screen is undone for paper. */
     .invoice-preview-area .invoice-preview {
-        --invoice-paper: #ffffff;
-        --invoice-ink: #000000;
-        --invoice-ink-soft: #1a1a1a;
-        --invoice-ink-mute: #4a4a4a;
-        --invoice-body-font: Inter, sans-serif;
-        --invoice-display-font: Inter, sans-serif;
-        --invoice-display-weight: 700;
+        zoom: 1 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
 
         position: fixed;
         left: 0;
@@ -539,13 +538,6 @@
         min-height: 11in;
         padding: 0.65in;
         box-shadow: none;
-        background: #ffffff;
-        color: #000000;
-    }
-
-    /* The app's heading colour is light; on paper it is ink. */
-    .invoice-preview-area .invoice-preview h1 {
-        color: #000000;
     }
 }
 
@@ -569,5 +561,368 @@
 
     .item-row label:first-child {
         grid-column: 1 / -1;
+    }
+}
+
+/* =========================================================
+   2026-12-04: the invoice as a document
+   ========================================================= */
+
+/* The sheet is always a full letter page (8.5in × 11in, 0.65in
+   margins) in its template's colours, and is shrunk to fit the
+   column (InvoicePreview `fit`), so what you see is what prints and
+   exports. The narrow-screen rules above don't reflow it. */
+.invoice-preview-fit {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+}
+
+.invoice-preview-fit > .invoice-preview {
+    flex: none;
+    width: 8.5in;
+    max-width: none;
+    min-height: 11in;
+    padding: 0.65in;
+    border-radius: 2px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.invoice-preview-fit .invoice-header {
+    flex-direction: row;
+    gap: 24px;
+}
+
+.invoice-preview-fit .invoice-information {
+    text-align: right;
+}
+
+.invoice-preview-fit .invoice-information h1 {
+    font-size: 32px;
+}
+
+/* The app's heading colour is light; on the sheet headings are ink. */
+.invoice-preview h1 {
+    color: inherit;
+    font-family: var(--invoice-display-font), Inter, system-ui, sans-serif;
+}
+
+/* The theme names one font; these are the fallbacks (as in the hover
+   preview), so the sheet never falls back to a serif font. */
+.invoice-preview {
+    font-family: var(--invoice-body-font), Inter, system-ui, sans-serif;
+}
+
+/* The name's large style was on the block's first div; with a logo the
+   picture comes first, so it is on the name itself now. */
+.invoice-person .invoice-person-name {
+    font-family: var(--invoice-display-font), Inter, system-ui, sans-serif;
+    font-size: 24px;
+    font-weight: var(--invoice-display-weight);
+    letter-spacing: var(--invoice-letter-spacing);
+}
+
+/* Classic's "TO:" is bold, as in the PDF. */
+.invoice-preview--classic .invoice-section-label {
+    font-weight: 700;
+}
+
+/* The logo keeps its shape and fits a 2.3in × 0.9in box. */
+.invoice-logo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 2.3in;
+    max-height: 0.9in;
+    object-fit: contain;
+    margin-bottom: 12px;
+}
+
+/* ── Modern ───────────────────────────────────────────────────────────── */
+/* A colour band across the top with INVOICE, number and date; From and
+   Bill to side by side; a coloured table header and total. */
+.invoice-preview--modern {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+    align-content: start;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.invoice-preview--modern .invoice-header {
+    display: contents;
+}
+
+.invoice-preview--modern .invoice-information {
+    order: -1;
+    grid-column: 1 / -1;
+    margin: -0.65in -0.65in 32px;
+    padding: 0.65in 0.65in 28px;
+    background: var(--invoice-accent);
+    color: var(--invoice-accent-ink);
+    text-align: left;
+}
+
+.invoice-preview-fit .invoice-preview--modern .invoice-information {
+    text-align: left;
+}
+
+.invoice-preview--modern .invoice-information h1 {
+    margin-bottom: 8px;
+    font-size: 34px;
+}
+
+/* The list's hover card colours headings with the ink; on the band
+   the heading uses the band's text colour. */
+.hover-preview-body .invoice-preview--modern .invoice-information h1 {
+    color: var(--invoice-accent-ink);
+}
+
+.invoice-preview--modern .invoice-person::before,
+.invoice-preview--modern .invoice-section-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--invoice-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.invoice-preview--modern .invoice-person::before {
+    content: "From";
+}
+
+.invoice-preview--modern .invoice-person-name {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.invoice-preview--modern .invoice-receiver {
+    margin: 0;
+    padding: 0;
+    border: none;
+}
+
+.invoice-preview--modern .invoice-items {
+    grid-column: 1 / -1;
+    margin-top: 36px;
+}
+
+.invoice-preview--modern .invoice-items th {
+    padding: 10px 10px;
+    border-bottom: none;
+    background: var(--invoice-accent);
+    color: var(--invoice-accent-ink);
+}
+
+.invoice-preview--modern .invoice-items td {
+    padding: 12px 10px;
+}
+
+.invoice-preview--modern .invoice-items tfoot td {
+    padding: 14px 10px;
+}
+
+.invoice-preview--modern .invoice-items tfoot td:last-child {
+    background: var(--invoice-accent);
+    color: var(--invoice-accent-ink);
+}
+
+/* ── Minimal ──────────────────────────────────────────────────────────── */
+/* Plenty of space, small labels, hairlines only. */
+.invoice-preview--minimal .invoice-header {
+    padding-bottom: 0;
+    margin-bottom: 0.55in;
+    border-bottom: none;
+}
+
+.invoice-preview--minimal .invoice-person div,
+.invoice-preview--minimal .invoice-information div,
+.invoice-preview--minimal .invoice-receiver div {
+    color: var(--invoice-ink-mute);
+}
+
+.invoice-preview--minimal .invoice-person .invoice-person-name,
+.invoice-preview--minimal .invoice-receiver .invoice-person-name {
+    color: var(--invoice-ink);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: normal;
+}
+
+.invoice-preview--minimal .invoice-information h1 {
+    font-size: 28px;
+    letter-spacing: 0.3em;
+}
+
+.invoice-preview--minimal .invoice-receiver {
+    margin: 0 0 0.5in;
+    padding: 0;
+    border: none;
+}
+
+.invoice-preview--minimal .invoice-receiver .invoice-section-label {
+    margin-bottom: 8px;
+    color: var(--invoice-ink-mute);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.invoice-preview--minimal .invoice-items th {
+    border-bottom: 1px solid var(--invoice-ink-soft);
+}
+
+.invoice-preview--minimal .invoice-items td {
+    padding: 16px 0;
+}
+
+.invoice-preview--minimal .invoice-items tfoot td:first-child {
+    color: var(--invoice-ink-mute);
+    font-weight: 400;
+}
+
+.invoice-preview--minimal .invoice-items tfoot td:last-child {
+    font-size: 18px;
+}
+
+/* ── Editor: template picker and logo ─────────────────────────────────── */
+.invoice-template-picker {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
+}
+
+.invoice-template-option {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    text-align: left;
+}
+
+.invoice-template-option small {
+    color: var(--text-muted);
+    font-weight: 400;
+}
+
+.invoice-template-option.active {
+    border-color: var(--border-btn-primary);
+    background: var(--bg-btn-active);
+}
+
+/* 2026-12-04: Modern's colour. */
+.invoice-accent-picker {
+    display: grid;
+    gap: 8px;
+}
+
+.invoice-accent-label {
+    color: var(--text-label);
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.invoice-accent-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.invoice-accent-swatch {
+    width: 28px;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid transparent;
+}
+
+.invoice-accent-swatch[aria-checked="true"] {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px var(--border-btn-primary);
+}
+
+.invoice-accent-custom {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--font-size-xs);
+    cursor: pointer;
+}
+
+.invoice-accent-custom input {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+
+.invoice-logo-editor {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Shown on white, as it will be on the invoice. */
+.invoice-logo-thumb {
+    max-width: 160px;
+    max-height: 48px;
+    padding: 4px;
+    border-radius: 4px;
+    background: #ffffff;
+    object-fit: contain;
+}
+
+.invoice-logo-missing,
+.invoice-logo-message {
+    color: var(--text-muted);
+    font-size: var(--font-size-xs);
+}
+
+/* ── Phone: one side at a time (as in Research) ───────────────────────── */
+.invoice-side-switch {
+    grid-column: 1 / -1;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.invoice-side-switch .invoice-save-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.invoice-workspace--mobile-edit .invoice-preview-area,
+.invoice-workspace--mobile-preview .invoice-editor-area {
+    display: none;
+}
+
+/* The invoice list sits above the workspace on a phone (full width)
+   instead of squeezing it from the side. */
+@media (max-width: 768px) {
+    .invoice-page {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .invoice-sidebar:not(.collapsed) {
+        width: 100%;
+        min-width: 0;
+        border-right: none;
+    }
+
+    .invoice-workspace {
+        padding: 16px 12px;
     }
 }

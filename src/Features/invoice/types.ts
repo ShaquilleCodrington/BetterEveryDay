@@ -29,5 +29,9 @@ export interface InvoiceData {
 
     template: string;
     theme: InvoiceTheme;
+    // 2026-12-04: the business logo, if one was added. Only this id is
+    // kept with the invoice (and synced); the picture itself is stored
+    // on this device (invoiceLogo.ts) and loaded when the invoice is open.
+    logoId?: string;
     updatedAt?: string;
 }

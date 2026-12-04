@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Block, BlockType } from "../types";
-import SlashMenu from "../slash/SlashMenu";
-import Tooltip from "../../../Components/Tooltip";
+// 2026-12-04: the + button and menu.
+import BlockMenu from "../slash/BlockMenu";
 
 
 interface Props {
@@ -388,14 +388,15 @@ const [value, setValue] = useState<string>(
 
             <div className="block-row">
 
-                <Tooltip text="Insert or convert this into a different block type" side="right">
-                    <button
-                        className="block-action"
-                        onClick={() => setShowSlashMenu(true)}
-                    >
-                        +
-                    </button>
-                </Tooltip>
+                {/* 2026-12-04: + and its menu, which opens under the +
+                    and closes when you tap elsewhere (BlockMenu). */}
+                <BlockMenu
+                    open={showSlashMenu}
+                    query={slashQuery}
+                    onOpenChange={setShowSlashMenu}
+                    onSelect={handleSlashCommand}
+                    buttonClassName="block-action"
+                />
 
                 <div
                     style={{
@@ -485,18 +486,10 @@ const [value, setValue] = useState<string>(
 
                 </div>
 
-                {showSlashMenu && (
-
-                    <SlashMenu
-                        query={slashQuery}
-                        onSelect={handleSlashCommand}
-                    />
-
-                )}
 
             </div>
 
         </div>
 
     );
-}
+}

@@ -10,6 +10,10 @@ import "../Features/invoice/invoice.css";
 // 2026-12-03: print and PDF.
 import { FileDown, Printer } from "lucide-react";
 import { downloadInvoicePdf } from "../Features/document/exportPdf";
+// 2026-12-04: the logo, and the phone's side switch (as in Research).
+import { deleteLogo, useInvoiceLogo } from "../Features/invoice/invoiceLogo";
+import { useResearchMobile } from "../Features/research/researchStorage";
+import { ArrowLeftRight } from "lucide-react";
 
 export default function InvoicePage() {
     const [invoice, setInvoice] = useState<InvoiceData>(
@@ -19,17 +23,34 @@ export default function InvoicePage() {
         getInvoices()
     );
 
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    // 2026-12-04: on a phone one side shows at a time (as in Research):
+    // the fields, or the document. The switch button flips them.
+    const isMobile = useResearchMobile();
+    const [mobileSide, setMobileSide] = useState<"edit" | "preview">("edit");
+
+    // 2026-12-04: on a phone the invoice list starts closed (it took
+    // most of the screen), and closes again once an invoice is picked.
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(isMobile);
+
+    // 2026-12-04: the open invoice's logo, read only now that it's open.
+    const logo = useInvoiceLogo(invoice.logoId);
 
     function createInvoice() {
         setInvoice(defaultInvoice());
+        if (isMobile) setSidebarCollapsed(true);
     }
 
     function selectInvoice(savedInvoice: InvoiceData) {
         setInvoice(savedInvoice);
+        if (isMobile) setSidebarCollapsed(true);
     }
 
     function saveInvoice() {
+        // 2026-12-04: a logo that was replaced or removed is deleted
+        // from this device once the change is saved.
+        const previousLogoId = invoices.find((saved) => saved.id === invoice.id)?.logoId;
+        if (previousLogoId && previousLogoId !== invoice.logoId) deleteLogo(previousLogoId);
+
         saveInvoiceToStorage(invoice);
     setInvoices(getInvoices());
     }
@@ -46,7 +67,8 @@ export default function InvoicePage() {
     async function exportInvoicePdf() {
         setPdfStatus("Making the PDF…");
         try {
-            const result = await downloadInvoicePdf(invoice);
+            // 2026-12-04: with its template and logo.
+            const result = await downloadInvoicePdf(invoice, logo ?? null);
             setPdfStatus(result === "cancelled" ? null : result === "saved" ? "PDF saved." : "PDF downloaded.");
         } catch {
             setPdfStatus("The PDF couldn't be made. Try again.");
@@ -67,7 +89,21 @@ export default function InvoicePage() {
                 onSelectInvoice={selectInvoice}
             />
 
-        <main className="invoice-workspace">
+        <main className={`invoice-workspace${isMobile ? ` invoice-workspace--mobile-${mobileSide}` : ""}`}>
+            {/* 2026-12-04: phone only. */}
+            {isMobile && (
+                <div className="invoice-side-switch">
+                    <button
+                        type="button"
+                        className="invoice-save-button"
+                        onClick={() => setMobileSide(mobileSide === "edit" ? "preview" : "edit")}
+                    >
+                        <ArrowLeftRight size={16} aria-hidden="true" />
+                        {mobileSide === "edit" ? "Show Invoice" : "Edit Fields"}
+                    </button>
+                </div>
+            )}
+
             {sidebarCollapsed && (
                 <div className="invoice-workspace-sidebar-control">
                     <button
@@ -85,6 +121,7 @@ export default function InvoicePage() {
             <InvoiceEditor
                 invoice={invoice}
                 onChange={setInvoice}
+                logo={logo}
             />
             </div>
                         
@@ -108,12 +145,15 @@ export default function InvoicePage() {
                 {pdfStatus && <span role="status" className="invoice-pdf-status">{pdfStatus}</span>}
 
                 </div>
+            {/* 2026-12-04: the document, updated as you type. */}
             <InvoicePreview
                 invoice={invoice}
+                logo={logo}
+                fit
             />
             
          </div>
         </main>
      </div>
     );
-}
+}

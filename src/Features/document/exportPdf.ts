@@ -25,7 +25,8 @@ import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";
 import { TITLE_STYLE } from "./documentModel";
 // 2026-12-03: for the invoice PDF.
 import type { InvoiceData } from "../invoice/types";
-import { getDefaultTheme } from "../invoice/invoiceTheme";
+// 2026-12-04: templates and the shared sums.
+import { formatMoney, getDrawTheme, getTemplateId, invoiceTotal, lineTotal } from "../invoice/invoiceTemplates";
 
 // US Letter, with the preview's 0.65in margins.
 const PAGE_WIDTH = 612;
@@ -178,24 +179,183 @@ async function createPdf(pages: DocPage[]) {
 // left and INVOICE, number and date on the right, a line, the "TO:"
 // box, then the items with their total. Colours come from the
 // invoice's theme (white paper, dark ink).
-export function invoicePdfDefinition(invoice: InvoiceData) {
-    const theme = invoice.theme ?? getDefaultTheme();
+//
+// 2026-12-04: drawn by the invoice's template (Classic as above,
+// Modern, Minimal), matching the preview, with the logo when there is
+// one. Sums come from invoiceTemplates.ts, the same as the preview.
+export function invoicePdfDefinition(invoice: InvoiceData, logo: string | null = null) {
+    // 2026-12-04: with the invoice's accent colour.
+    const theme = getDrawTheme(invoice);
+    const template = getTemplateId(invoice);
     const lines = (contact: InvoiceData["business"]) =>
         [contact.address, contact.city, contact.number].filter(line => line.trim() !== "");
-    const money = (value: number) => value.toFixed(2);
-    const total = invoice.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const total = invoiceTotal(invoice);
     const cell = { margin: [0, 6, 0, 6] };
     const right = { ...cell, alignment: "right" };
     const head = { bold: true, fontSize: 8, color: theme.inkMute, characterSpacing: 0.8 };
+    // The logo keeps its shape inside this box (never stretched).
+    const logoBlock = logo ? [{ image: logo, fit: [170, 64], margin: [0, 0, 0, 10] }] : [];
 
-    return {
+    const itemRows = (cellStyle: object, rightStyle: object) =>
+        invoice.items.map(item => [
+            { text: item.description, ...cellStyle },
+            { text: String(item.quantity), ...rightStyle },
+            { text: formatMoney(item.unitPrice), ...rightStyle },
+            { text: formatMoney(lineTotal(item)), ...rightStyle },
+        ]);
+
+    const base = {
         pageSize: "LETTER",
         pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
         defaultStyle: { font: findFont(undefined).pdf, fontSize: 10.5, lineHeight: 1.3, color: theme.ink },
+    };
+
+    if (template === "modern") {
+        // A colour band across the top with INVOICE, its number and
+        // date; From and Bill to side by side; a coloured table header
+        // and total.
+        const label = { text: "", bold: true, fontSize: 8, color: theme.accent, characterSpacing: 1, margin: [0, 0, 0, 6] };
+        const bandHeight = MARGIN + 92;
+
+        return {
+            ...base,
+            background: (page: number) => page === 1
+                ? { canvas: [{ type: "rect", x: 0, y: 0, w: PAGE_WIDTH, h: bandHeight, color: theme.accent }] }
+                : null,
+            content: [
+                {
+                    stack: [
+                        { text: "INVOICE", fontSize: 26, bold: true, color: theme.accentInk, margin: [0, 0, 0, 6] },
+                        { text: `Invoice #${invoice.invoiceNumber}`, color: theme.accentInk },
+                        { text: invoice.date, color: theme.accentInk },
+                    ],
+                    margin: [0, 0, 0, bandHeight - MARGIN - 80 + 34],
+                },
+                {
+                    columns: [
+                        { stack: [
+                            { ...label, text: "FROM" },
+                            ...logoBlock,
+                            { text: invoice.business.name, fontSize: 14, bold: true },
+                            ...lines(invoice.business),
+                        ] },
+                        { stack: [
+                            { ...label, text: "BILL TO" },
+                            { text: invoice.customer.name, fontSize: 14, bold: true },
+                            ...lines(invoice.customer),
+                        ] },
+                    ],
+                    columnGap: 24,
+                    margin: [0, 0, 0, 28],
+                },
+                {
+                    table: {
+                        headerRows: 1,
+                        widths: ["40%", "*", "*", "*"],
+                        body: [
+                            [
+                                { text: "DESCRIPTION", ...head, color: theme.accentInk, fillColor: theme.accent, margin: [8, 7, 0, 7] },
+                                { text: "QUANTITY", ...head, color: theme.accentInk, fillColor: theme.accent, ...right, margin: [0, 7, 0, 7] },
+                                { text: "UNIT PRICE", ...head, color: theme.accentInk, fillColor: theme.accent, ...right, margin: [0, 7, 0, 7] },
+                                { text: "AMOUNT", ...head, color: theme.accentInk, fillColor: theme.accent, ...right, margin: [0, 7, 8, 7] },
+                            ],
+                            ...itemRows({ margin: [8, 7, 0, 7] }, { alignment: "right", margin: [0, 7, 0, 7] })
+                                .map(row => [row[0], row[1], row[2], { ...row[3], margin: [0, 7, 8, 7] }]),
+                            [
+                                { text: "Total", colSpan: 3, bold: true, fontSize: 12, alignment: "right", margin: [0, 10, 14, 10] },
+                                {}, {},
+                                { text: formatMoney(total), bold: true, fontSize: 12, alignment: "right",
+                                    color: theme.accentInk, fillColor: theme.accent, margin: [0, 10, 8, 10] },
+                            ],
+                        ],
+                    },
+                    layout: {
+                        hLineWidth: (row: number, node: { table: { body: unknown[] } }) =>
+                            row <= 1 || row >= node.table.body.length - 1 ? 0 : 0.5,
+                        hLineColor: () => theme.inkSoft,
+                        vLineWidth: () => 0,
+                        paddingLeft: () => 0,
+                        paddingRight: () => 0,
+                        paddingTop: () => 0,
+                        paddingBottom: () => 0,
+                    },
+                },
+            ],
+        };
+    }
+
+    if (template === "minimal") {
+        // Plenty of space, small labels, hairlines only.
+        const label = { bold: true, fontSize: 7.5, color: theme.inkMute, characterSpacing: 1.2, margin: [0, 0, 0, 6] };
+        const muted = { color: theme.inkMute };
+
+        return {
+            ...base,
+            content: [
+                {
+                    columns: [
+                        { stack: [
+                            ...logoBlock,
+                            { text: invoice.business.name, fontSize: 12, bold: true },
+                            ...lines(invoice.business).map(line => ({ text: line, ...muted })),
+                        ] },
+                        { stack: [
+                            { text: "INVOICE", fontSize: 22, characterSpacing: 4, margin: [0, 0, 0, 8] },
+                            { text: `Invoice #${invoice.invoiceNumber}`, ...muted },
+                            { text: invoice.date, ...muted },
+                        ], alignment: "right" },
+                    ],
+                    margin: [0, 0, 0, 40],
+                },
+                {
+                    stack: [
+                        { text: "BILL TO", ...label },
+                        { text: invoice.customer.name, bold: true },
+                        ...lines(invoice.customer).map(line => ({ text: line, ...muted })),
+                    ],
+                    margin: [0, 0, 0, 36],
+                },
+                {
+                    table: {
+                        headerRows: 1,
+                        widths: ["40%", "*", "*", "*"],
+                        body: [
+                            [
+                                { text: "DESCRIPTION", ...head, ...cell },
+                                { text: "QUANTITY", ...head, ...right },
+                                { text: "UNIT PRICE", ...head, ...right },
+                                { text: "AMOUNT", ...head, ...right },
+                            ],
+                            ...itemRows({ ...cell, margin: [0, 8, 0, 8] }, { ...right, margin: [0, 8, 0, 8] }),
+                            [
+                                { text: "Total", colSpan: 3, fontSize: 11, ...right, margin: [0, 12, 14, 0], ...muted },
+                                {}, {},
+                                { text: formatMoney(total), bold: true, fontSize: 13, ...right, margin: [0, 10, 0, 0] },
+                            ],
+                        ],
+                    },
+                    // Hairlines between rows and above the total.
+                    layout: {
+                        hLineWidth: (row: number, node: { table: { body: unknown[] } }) =>
+                            row === 0 || row === node.table.body.length ? 0 : 0.5,
+                        hLineColor: () => theme.inkSoft,
+                        vLineWidth: () => 0,
+                        paddingLeft: () => 0,
+                        paddingRight: () => 0,
+                    },
+                },
+            ],
+        };
+    }
+
+    // Classic (the layout invoices already had), plus the logo.
+    return {
+        ...base,
         content: [
             {
                 columns: [
                     { stack: [
+                        ...logoBlock,
                         { text: invoice.business.name, fontSize: 18, bold: true },
                         ...lines(invoice.business),
                     ] },
@@ -229,16 +389,11 @@ export function invoicePdfDefinition(invoice: InvoiceData) {
                             { text: "UNIT PRICE", ...head, ...right },
                             { text: "AMOUNT", ...head, ...right },
                         ],
-                        ...invoice.items.map(item => [
-                            { text: item.description, ...cell },
-                            { text: String(item.quantity), ...right },
-                            { text: money(item.unitPrice), ...right },
-                            { text: money(item.quantity * item.unitPrice), ...right },
-                        ]),
+                        ...itemRows(cell, right),
                         [
                             { text: "Total", colSpan: 3, bold: true, fontSize: 12, ...right, margin: [0, 10, 14, 0] },
                             {}, {},
-                            { text: money(total), bold: true, fontSize: 12, ...right, margin: [0, 10, 0, 0] },
+                            { text: formatMoney(total), bold: true, fontSize: 12, ...right, margin: [0, 10, 0, 0] },
                         ],
                     ],
                 },
@@ -286,10 +441,11 @@ export async function downloadPdf(pages: DocPage[], title: string): Promise<Save
 }
 
 // 2026-12-03: an invoice as a PDF, named after its number.
-export async function downloadInvoicePdf(invoice: InvoiceData): Promise<SaveResult> {
+// 2026-12-04: with its logo, when it has one.
+export async function downloadInvoicePdf(invoice: InvoiceData, logo: string | null = null): Promise<SaveResult> {
     return savePdf(
         pdfFileName(`Invoice ${invoice.invoiceNumber}`),
-        async () => (await createPdfFrom(invoicePdfDefinition(invoice))).getBlob(),
+        async () => (await createPdfFrom(invoicePdfDefinition(invoice, logo))).getBlob(),
     );
 }
 

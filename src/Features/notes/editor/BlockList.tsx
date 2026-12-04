@@ -39,6 +39,8 @@ import { FORMATTABLE, formatAttributes,
     SPAN_TYPES, clearSpans, dropSpanFields, formatAt, setSpanField,
 } from "../utils/blockFormat";
 import { highlightedRange } from "./FormatMenu";
+// 2026-12-04 (trial)
+import { getRichTextSelection } from "./RichText";
 // 2026-12-03: Backlinks collapse with the same divider as Journey pages.
 import CollapsibleDivider from "../../../Components/CollapsibleDivider";
 import { useStoredFlag } from "../../../Data/useStoredFlag";
@@ -191,6 +193,10 @@ function PageNodeBar({ page, onToggleVisibility, onRemoveSubnode }:
 // text: from its text box while you're typing in it, or from its
 // formatted view. undefined when nothing is highlighted.
 function highlightOf(blockElement: HTMLElement) {
+    // 2026-12-04 (trial): the Text block's rich-text editor.
+    const rich = getRichTextSelection(blockElement);
+    if (rich) return rich;
+
     const box = blockElement.querySelector("textarea");
 
     if (box && document.activeElement === box && box.selectionStart < box.selectionEnd) {
@@ -347,6 +353,8 @@ export default function BlockList({
                             onDeleteTask={onDeleteTask}
                             onConvertBlock={onConvertBlock}
                             focused={  block.id === focusedBlockId }
+                            // 2026-12-04 (trial)
+                            onFormatSpans={onFormatSpans}
 
                         />
                     </div>
@@ -392,4 +400,4 @@ export default function BlockList({
             <PageBacklinks page={page} />
         </div>
     );
-}
+}

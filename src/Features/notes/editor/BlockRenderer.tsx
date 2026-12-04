@@ -1,4 +1,4 @@
-import type { Block, BlockType } from "../types";
+import type { Block, BlockType, FormatSpan } from "../types";
 import type { Task } from "../../../Data/tasks";
 
 import EmptyBlock from "../blocks/EmptyBlock";
@@ -24,6 +24,9 @@ interface BlockRendererProps {
     onEditTask: (task: Task) => void;
     onDeleteTask: (id: string) => void;
     focused?: boolean;
+
+    // 2026-12-04 (trial): the Text block's Ctrl/Cmd + B, I, U.
+    onFormatSpans?: (blockId: string, spans: FormatSpan[] | undefined) => void;
 }
 
 /**
@@ -47,6 +50,7 @@ export default function BlockRenderer({
     onDeleteTask,
     onConvertBlock,
     focused,
+    onFormatSpans,
 }: BlockRendererProps) {
     switch (block.type) {
         case "empty":
@@ -69,6 +73,7 @@ export default function BlockRenderer({
                 <TextBlock block={block}
                     onUpdateBlock={onUpdateBlock}
                     onConvertBlock={onConvertBlock}
+                    onFormatSpans={onFormatSpans}
                     onCreateBlockAfter={onCreateBlockAfter}
                     onDeleteBlock={onDeleteBlock}
                     focused={focused}
@@ -138,4 +143,4 @@ export default function BlockRenderer({
 
         default:
             return null;
-        }}
+        }}

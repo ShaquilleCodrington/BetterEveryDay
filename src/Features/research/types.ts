@@ -12,6 +12,8 @@
 // Pop-out is reserved as a mode but is not built yet.
 // ======================================================
 
+// 2026-12-04: the Timer shortcut's address.
+import { getTimerUrl } from "../../Components/Timer/openTimer";
 import type { ReactNode } from "react";
 
 /* ------------------------------------------------------------------ */
@@ -122,7 +124,8 @@ export interface ResearchPreferences {
 /* ------------------------------------------------------------------ */
 
 // 2026-12-03: "archive" (Internet Archive) added.
-export type ResearchShortcutId = "web" | "wiki" | "github" | "desmos" | "wolfram" | "khan" | "archive";
+// 2026-12-04: "github" replaced by "timer".
+export type ResearchShortcutId = "web" | "wiki" | "timer" | "desmos" | "wolfram" | "khan" | "archive";
 
 export interface ResearchShortcut {
   id: ResearchShortcutId;
@@ -141,7 +144,8 @@ export interface ResearchShortcut {
 // new tab" button. (Web was DuckDuckGo; it is Google now.)
 export const RESEARCH_SHORTCUTS: readonly ResearchShortcut[] = [
   { id: "wiki", label: "Wiki", url: RESEARCH_HOME_URL, embeddable: true },
-  { id: "github", label: "GitHub", url: "https://github.com", embeddable: true },
+  // 2026-12-04: the app's own timer, in the panel (was GitHub).
+  { id: "timer", label: "Timer", url: getTimerUrl(), embeddable: true },
   // Desmos publishes embedding for its calculator.
   { id: "desmos", label: "Desmos", url: "https://www.desmos.com/calculator", embeddable: true },
   { id: "wolfram", label: "WolframAlpha", url: "https://www.wolframalpha.com", embeddable: true },

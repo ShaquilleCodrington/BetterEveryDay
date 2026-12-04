@@ -1,3 +1,6 @@
+// 2026-12-04: the accent was a bright purple (#681EFF); it is a calm
+// slate blue now, and the invoice's own colour can be picked
+// (INVOICE_ACCENTS / withAccent in invoiceTemplates.ts).
 export type InvoiceTheme = {
     id: string;
     name: string;
@@ -32,7 +35,7 @@ export const INVOICE_THEMES: InvoiceTheme[] = [
         ink: "#000000",
         inkSoft: "#1a1a1a",
         inkMute: "#4a4a4a",
-        accent: "#681EFF",
+        accent: "#2f4a6d",
         accentInk: "#ffffff",
 
         displayFont: "Inter",
@@ -57,7 +60,7 @@ export const INVOICE_THEMES: InvoiceTheme[] = [
         ink: "#171717",
         inkSoft: "#303030",
         inkMute: "#737373",
-        accent: "#681EFF",
+        accent: "#2f4a6d",
         accentInk: "#ffffff",
 
         displayFont: "Inter",
@@ -97,6 +100,32 @@ export const INVOICE_THEMES: InvoiceTheme[] = [
         borderRadius: 4,
 
         showBorders: true,
+    },
+
+    // 2026-12-04: for the Minimal template.
+    {
+        id: "minimal",
+        name: "Minimal",
+
+        paper: "#ffffff",
+        ink: "#1c1c1c",
+        inkSoft: "#d4d4d4",
+        inkMute: "#8a8a8a",
+        accent: "#1c1c1c",
+        accentInk: "#ffffff",
+
+        displayFont: "Inter",
+        bodyFont: "Inter",
+
+        displayWeight: 300,
+        displayItalic: false,
+        letterSpacing: 0.02,
+
+        spacing: "0.8in",
+        density: "comfortable",
+        borderRadius: 0,
+
+        showBorders: false,
     },
 ];
 
@@ -152,4 +181,4 @@ export function applyTheme(
         "--invoice-show-borders",
         theme.showBorders ? "1" : "0"
     );
-}
+}

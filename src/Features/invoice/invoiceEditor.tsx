@@ -1,14 +1,42 @@
 import type { InvoiceData } from "./types";
+// 2026-12-04: templates and the logo.
+import { useRef, useState } from "react";
+import { INVOICE_ACCENTS, INVOICE_TEMPLATES, getInvoiceAccent, getTemplateId, withAccent, withTemplate } from "./invoiceTemplates";
+import { LOGO_ACCEPT, saveLogoFile } from "./invoiceLogo";
 
 interface InvoiceEditorProps {
     invoice: InvoiceData;
     onChange: (invoice: InvoiceData) => void;
+    // 2026-12-04: the open invoice's logo picture (null: none or not
+    // on this device; undefined: loading).
+    logo?: string | null;
 }
 
 export default function InvoiceEditor({
     invoice,
     onChange,
+    logo,
 }: InvoiceEditorProps) {
+    // 2026-12-04: the logo picker.
+    const logoInput = useRef<HTMLInputElement>(null);
+    const [logoMessage, setLogoMessage] = useState<string | null>(null);
+    const templateId = getTemplateId(invoice);
+
+    async function handleLogoFile(file: File | undefined) {
+        if (!file) return;
+
+        setLogoMessage("Adding the logo…");
+        const result = await saveLogoFile(file);
+
+        if (!result.ok) {
+            setLogoMessage(result.message);
+            return;
+        }
+
+        setLogoMessage(null);
+        onChange({ ...invoice, logoId: result.logoId });
+    }
+
     function updateBusiness(field: keyof InvoiceData["business"], value: string) {
         onChange({
             ...invoice,
@@ -76,6 +104,105 @@ export default function InvoiceEditor({
         <section className="invoice-editor">
             <div className="compose-form">
                 <h2>Invoice</h2>
+
+                {/* 2026-12-04: Template. Same information, another layout. */}
+                <div className="editor-section">
+                    <h3>Template</h3>
+
+                    <div className="invoice-template-picker" role="radiogroup" aria-label="Invoice template">
+                        {INVOICE_TEMPLATES.map((template) => (
+                            <button
+                                key={template.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={template.id === templateId}
+                                className={`invoice-template-option${template.id === templateId ? " active" : ""}`}
+                                onClick={() => onChange(withTemplate(invoice, template.id))}
+                            >
+                                <span>{template.name}</span>
+                                <small>{template.description}</small>
+                            </button>
+                        ))}
+                    </div>
+
+                    {/* 2026-12-04: Modern's colour (band, table header, total). */}
+                    {templateId === "modern" && (
+                        <div className="invoice-accent-picker">
+                            <span className="invoice-accent-label">Colour</span>
+                            <div className="invoice-accent-swatches" role="radiogroup" aria-label="Invoice colour">
+                                {INVOICE_ACCENTS.map((accent) => (
+                                    <button
+                                        key={accent.color}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={getInvoiceAccent(invoice).toLowerCase() === accent.color}
+                                        aria-label={accent.name}
+                                        title={accent.name}
+                                        className="invoice-accent-swatch"
+                                        style={{ background: accent.color }}
+                                        onClick={() => onChange(withAccent(invoice, accent.color))}
+                                    />
+                                ))}
+                                <label className="invoice-accent-custom" title="Any colour">
+                                    <input
+                                        type="color"
+                                        value={getInvoiceAccent(invoice)}
+                                        onChange={(event) => onChange(withAccent(invoice, event.target.value))}
+                                        aria-label="Any colour"
+                                    />
+                                    Custom
+                                </label>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* 2026-12-04: Logo (optional). */}
+                <div className="editor-section">
+                    <h3>Logo</h3>
+
+                    <div className="invoice-logo-editor">
+                        {invoice.logoId && logo && (
+                            <img className="invoice-logo-thumb" src={logo} alt="Business logo" />
+                        )}
+                        {invoice.logoId && logo === null && (
+                            <span className="invoice-logo-missing">
+                                This invoice's logo isn't on this device.
+                            </span>
+                        )}
+
+                        <button type="button" onClick={() => logoInput.current?.click()}>
+                            {invoice.logoId ? "Replace Logo" : "Add Logo"}
+                        </button>
+
+                        {invoice.logoId && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setLogoMessage(null);
+                                    onChange({ ...invoice, logoId: undefined });
+                                }}
+                            >
+                                Remove Logo
+                            </button>
+                        )}
+
+                        <input
+                            ref={logoInput}
+                            type="file"
+                            accept={LOGO_ACCEPT}
+                            hidden
+                            onChange={(event) => {
+                                handleLogoFile(event.target.files?.[0]);
+                                event.target.value = "";
+                            }}
+                        />
+                    </div>
+
+                    {logoMessage && (
+                        <span role="status" className="invoice-logo-message">{logoMessage}</span>
+                    )}
+                </div>
 
                 {/* Person / Business */}
                 <div className="editor-section">
@@ -286,4 +413,4 @@ export default function InvoiceEditor({
             </div>
         </section>
     );
-}
+}

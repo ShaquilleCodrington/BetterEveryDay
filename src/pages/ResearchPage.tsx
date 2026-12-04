@@ -29,12 +29,16 @@ import {
   ArrowRight,
   BookOpen,
   Calculator,
-  Code,
   GraduationCap,
   Globe,
   Home,
   Sigma,
+  // 2026-12-04: the Timer shortcut
+  Timer,
 } from "lucide-react";
+// 2026-12-04: the desktop app's packaged build has no web address for
+// the timer, so there it opens the floating timer window instead.
+import { openTimer } from "../Components/Timer/openTimer";
 import type { LucideIcon } from "lucide-react";
 import {
   RESEARCH_IFRAME_ALLOW,
@@ -80,11 +84,12 @@ function CloseIcon() {
   );
 }
 
-// lucide-react is already used by the sidebar. No brand logos: GitHub uses a code icon.
+// lucide-react is already used by the sidebar. No brand logos.
 const SHORTCUT_ICONS: Record<ResearchShortcutId, LucideIcon> = {
   web: Globe,
   wiki: BookOpen,
-  github: Code,
+  // 2026-12-04: was github (code icon)
+  timer: Timer,
   desmos: Calculator,
   wolfram: Sigma,
   khan: GraduationCap,
@@ -131,7 +136,10 @@ function ResearchHome({ isMobile, shortcutsHidden, onShowShortcuts }: {
   }
 
   function openShortcut(shortcut: ResearchShortcut) {
-    if (shortcut.embeddable) navigateResearch(shortcut.url);
+    // 2026-12-04: the timer only has an http address on the web and the
+    // dev server; in the packaged desktop app it opens the timer window.
+    if (shortcut.id === "timer" && !/^https?:/.test(shortcut.url)) openTimer();
+    else if (shortcut.embeddable) navigateResearch(shortcut.url);
     else window.open(shortcut.url, "_blank", "noopener,noreferrer");
   }
 

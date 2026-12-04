@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import type { Block, BlockType } from "../types";
-import SlashMenu from "../slash/SlashMenu";
-import Tooltip from "../../../Components/Tooltip";
+// 2026-12-04: the + button and menu.
+import BlockMenu from "../slash/BlockMenu";
 // 2026-12-03: shows formatted parts while you aren't typing here.
 import { FormattedText } from "../editor/FormatMenu";
 import { useFormattedView } from "../utils/blockFormat";
@@ -121,14 +121,15 @@ export default function EmptyBlock({
 
         <div className="block-row">
 
-                <Tooltip text="Insert or convert this into a different block type" side="right">
-                    <button
-                     className="block-action"
-                        onClick={() => setShowSlashMenu(true)}
-                    >
-                        +
-                    </button>
-                </Tooltip>
+                {/* 2026-12-04: + and its menu, which opens under the +
+                    and closes when you tap elsewhere (BlockMenu). */}
+                <BlockMenu
+                    open={showSlashMenu}
+                    query=""
+                    onOpenChange={setShowSlashMenu}
+                    onSelect={handleSlashCommand}
+                    buttonClassName="block-action"
+                />
                     {/* 2026-12-03: formatted parts show until you click to type. */}
                     {view.showFormatted ? (
                         <FormattedText
@@ -149,12 +150,6 @@ export default function EmptyBlock({
                     />
                     )}
 
-                    {showSlashMenu && (
-                        <SlashMenu
-                            query=""
-                            onSelect={handleSlashCommand}
-                        />
-                    )}
             </div>
         </div>
     );

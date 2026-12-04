@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { getProfile } from "../Data/profileStorage";
 import ContextHelpButton from "./ContextHelpButton";
 import Tooltip from "./Tooltip";
+// 2026-12-04: the timer opens on the web too (not only in Electron).
+import { openTimer } from "./Timer/openTimer";
 import { sync } from "../Services/Snapshot/syncManager";
 import type { User } from "firebase/auth";
 import { PanelLeft } from "lucide-react";
@@ -147,7 +149,9 @@ async function handleSync() {
 
       {/* Timer button — now sits next to Dashboard */}
       <Tooltip text="Open the floating countdown timer">
-        <button onClick={() => window.electron.openTimer()}>
+        {/* 2026-12-04: was window.electron.openTimer(), which only
+            exists in the desktop app; on the web the button did nothing. */}
+        <button onClick={openTimer}>
           Timer
         </button>
       </Tooltip>
@@ -188,4 +192,4 @@ async function handleSync() {
     </div>
 
   );
-}
+}

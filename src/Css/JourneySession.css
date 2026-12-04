@@ -1,0 +1,74 @@
+/* =========================================================
+   JourneySession.css           (added 2026-12-04)
+   ---------------------------------------------------------
+   The session panel on a Journey page: what the session is,
+   the Edit / Start-Stop / End buttons under it, and the log
+   of times at the bottom.
+   ========================================================= */
+
+.journey-session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.journey-session__card {
+  padding: 16px;
+}
+
+.journey-session__card h3 {
+  margin: 0 0 8px;
+}
+
+.journey-session__card p {
+  margin: 4px 0;
+}
+
+.journey-session__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The log: one entry per session on this page, newest first. */
+.journey-session__log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-session__entry {
+  padding: 12px 14px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.journey-session__entry-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.journey-session__entry-title span {
+  opacity: 0.7;
+}
+
+.journey-session__entry ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.journey-session__entry li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.journey-session__entry li span:first-child {
+  opacity: 0.75;
+}

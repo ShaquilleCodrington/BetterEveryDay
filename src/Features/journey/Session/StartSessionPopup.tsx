@@ -1,5 +1,9 @@
 import { useState } from "react";
 
+// 2026-12-04: Edit Session only. A page's session starts from a preset
+// (the journey's name, 45 minutes), so there is no separate Plan step:
+// this popup edits what's shown. Mood and Session Goal were removed
+// from the form (they are still kept on the session).
 interface StartSessionPopupProps
 {
     onClose: () => void;
@@ -7,34 +11,39 @@ interface StartSessionPopupProps
     onStart: (sessionData: {
         type: string;
         plannedDuration: number;
-        mood: string;
-        goal: string;
     }) => void;
 
-//lets the same popup be reused for editing.
-    // When provided, fields are pre-filled from the existing session
-    // instead of the hardcoded defaults.
-    initialData?: {
+    // The values shown on the page (the preset, or the session's).
+    initialData: {
         type: string;
         plannedDuration: number;
-        mood: string;
-        goal: string;
     };
-
-    mode?: "create" | "edit";
 }
 
 export default function StartSessionPopup(
 {
     onClose,
-    onStart,   
-    mode = "create"
+    onStart,
+    initialData,
 }: StartSessionPopupProps)
 {
-    const [type, setType] = useState("Coding");
-    const [duration, setDuration] = useState(60);
-    const [mood, setMood] = useState("Focus");
-    const [goal, setGoal] = useState("");
+    const [type, setType] = useState(initialData.type);
+    // 2026-12-04: kept as text so the box can be emptied and 45 typed,
+    // without a 0 that can't be removed.
+    const [duration, setDuration] = useState(String(initialData.plannedDuration));
+
+    function handleSave()
+    {
+        const minutes = Number(duration);
+
+        onStart({
+            type: type.trim() || initialData.type,
+            plannedDuration:
+                Number.isFinite(minutes) && minutes > 0
+                    ? Math.round(minutes)
+                    : initialData.plannedDuration,
+        });
+    }
 
     return (
          <div
@@ -61,11 +70,12 @@ export default function StartSessionPopup(
                 e.stopPropagation()
             }
         >
-                <h2>{mode === "edit" ? "Edit Session" : "Start Session"}</h2>
+                <h2>Edit Session</h2>
 
-                {/* TYPE */}
-                <label>Reason</label>
+                {/* NAME */}
+                <label>Name</label>
                 <input
+                    autoFocus
                     value={type}
                     onChange={(e) => setType(e.target.value)}
                     style={{ width: "100%", marginBottom: "10px" }}
@@ -75,70 +85,27 @@ export default function StartSessionPopup(
                 <label>Duration (minutes)</label>
                 <input
                     type="number"
+                    min={1}
+                    inputMode="numeric"
                     value={duration}
                     onChange={(e) =>
-                        setDuration(Number(e.target.value))
+                        setDuration(e.target.value)
                     }
-                    style={{ width: "100%", marginBottom: "10px" }}
-                />
-
-                {/* MOOD */}
-                <label>Mood</label>
-                <select
-                    value={mood}
-                    onChange={(event) =>
-                        setMood(event.target.value)
-                    }
-                    style={{
-                        width: "100%",
-                        marginBottom: "20px",
+                    onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSave();
                     }}
-                >
-                    <option value="Focus">Focus</option>
-                    <option value="Planning">Planning</option>
-                    <option value="Recharge">Recharge</option>
-                </select>
-
-                
-                {/* GOAL */}
-
-                <label>
-                    Session Goal
-                </label>
-
-
-                <textarea
-                    value={goal}
-                    onChange={(e)=>
-                        setGoal(e.target.value)
-                    }
-
-                    placeholder="What do you want to accomplish?"
-                    
-                    style={{
-                        width:"100%",
-                        height:"80px",
-                        marginBottom:"20px"
-                    }}
+                    style={{ width: "100%", marginBottom: "20px" }}
                 />
-
-
-
 
                 <button
-                    onClick={() =>
-                        onStart({ 
-            type, plannedDuration: duration,
-            mood,  goal, 
-        })
-                    }
+                    onClick={handleSave}
                     style={{ marginRight: "10px" }}
                 >
-                     {mode === "edit" ? "Save" : "Start"}
+                    Save
                 </button>
 
                 <button onClick={onClose}>Cancel</button>
             </div>
         </div>
     );
-}
+}

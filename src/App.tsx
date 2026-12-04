@@ -149,6 +149,11 @@ function AuthGate() {
 
   const [guestMode, setGuestMode] = useState(false);
 
+  // 2026-12-04: the timer (its own window, or in the Research panel)
+  // uses no account data, so it opens without the sign-in screen.
+  // A new window doesn't carry guest mode over, so it showed sign-in.
+  const isTimer = useLocation().pathname === "/timer";
+
   // 2026-08-22: Central application logout action.
   // This delegates authentication to the connector.
   async function handleLogout(): Promise<void> {
@@ -177,7 +182,7 @@ function AuthGate() {
 
   // Firebase says there is no authenticated user.
   // The user can either authenticate or explicitly continue as a guest.
-  if (!currentUser && !guestMode) {
+  if (!currentUser && !guestMode && !isTimer) {
     return (
       <LoginScreen
         onGuest={async () => {
@@ -397,11 +402,13 @@ function MainLayout({
     );
   }
 
+  // 2026-12-04: words -> icons -> hidden -> words. (It went words ->
+  // hidden -> icons, which looked like a bug.)
   function handleSidebarToggle() {
     setSidebarState((currentState) => {
-      if (currentState === "closed") return "collapsed";
-      if (currentState === "collapsed") return "open";
-      return "closed";
+      if (currentState === "open") return "collapsed";
+      if (currentState === "collapsed") return "closed";
+      return "open";
     });
   }
 
@@ -546,4 +553,4 @@ function CalendarRoute() {
 }
 
 
-export default App;
+export default App;
