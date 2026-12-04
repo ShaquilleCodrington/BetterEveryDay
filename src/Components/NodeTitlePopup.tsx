@@ -3,6 +3,8 @@
 // ------------------------------------------------------
 // The "Create New Node" popup. Used beside the task
 // buttons and on the Nodes screen.
+// 2026-12-03: also "Add Subnode" (heading), from the same
+// row of node buttons.
 // ======================================================
 
 import { useState } from "react";
@@ -15,9 +17,11 @@ interface NodeTitlePopupProps {
     // Returns a message if the node couldn't be made.
     onCreate: (title: string) => string | null;
     onClose: () => void;
+    // 2026-12-03: the popup's title. Missing = "Create New Node".
+    heading?: string;
 }
 
-export default function NodeTitlePopup({ userId, onCreate, onClose }: NodeTitlePopupProps) {
+export default function NodeTitlePopup({ userId, onCreate, onClose, heading = "Create New Node" }: NodeTitlePopupProps) {
     const [title, setTitle] = useState("");
     const [message, setMessage] = useState<string | null>(null);
 
@@ -41,7 +45,7 @@ export default function NodeTitlePopup({ userId, onCreate, onClose }: NodeTitleP
                     use(title);
                 }}
             >
-                <h2>Create New Node</h2>
+                <h2>{heading}</h2>
 
                 <div className="form-field">
                     <label>Title</label>

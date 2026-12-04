@@ -1316,6 +1316,8 @@ const editorResized =
                         <NodeButtons
                             userId={selectedPage?.userId ?? null}
                             onAddNode={handleInsertNodeBlock}
+                            // 2026-12-03: moved here from the strip at the top of the page.
+                            onAddSubnode={handleAddSubnode}
                         />
 
                         {/* 2026-11-30: DOCUMENT PREVIEW */}
@@ -1369,7 +1371,7 @@ const editorResized =
                 onEditEnd={handlePageEditEnd}
                 onToggleVisibility={handleTogglePageVisibility}
                 // 2026-11-29
-                onAddSubnode={handleAddSubnode}
+                // 2026-12-03: adding a subnode is on NodeButtons now.
                 onRemoveSubnode={handleRemoveSubnode}
                 // 2026-11-30
                 onFormatBlock={handleFormatBlock}

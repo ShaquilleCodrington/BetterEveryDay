@@ -1,19 +1,33 @@
 import type { InvoiceData } from "./types";
+// 2026-12-03: for `themed`.
+import { useLayoutEffect, useRef } from "react";
+import { applyTheme, getDefaultTheme } from "./invoiceTheme";
 
 interface InvoicePreviewProps {
     invoice: InvoiceData;
+    // 2026-12-03: draws it with the invoice's own theme (paper, ink,
+    // fonts). Used by the hover preview in the invoice list.
+    themed?: boolean;
 }
 
 export default function InvoicePreview({
     invoice,
+    themed = false,
 }: InvoicePreviewProps) {
+    // 2026-12-03
+    const sheet = useRef<HTMLElement>(null);
+
+    useLayoutEffect(() => {
+        if (themed && sheet.current) applyTheme(sheet.current, invoice.theme ?? getDefaultTheme());
+    }, [themed, invoice.theme]);
+
     const total = invoice.items.reduce(
         (sum, item) => sum + item.quantity * item.unitPrice,
         0
     );
 
     return (
-        <article className="invoice-preview">
+        <article ref={sheet} className="invoice-preview">
             {/* Header */}
             <header className="invoice-header">
                 <div className="invoice-person">

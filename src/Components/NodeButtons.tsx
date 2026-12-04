@@ -4,6 +4,9 @@
 // "+ Create New Node" and "+ Add Node", shown beside
 // the task buttons on notebook and journey pages. Both put
 // [[Name]] on the page, so they work like typing it.
+// 2026-12-03: "+ Add Subnode" too. It opens the same node
+// popup and links the node under this page's node; the
+// subnode then shows in the strip at the top of the page.
 // ======================================================
 
 import { useState } from "react";
@@ -15,10 +18,15 @@ interface NodeButtonsProps {
     userId: string | null;
     // Returns a message if the node couldn't be added.
     onAddNode: (title: string) => string | null;
+    // 2026-12-03: adds a subnode of the page's node. Returns a message
+    // if it couldn't be added.
+    onAddSubnode: (title: string) => string | null;
 }
 
-export default function NodeButtons({ userId, onAddNode }: NodeButtonsProps) {
+export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeButtonsProps) {
     const [showCreate, setShowCreate] = useState(false);
+    // 2026-12-03
+    const [showSubnode, setShowSubnode] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
 
@@ -103,6 +111,25 @@ export default function NodeButtons({ userId, onAddNode }: NodeButtonsProps) {
                     </div>
                 )}
             </div>
+
+            {/* 2026-12-03: replaces the subnode field at the top of the page. */}
+            <Tooltip text="Add a node under this page's node">
+                <button
+                    onClick={() => setShowSubnode(true)}
+                    style={{ alignSelf: "flex-start" }}
+                >
+                    + Add Subnode
+                </button>
+            </Tooltip>
+
+            {showSubnode && (
+                <NodeTitlePopup
+                    userId={userId}
+                    heading="Add Subnode"
+                    onCreate={onAddSubnode}
+                    onClose={() => setShowSubnode(false)}
+                />
+            )}
 
             {showCreate && (
                 <NodeTitlePopup

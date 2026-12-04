@@ -14,11 +14,18 @@
 //
 // 2026-12-03: formatted parts of a block's text (runs) are
 // written as pdfmake inline text, each with its own style.
+//
+// 2026-12-03: invoices export here too (downloadInvoicePdf),
+// laid out like the invoice preview, and saved the same way
+// as documents (Save As where available, else a download).
 // ======================================================
 
 import { findFont } from "./documentFonts";
 import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";
 import { TITLE_STYLE } from "./documentModel";
+// 2026-12-03: for the invoice PDF.
+import type { InvoiceData } from "../invoice/types";
+import { getDefaultTheme } from "../invoice/invoiceTheme";
 
 // US Letter, with the preview's 0.65in margins.
 const PAGE_WIDTH = 612;
@@ -145,7 +152,9 @@ export function pdfDefinition(pages: DocPage[]) {
     };
 }
 
-async function createPdf(pages: DocPage[]) {
+// 2026-12-03: pdfmake and the fonts, loaded on first use. Shared by
+// documents and invoices.
+async function createPdfFrom(definition: unknown) {
     const [{ default: pdfMake }, fonts] = await Promise.all([
         import("pdfmake/build/pdfmake"),
         import("./pdfFonts"),
@@ -155,10 +164,97 @@ async function createPdf(pages: DocPage[]) {
     pdfMake.addVirtualFileSystem(fonts.fontFiles);
     pdfMake.addFonts(fonts.embeddedFonts);
 
+    return pdfMake.createPdf(definition as Parameters<typeof pdfMake.createPdf>[0]);
+}
+
+async function createPdf(pages: DocPage[]) {
     // pdfmake writes its layout into the objects it is given (list items
     // become objects), so it gets its own copy. Otherwise the preview,
     // which shares these pages, breaks after an export.
-    return pdfMake.createPdf(pdfDefinition(structuredClone(pages)));
+    return createPdfFrom(pdfDefinition(structuredClone(pages)));
+}
+
+// 2026-12-03: an invoice laid out like its preview: business on the
+// left and INVOICE, number and date on the right, a line, the "TO:"
+// box, then the items with their total. Colours come from the
+// invoice's theme (white paper, dark ink).
+export function invoicePdfDefinition(invoice: InvoiceData) {
+    const theme = invoice.theme ?? getDefaultTheme();
+    const lines = (contact: InvoiceData["business"]) =>
+        [contact.address, contact.city, contact.number].filter(line => line.trim() !== "");
+    const money = (value: number) => value.toFixed(2);
+    const total = invoice.items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+    const cell = { margin: [0, 6, 0, 6] };
+    const right = { ...cell, alignment: "right" };
+    const head = { bold: true, fontSize: 8, color: theme.inkMute, characterSpacing: 0.8 };
+
+    return {
+        pageSize: "LETTER",
+        pageMargins: [MARGIN, MARGIN, MARGIN, MARGIN],
+        defaultStyle: { font: findFont(undefined).pdf, fontSize: 10.5, lineHeight: 1.3, color: theme.ink },
+        content: [
+            {
+                columns: [
+                    { stack: [
+                        { text: invoice.business.name, fontSize: 18, bold: true },
+                        ...lines(invoice.business),
+                    ] },
+                    { stack: [
+                        { text: "INVOICE", fontSize: 24, bold: true, margin: [0, 0, 0, 6] },
+                        `Invoice #${invoice.invoiceNumber}`,
+                        invoice.date,
+                    ], alignment: "right" },
+                ],
+            },
+            { canvas: [{ type: "line", x1: 0, y1: 0, x2: CONTENT_WIDTH, y2: 0, lineWidth: 0.75, lineColor: theme.inkSoft }],
+                margin: [0, 18, 0, 22] },
+            {
+                table: { widths: ["*"], body: [[{ stack: [
+                    { text: "TO:", bold: true, margin: [0, 0, 0, 4] },
+                    invoice.customer.name,
+                    ...lines(invoice.customer),
+                ], margin: [10, 8, 10, 8] }]] },
+                layout: { hLineColor: () => theme.inkSoft, vLineColor: () => theme.inkSoft,
+                    hLineWidth: () => 0.75, vLineWidth: () => 0.75 },
+                margin: [0, 0, 0, 24],
+            },
+            {
+                table: {
+                    headerRows: 1,
+                    widths: ["40%", "*", "*", "*"],
+                    body: [
+                        [
+                            { text: "DESCRIPTION", ...head, ...cell },
+                            { text: "QUANTITY", ...head, ...right },
+                            { text: "UNIT PRICE", ...head, ...right },
+                            { text: "AMOUNT", ...head, ...right },
+                        ],
+                        ...invoice.items.map(item => [
+                            { text: item.description, ...cell },
+                            { text: String(item.quantity), ...right },
+                            { text: money(item.unitPrice), ...right },
+                            { text: money(item.quantity * item.unitPrice), ...right },
+                        ]),
+                        [
+                            { text: "Total", colSpan: 3, bold: true, fontSize: 12, ...right, margin: [0, 10, 14, 0] },
+                            {}, {},
+                            { text: money(total), bold: true, fontSize: 12, ...right, margin: [0, 10, 0, 0] },
+                        ],
+                    ],
+                },
+                // A heavier line under the header, light lines between
+                // items, none around the total (as in the preview).
+                layout: {
+                    hLineWidth: (row: number, node: { table: { body: unknown[] } }) =>
+                        row === 1 ? 1.5 : row === 0 || row >= node.table.body.length - 1 ? 0 : 0.5,
+                    hLineColor: (row: number) => (row === 1 ? theme.ink : theme.inkSoft),
+                    vLineWidth: () => 0,
+                    paddingLeft: () => 0,
+                    paddingRight: () => 0,
+                },
+            },
+        ],
+    };
 }
 
 // A safe file name from the document's title.
@@ -186,7 +282,19 @@ export type SaveResult = "saved" | "downloaded" | "cancelled";
 // Where Save As isn't available (Firefox, Safari, the phone app),
 // the PDF downloads the usual way instead.
 export async function downloadPdf(pages: DocPage[], title: string): Promise<SaveResult> {
-    const name = pdfFileName(title);
+    return savePdf(pdfFileName(title), () => pdfBlob(pages));
+}
+
+// 2026-12-03: an invoice as a PDF, named after its number.
+export async function downloadInvoicePdf(invoice: InvoiceData): Promise<SaveResult> {
+    return savePdf(
+        pdfFileName(`Invoice ${invoice.invoiceNumber}`),
+        async () => (await createPdfFrom(invoicePdfDefinition(invoice))).getBlob(),
+    );
+}
+
+// 2026-12-03: the saving part of downloadPdf, shared with invoices.
+async function savePdf(name: string, makeBlob: () => Promise<Blob>): Promise<SaveResult> {
     const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
     let target: SaveTarget | null = null;
 
@@ -204,7 +312,7 @@ export async function downloadPdf(pages: DocPage[], title: string): Promise<Save
         }
     }
 
-    const blob = await pdfBlob(pages);
+    const blob = await makeBlob();
 
     if (target) {
         const file = await target.createWritable();

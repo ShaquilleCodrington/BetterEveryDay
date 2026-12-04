@@ -1,5 +1,8 @@
 import { FilePlus, ChevronLeft, ChevronRight } from "lucide-react";
 import type { InvoiceData } from "./types";
+// 2026-12-03: hover a saved invoice to preview it.
+import HoverPreview from "../document/HoverPreview";
+import InvoicePreview from "./invoicePreview";
 
 interface InvoiceSidebarProps {
     invoices: InvoiceData[];
@@ -56,9 +59,18 @@ export default function InvoiceSidebar({
             {!collapsed && (
                 <div className="invoice-list">
                     {invoices.map((savedInvoice) => (
+                        // 2026-12-03: the same hover preview as page links;
+                        // Open in the card opens the invoice for editing.
+                        <HoverPreview
+                            key={savedInvoice.id}
+                            render={() => ({
+                                title: `Invoice ${savedInvoice.invoiceNumber}`,
+                                body: <InvoicePreview invoice={savedInvoice} themed />,
+                            })}
+                            onOpen={() => onSelectInvoice(savedInvoice)}
+                        >
                         <button
                             type="button"
-                            key={savedInvoice.id}
                             className={`invoice-list-item ${
                                 savedInvoice.id === currentInvoiceId
                                     ? "active"
@@ -77,6 +89,7 @@ export default function InvoiceSidebar({
                                     "No customer"}
                             </small>
                         </button>
+                        </HoverPreview>
                     ))}
                 </div>
             )}

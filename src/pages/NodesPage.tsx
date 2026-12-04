@@ -32,7 +32,7 @@ import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
 import PageLinks from "../Features/notes/editor/PageLinks";
 // 2026-12-03: node links preview on hover with the existing HoverPreview.
 import HoverPreview from "../Features/document/HoverPreview";
-import { loadNodePreviewSource } from "../Features/document/previewSource";
+import { loadNodePreviewSources } from "../Features/document/previewSource";
 import {
     connectNodes,
     deleteKnowledgeNode,
@@ -236,7 +236,7 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                                 {/* 2026-12-03: opens the node page; hover previews it. */}
                                 <HoverPreview
                                     path={`/nodes/${node.id}`}
-                                    load={() => loadNodePreviewSource(node, userId)}
+                                    load={() => loadNodePreviewSources(node, userId)}
                                 >
                                     <Link to={`/nodes/${node.id}`} style={linkStyle}>
                                         {node.title}
@@ -679,7 +679,7 @@ function NodePage({ nodeId, userId, onChanged }: NodesPageProps & {
                                     <NodeMark node={other} graph={graph} />
                                     <HoverPreview
                                         path={to}
-                                        load={() => loadNodePreviewSource(other, userId)}
+                                        load={() => loadNodePreviewSources(other, userId)}
                                     >
                                         <Link to={to} style={linkStyle}>{other.title}</Link>
                                     </HoverPreview>

@@ -62,3 +62,37 @@
 .hover-preview-body .doc-sheets {
   zoom: 0.42;
 }
+
+/* ── 2026-12-03: arrows when a node is used by several pages ── */
+.hover-preview-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  opacity: 0.85;
+}
+
+.hover-preview-steps button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+/* ── 2026-12-03: an invoice in the card (InvoiceSidebar) ── */
+/* The full-size invoice, scaled to fit the card like the
+   document sheets above. */
+.hover-preview-body .invoice-preview {
+  zoom: 0.42;
+  min-height: 0;
+  /* The theme names one font; these are the fallbacks. */
+  font-family: var(--invoice-body-font), Inter, sans-serif;
+}
+
+/* The app's heading colour is light; on paper it follows the ink. */
+.hover-preview-body .invoice-preview h1 {
+  color: var(--invoice-ink);
+  font-family: var(--invoice-display-font), Inter, sans-serif;
+}

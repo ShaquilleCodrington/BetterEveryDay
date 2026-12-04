@@ -12,11 +12,19 @@
 // needs from researchStorage; it is rendered by App.tsx
 // into ResearchWorkspace's `pane`, so it only exists while
 // Research is open.
+//
+// 2026-12-03: the shortcuts hide while you're in the page
+// so it gets the whole pane, and come back when you go back
+// to the search bar. Everything (words, addresses, shortcuts)
+// is tried in the pane first; a site that refuses can be
+// popped out with "Open in a new tab".
 // ======================================================
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  // 2026-12-03: Internet Archive
+  Archive,
   ArrowLeftRight,
   ArrowRight,
   BookOpen,
@@ -78,6 +86,8 @@ const SHORTCUT_ICONS: Record<ResearchShortcutId, LucideIcon> = {
   desmos: Calculator,
   wolfram: Sigma,
   khan: GraduationCap,
+  // 2026-12-03
+  archive: Archive,
 };
 
 /* ------------------------------------------------------------------ */
@@ -102,7 +112,13 @@ function SwitchButton() {
 /* Home view: search bar + shortcuts                                   */
 /* ------------------------------------------------------------------ */
 
-function ResearchHome({ isMobile }: { isMobile: boolean }) {
+// 2026-12-03: shortcutsHidden = you're in the page; the shortcuts make
+// way. Pointing at or tapping the search bar brings them back.
+function ResearchHome({ isMobile, shortcutsHidden, onShowShortcuts }: {
+  isMobile: boolean;
+  shortcutsHidden: boolean;
+  onShowShortcuts: () => void;
+}) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -118,7 +134,7 @@ function ResearchHome({ isMobile }: { isMobile: boolean }) {
   }
 
   return (
-    <div className="research-home">
+    <div className="research-home" onPointerEnter={onShowShortcuts} onPointerDown={onShowShortcuts}>
       <div className="research-home__bar">
         {isMobile && <SwitchButton />}
         <form className="research-home__search" role="search" onSubmit={handleSubmit} data-invalid={error ? "true" : undefined}>
@@ -157,6 +173,8 @@ function ResearchHome({ isMobile }: { isMobile: boolean }) {
           {error}
         </div>
       )}
+      {/* 2026-12-03: hidden while you're in the page. */}
+      {!shortcutsHidden && (
       <div className="research-home__shortcuts">
         {RESEARCH_SHORTCUTS.map((shortcut) => {
           const ShortcutIcon = SHORTCUT_ICONS[shortcut.id];
@@ -176,6 +194,7 @@ function ResearchHome({ isMobile }: { isMobile: boolean }) {
           );
         })}
       </div>
+      )}
     </div>
   );
 }
@@ -273,14 +292,39 @@ export default function ResearchPage() {
   const { view, url } = useResearch();
   const isMobile = useResearchMobile();
 
+  // 2026-12-03: the shortcuts make way while you're in the page. The
+  // page is another website, so its scrolling can't be seen from here;
+  // moving the pointer into it, or clicking or tapping in it (which
+  // moves focus into the frame), is the sign you're using it.
+  const [shortcutsHidden, setShortcutsHidden] = useState(false);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    const focusLeft = () => {
+      // Runs after focus has moved, so activeElement is the frame.
+      window.setTimeout(() => {
+        if (document.activeElement === frame.current) setShortcutsHidden(true);
+      }, 0);
+    };
+
+    window.addEventListener("blur", focusLeft);
+    return () => window.removeEventListener("blur", focusLeft);
+  }, []);
+
   return (
     <div className="research-pane">
       {view === "home" ? (
-        <ResearchHome isMobile={isMobile} />
+        <ResearchHome
+          isMobile={isMobile}
+          shortcutsHidden={shortcutsHidden}
+          onShowShortcuts={() => setShortcutsHidden(false)}
+        />
       ) : (
         <ResearchToolbar url={url} isMobile={isMobile} />
       )}
       <iframe
+        ref={frame}
+        onPointerEnter={() => setShortcutsHidden(true)}
         className="research-frame"
         title="Research"
         src={url}

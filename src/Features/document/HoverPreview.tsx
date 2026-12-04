@@ -14,13 +14,19 @@
 // Touch screens have no hover, so a small preview button
 // sits after the link instead. Tapping the link itself
 // still opens the page as before.
+//
+// 2026-12-03: `load` can return several pages (a node used
+// by more than one page); arrows in the card step through
+// them. `render` previews something that isn't a page (an
+// invoice), and `onOpen` replaces going to `path`.
 // ======================================================
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
-import { Eye, X } from "lucide-react";
+// 2026-12-03: arrows for stepping through several pages.
+import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 
 import DocumentPreview from "./DocumentPreview";
 // 2026-11-30: styles live with the other CSS files.
@@ -35,11 +41,22 @@ const CARD = { width: 380, height: 460 };
 const canHover = () =>
     typeof window !== "undefined" && window.matchMedia("(hover: hover)").matches;
 
-export default function HoverPreview({ path, load, children }: {
+// 2026-12-03: one thing the card can show: a title and its content.
+interface Shown {
+    title: string;
+    body: ReactNode;
+}
+
+export default function HoverPreview({ path, load, render, onOpen, children }: {
     // Where Open goes.
-    path: string;
+    path?: string;
     // Reads the page when the preview opens. null = nothing to show.
-    load: () => PageSource | null;
+    // 2026-12-03: or several pages, stepped through with arrows.
+    load?: () => PageSource | PageSource[] | null;
+    // 2026-12-03: for something that isn't a page (e.g. an invoice).
+    render?: () => Shown | null;
+    // 2026-12-03: what Open does instead of going to `path`.
+    onOpen?: () => void;
     children: ReactNode;
 }) {
     const navigate = useNavigate();
@@ -47,21 +64,43 @@ export default function HoverPreview({ path, load, children }: {
     const card = useRef<HTMLDivElement>(null);
     const timer = useRef<number | undefined>(undefined);
 
-    const [source, setSource] = useState<PageSource | null>(null);
+    // 2026-12-03: what the card shows (one or more), and which one.
+    const [shown, setShown] = useState<Shown[] | null>(null);
+    const [index, setIndex] = useState(0);
+    const source = shown?.[Math.min(index, shown.length - 1)] ?? null;
     const [position, setPosition] = useState(
         { left: 0, top: 0, width: CARD.width, height: CARD.height });
     const hover = canHover();
 
     const clearTimer = () => window.clearTimeout(timer.current);
 
+    // 2026-12-03: pages become document previews; render is used as is.
+    function collect(): Shown[] | null {
+        if (render) {
+            const item = render();
+            return item ? [item] : null;
+        }
+
+        const result = load?.() ?? null;
+        const pages = result === null ? [] : Array.isArray(result) ? result : [result];
+
+        return pages.length > 0
+            ? pages.map(page => ({
+                title: page.page.title || "Untitled Page",
+                body: <DocumentPreview pages={[buildDocPage(page)]} compact />,
+            }))
+            : null;
+    }
+
     function open() {
         clearTimer();
-        setSource(load());
+        setIndex(0);
+        setShown(collect());
     }
 
     function close() {
         clearTimer();
-        setSource(null);
+        setShown(null);
     }
 
     function openSoon() {
@@ -101,7 +140,7 @@ export default function HoverPreview({ path, load, children }: {
 
         const shut = () => {
             window.clearTimeout(timer.current);
-            setSource(null);
+            setShown(null);
         };
         const key = (event: KeyboardEvent) => {
             if (event.key === "Escape") shut();
@@ -151,7 +190,7 @@ export default function HoverPreview({ path, load, children }: {
                     ref={card}
                     className="hover-preview-card"
                     role="dialog"
-                    aria-label={`Preview of ${source.page.title || "Untitled Page"}`}
+                    aria-label={`Preview of ${source.title}`}
                     // Up to this size; a short page gets a shorter card.
                     style={{
                         left: position.left, top: position.top,
@@ -161,8 +200,38 @@ export default function HoverPreview({ path, load, children }: {
                     onPointerLeave={hover ? closeSoon : undefined}
                 >
                     <div className="hover-preview-bar">
-                        <strong>{source.page.title || "Untitled Page"}</strong>
-                        <button type="button" className="btn-primary" onClick={() => { close(); navigate(path); }}>
+                        <strong>{source.title}</strong>
+                        {/* 2026-12-03: step through several pages. */}
+                        {shown && shown.length > 1 && (
+                            <span className="hover-preview-steps">
+                                <button
+                                    type="button"
+                                    aria-label="Previous page"
+                                    disabled={index === 0}
+                                    onClick={() => setIndex(index - 1)}
+                                >
+                                    <ChevronLeft size={14} aria-hidden="true" />
+                                </button>
+                                <span aria-live="polite">{index + 1} / {shown.length}</span>
+                                <button
+                                    type="button"
+                                    aria-label="Next page"
+                                    disabled={index === shown.length - 1}
+                                    onClick={() => setIndex(index + 1)}
+                                >
+                                    <ChevronRight size={14} aria-hidden="true" />
+                                </button>
+                            </span>
+                        )}
+                        <button
+                            type="button"
+                            className="btn-primary"
+                            onClick={() => {
+                                close();
+                                if (onOpen) onOpen();
+                                else if (path) navigate(path);
+                            }}
+                        >
                             Open
                         </button>
                         <button type="button" aria-label="Close preview" onClick={close}>
@@ -171,7 +240,7 @@ export default function HoverPreview({ path, load, children }: {
                     </div>
 
                     <div className="hover-preview-body">
-                        <DocumentPreview pages={[buildDocPage(source)]} compact />
+                        {source.body}
                     </div>
                 </div>,
                 document.body,

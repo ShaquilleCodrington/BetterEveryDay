@@ -21,8 +21,9 @@ import BlockRenderer from "./BlockRenderer";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 // 2026-12-03: linkedPages no longer needed here (see NodeName).
+// 2026-12-03: listLinkedNodes removed (the "Linked nodes" row is gone).
 import {
-    listLinkedNodes, listSubnodes, loadGraph, pageNodes,
+    listSubnodes, loadGraph, pageNodes,
     // 2026-11-29
     backlinkPages, nodeIdsByPage,
 } from "../storage/knowledgeStorage";
@@ -44,7 +45,7 @@ import { useStoredFlag } from "../../../Data/useStoredFlag";
 import "../../../Css/NotePage.css";
 // 2026-12-03: node links preview on hover with the existing HoverPreview.
 import HoverPreview from "../../document/HoverPreview";
-import { loadNodePreviewSource } from "../../document/previewSource";
+import { loadNodePreviewSources } from "../../document/previewSource";
 
 interface BlockListProps {
     page: Page;
@@ -70,7 +71,7 @@ interface BlockListProps {
     onToggleVisibility: () => string | null;
 
     // 2026-11-29: subnode callbacks. Each returns a message on failure.
-    onAddSubnode: (title: string) => string | null;
+    // 2026-12-03: adding a subnode moved to "+ Add Subnode" (NodeButtons).
     onRemoveSubnode: (linkId: string) => void;
 
     // 2026-11-30: right-click formatting. undefined resets the block.
@@ -108,7 +109,7 @@ function NodeName({ node, graph, userId }: {
     return (
         <span>
             <NodeMark node={node} graph={graph} />
-            <HoverPreview path={path} load={() => loadNodePreviewSource(node, userId)}>
+            <HoverPreview path={path} load={() => loadNodePreviewSources(node, userId)}>
                 <Link to={path} style={{ color: "rgba(160,190,255,0.9)" }}>
                     {node.title} · {node.visibility === "public" ? "Public" : "Private"}
                 </Link>
@@ -120,16 +121,17 @@ function NodeName({ node, graph, userId }: {
 // 2026-11-29: the strip at the top of a page. Shows private or public
 // with the publish button, the page's node, its subnodes and the nodes
 // its text links to.
-function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }:
+// 2026-12-03: the subnode field and the "Linked nodes" row are gone.
+// Subnodes are added with "+ Add Subnode" beside the other node buttons
+// and still show here; linked pages are in Backlinks at the bottom.
+function PageNodeBar({ page, onToggleVisibility, onRemoveSubnode }:
     Pick<BlockListProps,
-        "page" | "onToggleVisibility" | "onAddSubnode" | "onRemoveSubnode">) {
+        "page" | "onToggleVisibility" | "onRemoveSubnode">) {
     const [message, setMessage] = useState<string | null>(null);
-    const [subnodeTitle, setSubnodeTitle] = useState("");
 
     const isPublic = page.visibility === "public";
     // 2026-11-29
     const ownNodes = pageNodes(page.id, page.userId);
-    const linkedNodes = listLinkedNodes(page.id, page.userId);
     const subnodes = listSubnodes(page.id, page.userId);
     const graph = loadGraph(page.userId);
     const row = {
@@ -160,7 +162,8 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
                     </span>
                 ))}
 
-                <span style={{ opacity: 0.7 }}>Subnodes:</span>
+                {/* 2026-12-03: shown only when there are subnodes. */}
+                {subnodes.length > 0 && <span style={{ opacity: 0.7 }}>Subnodes:</span>}
 
                 {subnodes.map(({ link, node }) => (
                     <span key={link.id} className="task-chip">
@@ -177,41 +180,7 @@ function PageNodeBar({ page, onToggleVisibility, onAddSubnode, onRemoveSubnode }
                     </span>
                 ))}
 
-                <form
-                    style={{ display: "flex", gap: "8px" }}
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        const result = onAddSubnode(subnodeTitle);
-                        setMessage(result);
-                        if (result === null) setSubnodeTitle("");
-                    }}
-                >
-                    <input
-                        value={subnodeTitle}
-                        onChange={(event) => setSubnodeTitle(event.target.value)}
-                        placeholder="Node name"
-                        aria-label="Subnode name"
-                        style={{ width: "180px" }}
-                    />
-                    <button type="submit">Add subnode</button>
-                </form>
             {/* 2026-11-29 */}
-            </div>
-
-            <div style={row}>
-                <span style={{ opacity: 0.7 }}>Linked nodes:</span>
-
-                {linkedNodes.length === 0 ? (
-                    <span style={{ opacity: 0.5 }}>
-                        None yet. Type [[Name]], then click outside the block.
-                    </span>
-                ) : (
-                    linkedNodes.map(node => (
-                        <span key={node.id} className="task-chip">
-                            <NodeName node={node} graph={graph} userId={page.userId} pageId={page.id} />
-                        </span>
-                    ))
-                )}
             </div>
         </div>
     );
@@ -286,7 +255,6 @@ export default function BlockList({
     onEditEnd,
     onToggleVisibility,
     // 2026-11-29
-    onAddSubnode,
     onRemoveSubnode,
     // 2026-11-30
     onFormatBlock,
@@ -343,7 +311,6 @@ export default function BlockList({
                 key={`node-bar-${page.id}`}
                 page={page}
                 onToggleVisibility={onToggleVisibility}
-                onAddSubnode={onAddSubnode}
                 onRemoveSubnode={onRemoveSubnode}
             />}
 

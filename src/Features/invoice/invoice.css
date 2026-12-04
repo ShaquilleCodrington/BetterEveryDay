@@ -465,3 +465,86 @@
         font-size: 26px;
     }
 }
+
+/* =========================================================
+   2026-12-03: Print, Export PDF and the list's hover preview
+   ========================================================= */
+
+/* Save, Print and Export PDF side by side. */
+.invoice-actions {
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.invoice-actions .invoice-save-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.invoice-pdf-status {
+    font-size: var(--font-size-xs);
+    opacity: 0.75;
+}
+
+/* Each saved invoice sits in a HoverPreview; it still fills the row. */
+.invoice-list .hover-preview-anchor {
+    display: flex;
+}
+
+.invoice-list .hover-preview-anchor > .invoice-list-item {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Print: only the invoice, on a white letter page. Its colours are
+   set here because the on-screen preview doesn't apply a theme. */
+@media print {
+    @page {
+        size: letter;
+        margin: 0;
+    }
+
+    #star-canvas,
+    #city-canvas,
+    #gradient-bg,
+    #screen-tint {
+        display: none !important;
+    }
+
+    body * {
+        visibility: hidden !important;
+    }
+
+    .invoice-preview-area .invoice-preview,
+    .invoice-preview-area .invoice-preview * {
+        visibility: visible !important;
+    }
+
+    .invoice-preview-area .invoice-preview {
+        --invoice-paper: #ffffff;
+        --invoice-ink: #000000;
+        --invoice-ink-soft: #1a1a1a;
+        --invoice-ink-mute: #4a4a4a;
+        --invoice-body-font: Inter, sans-serif;
+        --invoice-display-font: Inter, sans-serif;
+        --invoice-display-weight: 700;
+
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 8.5in;
+        max-width: none;
+        min-height: 11in;
+        padding: 0.65in;
+        box-shadow: none;
+        background: #ffffff;
+        color: #000000;
+    }
+
+    /* The app's heading colour is light; on paper it is ink. */
+    .invoice-preview-area .invoice-preview h1 {
+        color: #000000;
+    }
+}

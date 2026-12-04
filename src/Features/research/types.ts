@@ -121,7 +121,8 @@ export interface ResearchPreferences {
 /* Shortcuts                                                           */
 /* ------------------------------------------------------------------ */
 
-export type ResearchShortcutId = "web" | "wiki" | "github" | "desmos" | "wolfram" | "khan";
+// 2026-12-03: "archive" (Internet Archive) added.
+export type ResearchShortcutId = "web" | "wiki" | "github" | "desmos" | "wolfram" | "khan" | "archive";
 
 export interface ResearchShortcut {
   id: ResearchShortcutId;
@@ -135,17 +136,19 @@ export interface ResearchShortcut {
   embeddable: boolean;
 }
 
+// 2026-12-03: every shortcut is tried inside the pane first. A site that
+// refuses to load there can be popped out with the toolbar's "Open in a
+// new tab" button. (Web was DuckDuckGo; it is Google now.)
 export const RESEARCH_SHORTCUTS: readonly ResearchShortcut[] = [
-  // DuckDuckGo sends frame-ancestors / X-Frame-Options that block other sites.
-  { id: "web", label: "Web", url: "https://duckduckgo.com", embeddable: false },
+  { id: "web", label: "Web", url: "https://www.google.com", embeddable: true },
   { id: "wiki", label: "Wiki", url: RESEARCH_HOME_URL, embeddable: true },
-  // GitHub, WolframAlpha: not yet tested in the iframe.
-  { id: "github", label: "GitHub", url: "https://github.com", embeddable: false },
+  { id: "github", label: "GitHub", url: "https://github.com", embeddable: true },
   // Desmos publishes embedding for its calculator.
   { id: "desmos", label: "Desmos", url: "https://www.desmos.com/calculator", embeddable: true },
-  { id: "wolfram", label: "WolframAlpha", url: "https://www.wolframalpha.com", embeddable: false },
-  // Khan Academy has been reported to send X-Frame-Options: sameorigin.
-  { id: "khan", label: "Khan Academy", url: "https://www.khanacademy.org", embeddable: false },
+  { id: "wolfram", label: "WolframAlpha", url: "https://www.wolframalpha.com", embeddable: true },
+  { id: "khan", label: "Khan Academy", url: "https://www.khanacademy.org", embeddable: true },
+  // 2026-12-03: Internet Archive.
+  { id: "archive", label: "Internet Archive", url: "https://archive.org", embeddable: true },
 ];
 
 /* ------------------------------------------------------------------ */

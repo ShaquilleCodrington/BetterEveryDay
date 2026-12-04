@@ -8,8 +8,8 @@
 // pages on this device. Nothing else is read, so a
 // preview never shows more than the link already could.
 //
-// 2026-12-03: node links preview too (loadNodePreviewSource),
-// showing the first page that uses the node, read the same way.
+// 2026-12-03: node links preview too (loadNodePreviewSources),
+// showing every page that uses the node, read the same way.
 // ======================================================
 
 // 2026-12-03: loadCommunityNode and linkedPages for node previews.
@@ -29,14 +29,16 @@ export function loadPreviewSource(pageId: string, path: string): PageSource | nu
     return page ? loadPageBundle(pageId, page.userId) : null;
 }
 
-// 2026-12-03: what a node link previews. Your own node shows your own
-// first page on it; someone else's node shows only its first public
-// page. null (nothing to show) when no page uses the node.
-export function loadNodePreviewSource(node: KnowledgeNode, userId: string | null): PageSource | null {
+// 2026-12-03: what a node link previews: every page that uses the node,
+// first page first (the card's arrows step through them). Your own node
+// shows your own pages; someone else's node shows only its public pages.
+// Empty when no page uses the node.
+export function loadNodePreviewSources(node: KnowledgeNode, userId: string | null): PageSource[] {
     if (node.userId === userId) {
-        const first = linkedPages(node.id, userId)[0];
-        return first ? loadPreviewSource(first.pageId, first.path) : null;
+        return linkedPages(node.id, userId)
+            .map(page => loadPreviewSource(page.pageId, page.path))
+            .filter((page): page is PageSource => page !== null);
     }
 
-    return loadCommunityNode(node.id)?.pages[0] ?? null;
+    return loadCommunityNode(node.id)?.pages ?? [];
 }
