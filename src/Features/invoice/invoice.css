@@ -548,3 +548,26 @@
         color: #000000;
     }
 }
+
+/* =========================================================
+   2026-12-04: item rows fit the editor column
+   ========================================================= */
+
+/* An item row needs about 440px. When the editor column is narrower
+   (e.g. a laptop window with the preview beside it), the row ran under
+   the preview and the preview took the clicks meant for the × (remove)
+   button. The row now switches to the same layout it already uses on
+   phones (the 700px rule above), based on the column's own width. */
+.invoice-editor-area {
+    container-type: inline-size;
+}
+
+@container (max-width: 460px) {
+    .item-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .item-row label:first-child {
+        grid-column: 1 / -1;
+    }
+}

@@ -155,7 +155,10 @@ const editorResized =
         <div 
             style={{
                 display: "flex",
-                height: "100%",
+                // 2026-12-04: reaches the bottom of the screen, like the
+                // side panels (the page's bottom padding is cancelled).
+                height: "calc(100% + var(--page-padding))",
+                marginBottom: "calc(-1 * var(--page-padding))",
                 minHeight: 0,
                 background: "var(--bg-panel)",
                 // 2026-12-03: the page area's dark background had no edge,
@@ -605,4 +608,4 @@ const editorResized =
             )}
         </div>
     );
-}
+}

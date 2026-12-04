@@ -1,0 +1,19 @@
+/* =========================================================
+   Research.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   Research additions, kept out of App.css. The Research
+   panel's original styles are still in App.css.
+   ========================================================= */
+
+/* ── 2026-12-04: reveal strip ─────────────────────────────────────────── */
+/* While the shortcuts are hidden, this invisible strip lies over the top
+   of the page. Pointing at it brings the shortcuts back, so they return
+   as the pointer moves up toward them. It takes no space (the negative
+   margin), and it's gone once the shortcuts are showing. */
+.research-reveal {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  height: 48px;
+  margin-bottom: -48px;
+}

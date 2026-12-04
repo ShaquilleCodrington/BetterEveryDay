@@ -42,6 +42,8 @@ import {
   RESEARCH_SEARCH_PROVIDER,
   RESEARCH_SHORTCUTS,
 } from "../Features/research/types";
+// 2026-12-04: Research additions (the reveal strip).
+import "../Css/Research.css";
 import type { ResearchShortcut, ResearchShortcutId } from "../Features/research/types";
 import {
   closeResearch,
@@ -294,8 +296,11 @@ export default function ResearchPage() {
 
   // 2026-12-03: the shortcuts make way while you're in the page. The
   // page is another website, so its scrolling can't be seen from here;
-  // moving the pointer into it, or clicking or tapping in it (which
-  // moves focus into the frame), is the sign you're using it.
+  // clicking or tapping in it (which moves focus into the frame) is the
+  // sign you're using it.
+  // 2026-12-04: just moving the pointer over the page no longer hides
+  // them (they vanished on the way to them); they stay until you click
+  // in the page.
   const [shortcutsHidden, setShortcutsHidden] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null);
 
@@ -314,17 +319,28 @@ export default function ResearchPage() {
   return (
     <div className="research-pane">
       {view === "home" ? (
-        <ResearchHome
-          isMobile={isMobile}
-          shortcutsHidden={shortcutsHidden}
-          onShowShortcuts={() => setShortcutsHidden(false)}
-        />
+        <>
+          <ResearchHome
+            isMobile={isMobile}
+            shortcutsHidden={shortcutsHidden}
+            onShowShortcuts={() => setShortcutsHidden(false)}
+          />
+          {/* 2026-12-04: while they're hidden, a strip over the top of
+              the page brings them back as the pointer heads up to them,
+              before it reaches the search bar. */}
+          {shortcutsHidden && (
+            <div
+              className="research-reveal"
+              aria-hidden="true"
+              onPointerEnter={() => setShortcutsHidden(false)}
+            />
+          )}
+        </>
       ) : (
         <ResearchToolbar url={url} isMobile={isMobile} />
       )}
       <iframe
         ref={frame}
-        onPointerEnter={() => setShortcutsHidden(true)}
         className="research-frame"
         title="Research"
         src={url}
@@ -335,4 +351,4 @@ export default function ResearchPage() {
       />
     </div>
   );
-}
+}

@@ -17,9 +17,12 @@ import {
 } from "../Features/Calendar/calendar";
 import type {
   CalendarDate,
+  CalendarDateKind,
   CalendarEvent,
   CalendarMonth,
 } from "../Features/Calendar/calendar";
+// 2026-12-04: the coloured count circles.
+import "../Css/Calendar.css";
 
 type CalendarPageProps = {
   tasks: Task[];
@@ -35,6 +38,9 @@ type CalendarPageProps = {
 };
 
 const MAX_VISIBLE_EVENTS = 3;
+
+// 2026-12-04: the order of the count circles in the narrow view.
+const DATE_KINDS: CalendarDateKind[] = ["created", "working", "completed"];
 
 const WEEKDAY_LABELS = [
   "Sun",
@@ -194,9 +200,30 @@ export default function CalendarPage({
                 {calendarDay.dayNumber}
               </span>
 
+              {/* 2026-12-04: one count circle per chip colour (created,
+                  working, completed), so the narrow view keeps the same
+                  colour coding as the chips. Was one blue circle. */}
               {dateEvents.length > 0 && (
-                <span className="calendar-page__day-count">
-                  {dateEvents.length}
+                <span className="calendar-page__day-counts">
+                  {DATE_KINDS.map((dateKind) => {
+                    const count = dateEvents.filter((calendarEvent) => {
+                      const task = tasksById.get(calendarEvent.taskId);
+
+                      return (
+                        task !== undefined &&
+                        getTaskDateKind(task, calendarDay.date) === dateKind
+                      );
+                    }).length;
+
+                    return count > 0 ? (
+                      <span
+                        key={dateKind}
+                        className={`calendar-page__day-count calendar-page__day-count--${dateKind}`}
+                      >
+                        {count}
+                      </span>
+                    ) : null;
+                  })}
                 </span>
               )}
 
@@ -322,4 +349,4 @@ export default function CalendarPage({
       )}
     </section>
   );
-}
+}

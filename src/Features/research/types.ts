@@ -140,7 +140,6 @@ export interface ResearchShortcut {
 // refuses to load there can be popped out with the toolbar's "Open in a
 // new tab" button. (Web was DuckDuckGo; it is Google now.)
 export const RESEARCH_SHORTCUTS: readonly ResearchShortcut[] = [
-  { id: "web", label: "Web", url: "https://www.google.com", embeddable: true },
   { id: "wiki", label: "Wiki", url: RESEARCH_HOME_URL, embeddable: true },
   { id: "github", label: "GitHub", url: "https://github.com", embeddable: true },
   // Desmos publishes embedding for its calculator.
@@ -149,6 +148,9 @@ export const RESEARCH_SHORTCUTS: readonly ResearchShortcut[] = [
   { id: "khan", label: "Khan Academy", url: "https://www.khanacademy.org", embeddable: true },
   // 2026-12-03: Internet Archive.
   { id: "archive", label: "Internet Archive", url: "https://archive.org", embeddable: true },
+  // 2026-12-04: Web moved to last. Google won't load inside the pane, so
+  // it shouldn't be the first thing people try.
+  { id: "web", label: "Web", url: "https://www.google.com", embeddable: true },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -168,4 +170,4 @@ export interface ResearchWorkspaceProps {
   children: ReactNode;
   /** The Research page (pages/ResearchPage). Rendered only while Research is open. */
   pane: ReactNode;
-}
+}
