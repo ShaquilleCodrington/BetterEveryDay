@@ -113,6 +113,12 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const [hidden, setHidden] = useState(false);
     const hiddenRef = useRef(false);
     hiddenRef.current = hidden;
+    // 2026-12-10 (Shaq): the X puts the tabs away until you ask for them
+    // (pointer at the top edge) or open another page; scrolling up won't
+    // bring them back in the meantime.
+    const [dismissed, setDismissed] = useState(false);
+    const dismissedRef = useRef(false);
+    dismissedRef.current = dismissed;
     useEffect(() => {
         if (!inline) return;
         const last = new WeakMap<EventTarget, number>();
@@ -137,6 +143,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             // Smooth scrolling arrives in small steps: add them up per direction.
             const step = top - before;
             travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
+            if (dismissedRef.current) return;
             if (top <= 4) set(false);
             else if (travel > 24 && top > 48) set(true);
             else if (travel < -24) set(false);
@@ -145,7 +152,10 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             if (!hiddenRef.current) return;
             const area = tabsRef.current?.parentElement?.getBoundingClientRect();
             if (area && event.clientY >= area.top - 4 && event.clientY <= area.top + 28 &&
-                event.clientX >= area.left && event.clientX <= area.right) set(false);
+                event.clientX >= area.left && event.clientX <= area.right) {
+                setDismissed(false);
+                set(false);
+            }
         };
         document.addEventListener("scroll", onScroll, true);
         document.addEventListener("pointermove", onPointerMove);
@@ -155,7 +165,10 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         };
     }, [inline]);
     // A new page starts with the tabs on show.
-    useEffect(() => setHidden(false), [path]);
+    useEffect(() => {
+        setHidden(false);
+        setDismissed(false);
+    }, [path]);
 
     // Business Hub is only "open" on /business itself.
     const isActiveTab = (tab: (typeof tabs)[number]) => tab.path !== undefined &&
@@ -222,6 +235,22 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
                     </nav>
                 );
             })}
+            {/* 2026-12-10: put the tabs away. */}
+            {inline && (
+                <button
+                    type="button"
+                    className="focus-tabs__close"
+                    aria-label="Hide the tabs"
+                    title="Hide the tabs (move the pointer to the top edge to bring them back)"
+                    data-no-fit
+                    onClick={() => {
+                        setDismissed(true);
+                        setHidden(true);
+                    }}
+                >
+                    ×
+                </button>
+            )}
             {/* The strip that brings the tabs in. */}
             {!inline && <div className="focus-tabs__reveal" aria-hidden="true" />}
         </div>

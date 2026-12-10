@@ -1205,6 +1205,29 @@
 @media (prefers-reduced-motion: reduce) {
   .focus-tabs--inline { transition: none; }
 }
+/* The X at the right end of the tabs (2026-12-10). */
+.focus-tabs--inline { position: sticky; }
+.focus-tabs__close {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  z-index: 200;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.focus-tabs__close:hover { color: var(--text-heading); border-color: var(--border-btn); background: var(--bg-btn); }
+/* Leave room for the X so the last tab never sits under it. */
+.focus-tabs--inline .focus-tabs__row { padding-right: 36px; }
+.focus-tabs--inline.focus-tabs--two-rows .focus-tabs__row { padding-right: 36px; }
+
 /* Tabs on top of any page that has one (not only the Dashboard). */
 .page-container > .focus-tabs--inline { margin-bottom: var(--space-md); }
 .page-container > .focus-tabs--inline.focus-tabs--hidden { margin-bottom: 0; }

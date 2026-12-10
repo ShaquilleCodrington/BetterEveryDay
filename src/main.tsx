@@ -10,6 +10,8 @@ import GooglePageViews from "./Services/analytics/googleAnalytics";
 
 // 2026-12-08: tokens, reset and shared pieces (was index.css).
 import "./Css/base.css";
+// 2026-12-10: button words shrink to fit instead of being cut off.
+import { startFittingButtonText } from "./Data/fitButtonText";
 import "@firebase-oss/ui-styles/dist.min.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
@@ -21,3 +23,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </FirebaseUIProvider>
   </HashRouter>
 );
+
+startFittingButtonText();

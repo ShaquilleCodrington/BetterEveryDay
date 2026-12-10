@@ -230,53 +230,82 @@ hr { border: none; border-top: 1px solid var(--border-hr); margin: var(--space-m
 
 p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
 
+/* ════ LIGHT MODE COLOUR DIALS (2026-12-10, Shaq) ════════════════════════
+   Every light-mode surface in Personal AND Business is worked out from these
+   numbers. Change them here and the whole light look follows.
+     --light-h / --light-s / --light-l : the background colour (hue, saturation,
+       lightness). Shaq's colour: hsl(45 40% 82%), a warm cream, not white.
+     --light-step : how much lighter the cards are than the page, and how much
+       darker the sidebar is.
+     --light-ink : the text colour (hue saturation lightness), from the dark end
+       of the same colour wheel, hsl(25 20% 11%).
+     --light-angle : the direction of the page's soft gradient. */
+:root {
+  --light-h: 45;
+  --light-s: 40%;
+  --light-l: 82%;
+  --light-step: 4%;
+  --light-ink: 25 20% 11%;
+  --light-angle: 158deg;
+
+  /* Worked out from the dials (no need to touch). */
+  --light-bg:      hsl(var(--light-h) var(--light-s) var(--light-l));
+  --light-card:    hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step)) / 0.94);
+  --light-card-hover: hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step) / 2) / 0.97);
+  --light-sidebar: hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step) / 2) );
+  --light-toolbar: hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step) / 4) / 0.92);
+  --light-gradient: linear-gradient(var(--light-angle),
+                      hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step) / 2)) 0%,
+                      hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step))) 100%);
+}
+
 /* ════ Light theme (2026-12-08) ════ */
 /* <html data-theme="light"> (Data/workspaceMode.ts). Same token names as
    above, so everything built on the tokens follows. Business has its own
    light set in business.css. */
 :root[data-theme="light"] {
   /* 2026-12-09: Apple-style off-white (#f5f5f7 page, #fbfbfd cards,
-     #292823 text) so light mode is easy on the eyes, not glaring white. */
+     hsl(var(--light-ink)) text) so light mode is easy on the eyes, not glaring white. */
   /* 2026-12-09 round 8 (Shaq): still too bright; everything moved one
      step toward silver: cards #ececf0, sidebar/toolbar a shade darker,
      page #cfd0d5 -> #bcbdc3. */
   /* 2026-12-10 (Shaq): silver felt harsh; light mode now uses the website's
      warm white (the "What is Better Every Day?" panel): page #f6f5f1,
-     cards #faf7ee, text #292823. */
-  --bg-solid:         #f6f5f1;
-  --light-page:       linear-gradient(150deg, #f6f5f1 0%, #eeebe3 100%);
-  --bg-sidebar:       rgba(238, 235, 226, 0.96);
-  --bg-toolbar:       rgba(242, 240, 233, 0.92);
-  --bg-panel:         rgba(250, 247, 238, 0.94);
-  --bg-panel-hover:   rgba(244, 240, 229, 0.97);
-  --bg-input:         rgba(41, 40, 35, 0.045);
-  --bg-input-focus:   rgba(41, 40, 35, 0.07);
-  --bg-btn:           rgba(0, 113, 227, 0.07);
-  --bg-btn-hover:     rgba(0, 113, 227, 0.13);
-  --bg-btn-active:    rgba(0, 113, 227, 0.19);
-  --bg-btn-primary:   rgba(0, 113, 227, 0.15);
+     cards #faf7ee, text hsl(var(--light-ink)). */
+  --bg-solid:         var(--light-bg);
+  --light-page:       var(--light-gradient);
+  --bg-sidebar:       var(--light-sidebar);
+  --bg-toolbar:       var(--light-toolbar);
+  --bg-panel:         var(--light-card);
+  --bg-panel-hover:   var(--light-card-hover);
+  --bg-input:         hsl(var(--light-ink) / 0.045);
+  --bg-input-focus:   hsl(var(--light-ink) / 0.07);
+  --bg-btn:           hsl(var(--light-ink) / 0.05);
+  --bg-btn-hover:     hsl(var(--light-ink) / 0.09);
+  --bg-btn-active:    hsl(var(--light-ink) / 0.14);
+  --bg-btn-primary:   hsl(var(--light-ink) / 0.10);
 
-  --text-base:        rgba(41, 40, 35, 0.92);
-  --text-muted:       rgba(41, 40, 35, 0.62);
-  --text-faint:       rgba(41, 40, 35, 0.42);
+  --text-base:        hsl(var(--light-ink) / 0.92);
+  --text-muted:       hsl(var(--light-ink) / 0.62);
+  --text-faint:       hsl(var(--light-ink) / 0.42);
   --text-label:       rgba(60, 70, 110, 0.72);
-  --text-heading:     #292823;
-  --text-h2:          rgba(41, 40, 35, 0.92);
-  --text-h3:          rgba(41, 40, 35, 0.95);
-  --text-logo:        rgba(41, 40, 35, 0.88);
-  --text-sidebar:        rgba(41, 40, 35, 0.62);
-  --text-sidebar-active: #292823;
+  --text-heading:     hsl(var(--light-ink));
+  --text-h2:          hsl(var(--light-ink) / 0.92);
+  --text-h3:          hsl(var(--light-ink) / 0.95);
+  --text-logo:        hsl(var(--light-ink) / 0.88);
+  --text-sidebar:        hsl(var(--light-ink) / 0.62);
+  --text-sidebar-active: hsl(var(--light-ink));
 
-  --border-panel:     rgba(41, 40, 35, 0.10);
-  --border-panel-hover: rgba(41, 40, 35, 0.20);
-  --border-sidebar:   rgba(41, 40, 35, 0.08);
-  --border-toolbar:   rgba(41, 40, 35, 0.08);
-  --border-input:     rgba(41, 40, 35, 0.16);
+  --border-panel:     hsl(var(--light-ink) / 0.10);
+  --border-panel-hover: hsl(var(--light-ink) / 0.20);
+  --border-sidebar:   hsl(var(--light-ink) / 0.08);
+  --border-toolbar:   hsl(var(--light-ink) / 0.08);
+  --border-input:     hsl(var(--light-ink) / 0.16);
   --border-input-focus: rgba(0, 113, 227, 0.55);
-  --border-btn:       rgba(41, 40, 35, 0.16);
+  --border-btn:       hsl(var(--light-ink) / 0.16);
   --border-btn-hover: rgba(0, 113, 227, 0.45);
   --border-btn-primary: rgba(0, 113, 227, 0.40);
-  --border-hr:        rgba(41, 40, 35, 0.10);
+  --border-hr:        hsl(var(--light-ink) / 0.10);
 
   --accent-glow-btn:       rgba(0, 113, 227, 0.05);
   --accent-glow-btn-hover: rgba(0, 113, 227, 0.12);
@@ -284,8 +313,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --accent-glow-panel:     rgba(0, 0, 0, 0.04);
   --accent-glow-primary:   rgba(0, 113, 227, 0.12);
   --accent-text-btn:       rgba(0, 90, 190, 0.95);
-  --accent-sidebar-btn-hover-bg:     rgba(41, 40, 35, 0.06);
-  --accent-sidebar-btn-hover-border: rgba(41, 40, 35, 0.12);
+  --accent-sidebar-btn-hover-bg:     hsl(var(--light-ink) / 0.06);
+  --accent-sidebar-btn-hover-border: hsl(var(--light-ink) / 0.12);
   --accent-sidebar-btn-hover-glow:   rgba(0, 0, 0, 0.0);
 
   --shadow-panel:       0 2px 14px rgba(0, 0, 0, 0.06);
@@ -318,7 +347,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   color: var(--text-base);
 }
 
-html[data-theme="light"] { background: #f6f5f1; }
+html[data-theme="light"] { background: var(--light-bg); }
 
 /* Light mode: text that is set to a fixed light colour in the feature
    files (kept as is for dark) switches to the theme's text colours. */

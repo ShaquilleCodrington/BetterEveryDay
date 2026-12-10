@@ -489,9 +489,11 @@ const looseNotebooks = sortedNotebooks.filter(
                                     fontWeight: isFolderSelected
                                         ? "bold"
                                         : "normal",
+                                    // 2026-12-10 (Shaq): folders get the same glassy
+                                    // fill as in Journey (it was forced clear here).
                                     backgroundColor: isFolderSelected
                                         ? "rgba(20, 12, 55, 0.38)"
-                                        : "transparent",
+                                        : undefined,
                                 }}
                             >
                                 {editingFolderId === folder.id ? (

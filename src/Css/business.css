@@ -62,58 +62,58 @@
 :root[data-mode="business"][data-theme="light"] {
   /* 2026-12-09 round 8 (Shaq): silver instead of pure white, same as
      Personal light. */
-  /* 2026-12-10 (Shaq): the website's warm white ("What is Better Every
-     Day?"), same as Personal light: page #f6f5f1, cards #faf7ee. */
-  --bg-sidebar:       rgba(238, 235, 226, 0.96);
-  --bg-toolbar:       rgba(242, 240, 233, 0.92);
-  --bg-panel:         rgba(250, 247, 238, 0.94);
-  --bg-panel-hover:   rgba(244, 240, 229, 0.97);
-  --bg-input:         rgba(41, 40, 35, 0.04);
-  --bg-input-focus:   rgba(41, 40, 35, 0.07);
-  --bg-btn:           rgba(41, 40, 35, 0.05);
-  --bg-btn-hover:     rgba(41, 40, 35, 0.10);
-  --bg-btn-active:    rgba(41, 40, 35, 0.16);
-  --bg-btn-primary:   rgba(41, 40, 35, 0.12);
+  /* 2026-12-10 (Shaq): same colours as Personal light, from the LIGHT MODE
+     COLOUR DIALS at the top of the light section in base.css. */
+  --bg-sidebar:       var(--light-sidebar);
+  --bg-toolbar:       var(--light-toolbar);
+  --bg-panel:         var(--light-card);
+  --bg-panel-hover:   var(--light-card-hover);
+  --bg-input:         hsl(var(--light-ink) / 0.04);
+  --bg-input-focus:   hsl(var(--light-ink) / 0.07);
+  --bg-btn:           hsl(var(--light-ink) / 0.05);
+  --bg-btn-hover:     hsl(var(--light-ink) / 0.10);
+  --bg-btn-active:    hsl(var(--light-ink) / 0.16);
+  --bg-btn-primary:   hsl(var(--light-ink) / 0.12);
 
-  --text-base:        rgba(41, 40, 35, 0.88);
-  --text-muted:       rgba(41, 40, 35, 0.62);
-  --text-faint:       rgba(41, 40, 35, 0.44);
-  --text-label:       rgba(41, 40, 35, 0.55);
-  --text-heading:     rgba(41, 40, 35, 0.96);
-  --text-h2:          rgba(41, 40, 35, 0.90);
-  --text-h3:          rgba(41, 40, 35, 0.92);
-  --text-logo:        rgba(41, 40, 35, 0.85);
+  --text-base:        hsl(var(--light-ink) / 0.88);
+  --text-muted:       hsl(var(--light-ink) / 0.62);
+  --text-faint:       hsl(var(--light-ink) / 0.44);
+  --text-label:       hsl(var(--light-ink) / 0.55);
+  --text-heading:     hsl(var(--light-ink) / 0.96);
+  --text-h2:          hsl(var(--light-ink) / 0.90);
+  --text-h3:          hsl(var(--light-ink) / 0.92);
+  --text-logo:        hsl(var(--light-ink) / 0.85);
 
-  --border-panel:     rgba(41, 40, 35, 0.12);
-  --border-panel-hover: rgba(41, 40, 35, 0.28);
-  --border-sidebar:   rgba(41, 40, 35, 0.10);
-  --border-toolbar:   rgba(41, 40, 35, 0.10);
-  --border-input:     rgba(41, 40, 35, 0.18);
-  --border-input-focus: rgba(41, 40, 35, 0.50);
-  --border-btn:       rgba(41, 40, 35, 0.28);
-  --border-btn-hover: rgba(41, 40, 35, 0.55);
-  --border-btn-primary: rgba(41, 40, 35, 0.45);
-  --border-hr:        rgba(41, 40, 35, 0.10);
+  --border-panel:     hsl(var(--light-ink) / 0.12);
+  --border-panel-hover: hsl(var(--light-ink) / 0.28);
+  --border-sidebar:   hsl(var(--light-ink) / 0.10);
+  --border-toolbar:   hsl(var(--light-ink) / 0.10);
+  --border-input:     hsl(var(--light-ink) / 0.18);
+  --border-input-focus: hsl(var(--light-ink) / 0.50);
+  --border-btn:       hsl(var(--light-ink) / 0.28);
+  --border-btn-hover: hsl(var(--light-ink) / 0.55);
+  --border-btn-primary: hsl(var(--light-ink) / 0.45);
+  --border-hr:        hsl(var(--light-ink) / 0.10);
 
-  --accent-glow-btn:       rgba(41, 40, 35, 0.04);
-  --accent-glow-btn-hover: rgba(41, 40, 35, 0.10);
-  --accent-glow-input:     rgba(41, 40, 35, 0.08);
-  --accent-glow-panel:     rgba(41, 40, 35, 0.06);
-  --accent-glow-primary:   rgba(41, 40, 35, 0.10);
-  --accent-text-btn:       rgba(41, 40, 35, 0.88);
-  --accent-sidebar-btn-hover-bg:     rgba(41, 40, 35, 0.06);
-  --accent-sidebar-btn-hover-border: rgba(41, 40, 35, 0.18);
-  --accent-sidebar-btn-hover-glow:   rgba(41, 40, 35, 0.05);
+  --accent-glow-btn:       hsl(var(--light-ink) / 0.04);
+  --accent-glow-btn-hover: hsl(var(--light-ink) / 0.10);
+  --accent-glow-input:     hsl(var(--light-ink) / 0.08);
+  --accent-glow-panel:     hsl(var(--light-ink) / 0.06);
+  --accent-glow-primary:   hsl(var(--light-ink) / 0.10);
+  --accent-text-btn:       hsl(var(--light-ink) / 0.88);
+  --accent-sidebar-btn-hover-bg:     hsl(var(--light-ink) / 0.06);
+  --accent-sidebar-btn-hover-border: hsl(var(--light-ink) / 0.18);
+  --accent-sidebar-btn-hover-glow:   hsl(var(--light-ink) / 0.05);
 
-  --shadow-panel:       0 8px 28px rgba(41, 40, 35, 0.08);
-  --shadow-panel-hover: 0 8px 28px rgba(41, 40, 35, 0.12);
-  --shadow-btn-primary: 0 0 12px rgba(41, 40, 35, 0.10);
-  --shadow-btn-primary-hover: 0 0 20px rgba(41, 40, 35, 0.16);
+  --shadow-panel:       0 8px 28px hsl(var(--light-ink) / 0.08);
+  --shadow-panel-hover: 0 8px 28px hsl(var(--light-ink) / 0.12);
+  --shadow-btn-primary: 0 0 12px hsl(var(--light-ink) / 0.10);
+  --shadow-btn-primary-hover: 0 0 20px hsl(var(--light-ink) / 0.16);
 
   /* The dark gradient turned inside out: black corner becomes off-white,
      the light grey corner becomes mid grey. */
-  --business-gradient: linear-gradient(150deg, #f6f5f1 0%, #eeebe3 70%, #e4e0d5 100%);
-  --bg-solid:         #f6f5f1;
+  --business-gradient: var(--light-gradient);
+  --bg-solid:         var(--light-bg);
 }
 
 /* Covers the starfield in Business, behind the app. It's a layer that
@@ -441,8 +441,9 @@
 
 .business-row {
   display: grid;
-  grid-template-columns: 110px 1fr auto auto;
+  grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) auto auto;
   align-items: center;
+  min-width: 0;
   gap: var(--space-sm);
   padding: var(--space-xs) var(--space-sm);
   border-left: 3px solid var(--border-panel);
@@ -452,6 +453,18 @@
 .business-row { border-left-color: var(--business-color); }
 
 .business-row__date   { color: var(--text-muted); font-size: var(--font-size-sm); }
+.business-row__label  { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.business-row > button { white-space: nowrap; }
+
+/* Small or crowded rows: the button drops onto its own line instead of
+   running off the edge. Container query so it also works with the sidebar open. */
+.business-panel { container-type: inline-size; }
+@container (max-width: 520px) {
+  .business-row { grid-template-columns: minmax(56px, 80px) minmax(0, 1fr) auto; }
+  .business-row > button { grid-column: 1 / -1; justify-self: start; }
+}
+.business-table__row > * { min-width: 0; max-width: 100%; }
+.business-panel, .business-panel * { overflow-wrap: anywhere; }
 .business-row__amount { font-variant-numeric: tabular-nums; }
 
 .business-table {
