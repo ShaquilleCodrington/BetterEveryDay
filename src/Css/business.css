@@ -84,16 +84,16 @@
   --text-h3:          hsl(var(--light-ink) / 0.92);
   --text-logo:        hsl(var(--light-ink) / 0.85);
 
-  --border-panel:     hsl(var(--light-ink) / 0.12);
-  --border-panel-hover: hsl(var(--light-ink) / 0.28);
-  --border-sidebar:   hsl(var(--light-ink) / 0.10);
-  --border-toolbar:   hsl(var(--light-ink) / 0.10);
-  --border-input:     hsl(var(--light-ink) / 0.18);
+  --border-panel:     hsl(var(--light-ink) / 0.30);
+  --border-panel-hover: hsl(var(--light-ink) / 0.45);
+  --border-sidebar:   hsl(var(--light-ink) / 0.22);
+  --border-toolbar:   hsl(var(--light-ink) / 0.22);
+  --border-input:     hsl(var(--light-ink) / 0.34);
   --border-input-focus: hsl(var(--light-ink) / 0.50);
-  --border-btn:       hsl(var(--light-ink) / 0.28);
+  --border-btn:       hsl(var(--light-ink) / 0.38);
   --border-btn-hover: hsl(var(--light-ink) / 0.55);
   --border-btn-primary: hsl(var(--light-ink) / 0.45);
-  --border-hr:        hsl(var(--light-ink) / 0.10);
+  --border-hr:        hsl(var(--light-ink) / 0.22);
 
   --accent-glow-btn:       hsl(var(--light-ink) / 0.04);
   --accent-glow-btn-hover: hsl(var(--light-ink) / 0.10);

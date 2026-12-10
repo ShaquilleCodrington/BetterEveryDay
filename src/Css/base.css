@@ -296,16 +296,16 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --text-sidebar:        hsl(var(--light-ink) / 0.62);
   --text-sidebar-active: hsl(var(--light-ink));
 
-  --border-panel:     hsl(var(--light-ink) / 0.10);
-  --border-panel-hover: hsl(var(--light-ink) / 0.20);
-  --border-sidebar:   hsl(var(--light-ink) / 0.08);
-  --border-toolbar:   hsl(var(--light-ink) / 0.08);
-  --border-input:     hsl(var(--light-ink) / 0.16);
+  --border-panel:     hsl(var(--light-ink) / 0.30);
+  --border-panel-hover: hsl(var(--light-ink) / 0.45);
+  --border-sidebar:   hsl(var(--light-ink) / 0.22);
+  --border-toolbar:   hsl(var(--light-ink) / 0.22);
+  --border-input:     hsl(var(--light-ink) / 0.34);
   --border-input-focus: rgba(0, 113, 227, 0.55);
-  --border-btn:       hsl(var(--light-ink) / 0.16);
+  --border-btn:       hsl(var(--light-ink) / 0.38);
   --border-btn-hover: rgba(0, 113, 227, 0.45);
   --border-btn-primary: rgba(0, 113, 227, 0.40);
-  --border-hr:        hsl(var(--light-ink) / 0.10);
+  --border-hr:        hsl(var(--light-ink) / 0.22);
 
   --accent-glow-btn:       rgba(0, 113, 227, 0.05);
   --accent-glow-btn-hover: rgba(0, 113, 227, 0.12);
@@ -391,6 +391,8 @@ html[data-theme="light"] { background: var(--light-bg); }
 }
 
 :root[data-theme="light"] .state-card .open-btn { color: var(--accent-text-btn) !important; }
+/* Light mode edges are charcoal, not the dark theme's silver glass rim (Shaq, Dec 10). */
+:root[data-theme="light"] .glass-panel { box-shadow: var(--shadow-panel); }
 /* Blue stays only on the Home lists' item names (Shaq, Dec 10). */
 :root[data-theme="light"] .home-item__title { color: var(--light-link); }
 
