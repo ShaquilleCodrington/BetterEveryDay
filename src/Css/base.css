@@ -242,9 +242,9 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
      --light-angle : the direction of the page's soft gradient. */
 :root {
   --light-h: 45;
-  --light-s: 40%;
-  --light-l: 82%;
-  --light-step: 4%;
+  --light-s: 11%;
+  --light-l: 72%;
+  --light-step: 3%;
   --light-ink: 25 20% 11%;
   --light-angle: 158deg;
 
@@ -286,9 +286,9 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --bg-btn-primary:   hsl(var(--light-ink) / 0.10);
 
   --text-base:        hsl(var(--light-ink) / 0.92);
-  --text-muted:       hsl(var(--light-ink) / 0.62);
-  --text-faint:       hsl(var(--light-ink) / 0.42);
-  --text-label:       rgba(60, 70, 110, 0.72);
+  --text-muted:       hsl(var(--light-ink) / 0.80);
+  --text-faint:       hsl(var(--light-ink) / 0.64);
+  --text-label:       hsl(var(--light-ink) / 0.74);
   --text-heading:     hsl(var(--light-ink));
   --text-h2:          hsl(var(--light-ink) / 0.92);
   --text-h3:          hsl(var(--light-ink) / 0.95);
@@ -312,7 +312,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --accent-glow-input:     rgba(0, 113, 227, 0.10);
   --accent-glow-panel:     rgba(0, 0, 0, 0.04);
   --accent-glow-primary:   rgba(0, 113, 227, 0.12);
-  --accent-text-btn:       rgba(0, 90, 190, 0.95);
+  --accent-text-btn:       hsl(var(--light-ink) / 0.92);
+  --light-link:            rgb(0, 70, 160);
   --accent-sidebar-btn-hover-bg:     hsl(var(--light-ink) / 0.06);
   --accent-sidebar-btn-hover-border: hsl(var(--light-ink) / 0.12);
   --accent-sidebar-btn-hover-glow:   rgba(0, 0, 0, 0.0);
@@ -390,6 +391,8 @@ html[data-theme="light"] { background: var(--light-bg); }
 }
 
 :root[data-theme="light"] .state-card .open-btn { color: var(--accent-text-btn) !important; }
+/* Blue stays only on the Home lists' item names (Shaq, Dec 10). */
+:root[data-theme="light"] .home-item__title { color: var(--light-link); }
 
 
 /* Primary buttons use white text in dark; dark text on light. */

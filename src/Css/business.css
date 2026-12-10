@@ -76,9 +76,9 @@
   --bg-btn-primary:   hsl(var(--light-ink) / 0.12);
 
   --text-base:        hsl(var(--light-ink) / 0.88);
-  --text-muted:       hsl(var(--light-ink) / 0.62);
-  --text-faint:       hsl(var(--light-ink) / 0.44);
-  --text-label:       hsl(var(--light-ink) / 0.55);
+  --text-muted:       hsl(var(--light-ink) / 0.80);
+  --text-faint:       hsl(var(--light-ink) / 0.64);
+  --text-label:       hsl(var(--light-ink) / 0.74);
   --text-heading:     hsl(var(--light-ink) / 0.96);
   --text-h2:          hsl(var(--light-ink) / 0.90);
   --text-h3:          hsl(var(--light-ink) / 0.92);
@@ -100,7 +100,7 @@
   --accent-glow-input:     hsl(var(--light-ink) / 0.08);
   --accent-glow-panel:     hsl(var(--light-ink) / 0.06);
   --accent-glow-primary:   hsl(var(--light-ink) / 0.10);
-  --accent-text-btn:       hsl(var(--light-ink) / 0.88);
+  --accent-text-btn:       hsl(var(--light-ink) / 0.95);
   --accent-sidebar-btn-hover-bg:     hsl(var(--light-ink) / 0.06);
   --accent-sidebar-btn-hover-border: hsl(var(--light-ink) / 0.18);
   --accent-sidebar-btn-hover-glow:   hsl(var(--light-ink) / 0.05);
@@ -558,9 +558,9 @@
 .business-status--soon { background: rgba(255, 210, 90, 0.2); color: rgb(240, 200, 90); }
 .business-status--paid { background: rgba(110, 220, 150, 0.18); color: rgb(120, 210, 150); }
 
-:root[data-theme="light"] .business-status--overdue { color: rgb(180, 50, 30); }
-:root[data-theme="light"] .business-status--soon { color: rgb(150, 105, 0); }
-:root[data-theme="light"] .business-status--paid { color: rgb(30, 130, 70); }
+:root[data-theme="light"] .business-status--overdue { color: rgb(130, 30, 15); }
+:root[data-theme="light"] .business-status--soon { color: rgb(95, 62, 0); }
+:root[data-theme="light"] .business-status--paid { color: rgb(15, 85, 40); }
 
 .business-totals {
   display: grid;
