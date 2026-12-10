@@ -145,6 +145,16 @@ const LandingPage = lazy(
   () => import("../website/src/pages/LandingPage.jsx")
 );
 
+// 2026-12-10: keeps website links to the live app on the current site.
+const LIVE_APP = "https://bettereveryday.study/";
+function stayOnThisSite(event: React.MouseEvent<HTMLElement>) {
+  const link = (event.target as HTMLElement).closest("a");
+  const href = link?.getAttribute("href") ?? "";
+  if (!href.startsWith(LIVE_APP) || window.location.origin + "/" === LIVE_APP) return;
+  event.preventDefault();
+  window.location.assign(window.location.origin + "/" + href.slice(LIVE_APP.length));
+}
+
 type AuthStatus = "loading" | "login";
 
 function App() {
@@ -154,9 +164,14 @@ function App() {
   // App pages continue through the existing auth gate.
   if (location.pathname === "/") {
     return (
-      <Suspense fallback={null}>
-        <LandingPage />
-      </Suspense>
+      // 2026-12-10: the website's buttons link to https://bettereveryday.study/#/...
+      // On the test site (or any other address) they open the app on this same
+      // site instead, so testing never jumps to the live app.
+      <div onClickCapture={stayOnThisSite} style={{ display: "contents" }}>
+        <Suspense fallback={null}>
+          <LandingPage />
+        </Suspense>
+      </div>
     );
   }
 
