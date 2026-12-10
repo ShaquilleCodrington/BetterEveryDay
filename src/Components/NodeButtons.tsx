@@ -45,23 +45,21 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
     }
 
     return (
-        // Its own row, directly under the task buttons.
-        <div style={{
-            display: "flex", flexWrap: "wrap", gap: "10px",
-            width: "100%", alignItems: "flex-start",
-        }}>
+        // Its own row, directly under the task buttons. 2026-12-09: the
+        // shared page-actions row, so every page button is the same size.
+        <div className="page-actions__row">
             <Tooltip text="Make a node and put it on this page">
                 <button
                     onClick={() => setShowCreate(true)}
-                    style={{ alignSelf: "flex-start" }}
+                    className="page-actions__button"
                 >
                     + Create New Node
                 </button>
             </Tooltip>
 
-            <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+            <div className="page-actions__picker">
                 <Tooltip text="Put an existing node on this page">
-                    <button onClick={() => setShowPicker(!showPicker)}>
+                    <button onClick={() => setShowPicker(!showPicker)} className="page-actions__button">
                         {/* 2026-12-03: was "+ Add Node Block" */}
                         + Add Node
                     </button>
@@ -116,7 +114,7 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
             <Tooltip text="Add a node under this page's node">
                 <button
                     onClick={() => setShowSubnode(true)}
-                    style={{ alignSelf: "flex-start" }}
+                    className="page-actions__button"
                 >
                     + Add Subnode
                 </button>

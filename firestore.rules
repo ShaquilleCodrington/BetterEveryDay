@@ -1,0 +1,194 @@
+// ======================================================
+// firestore.rules               (added 2026-12-09)
+// ------------------------------------------------------
+// All of BetterEveryDay's Firestore security rules, in
+// one file, deployed with `firebase deploy --only
+// firestore` (or pasted into Firebase console >
+// Firestore > Rules).
+//
+// Personal (bottom of the file): each person's snapshot
+// and its daily history are theirs alone; Community
+// items and feedback are readable by everyone and only
+// their author can change them.
+//
+// Business: tiers decide everything: a person's member document
+// names their tier, the business document holds each
+// tier's access per area (none / add / view / edit), and
+// these rules check it on every read and write. The app
+// hides what you can't use; these rules refuse it.
+// ======================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function bizPath(b) { return /databases/$(database)/documents/businesses/$(b); }
+    function biz(b) { return get(bizPath(b)).data; }
+    function memberPath(b, uid) { return /databases/$(database)/documents/businesses/$(b)/members/$(uid); }
+    function isMember(b) { return signedIn() && exists(memberPath(b, request.auth.uid)); }
+    function isOwner(b) { return signedIn() && biz(b).ownerUid == request.auth.uid; }
+    function myTier(b) { return biz(b).tiers[get(memberPath(b, request.auth.uid)).data.tierId]; }
+    function level(a) { return a == 'edit' ? 3 : (a == 'view' ? 2 : (a == 'add' ? 1 : 0)); }
+    // Owner always; otherwise your tier's access for the area must reach `need`.
+    function allows(b, area, need) {
+      return isOwner(b) || (isMember(b) && level(myTier(b).access.get(area, 'none')) >= level(need));
+    }
+    function myEmail() {
+      return ('email' in request.auth.token) && request.auth.token.email_verified == true
+        ? request.auth.token.email.lower() : '';
+    }
+    function inviteIsMine(inv) {
+      return signedIn() && (inv.uid == request.auth.uid || (inv.email != null && inv.email == myEmail()));
+    }
+
+    match /businesses/{b} {
+      // A business that doesn't exist yet reads as "not found" for anyone signed in,
+      // so the app can tell "make it" from "not yours".
+      allow read: if signedIn() && (resource == null || isMember(b) || resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      // Name, colour and tiers: the owner or the top tier. The owner can't be changed here.
+      allow update: if (isOwner(b) || (isMember(b) && myTier(b).rank == 1))
+                    && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if isOwner(b);
+
+      match /members/{uid} {
+        allow read: if (signedIn() && request.auth.uid == uid) || allows(b, 'team', 'view');
+        allow create: if signedIn() && request.auth.uid == uid && request.resource.data.uid == uid && (
+          // The owner adding themselves when the business is made.
+          getAfter(bizPath(b)).data.ownerUid == request.auth.uid
+          // Or someone accepting an invite addressed to them, at the invited tier.
+          || (request.resource.data.inviteKey is string
+              && exists(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey))
+              && inviteIsMine(get(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey)).data)
+              && get(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey)).data.tierId == request.resource.data.tierId)
+        );
+        // Moving or removing someone: team edit, and only people in tiers below yours.
+        allow update: if isOwner(b) || (allows(b, 'team', 'edit')
+          && biz(b).tiers[resource.data.tierId].rank > myTier(b).rank
+          && biz(b).tiers[request.resource.data.tierId].rank > myTier(b).rank);
+        allow delete: if isOwner(b) || (allows(b, 'team', 'edit')
+          && biz(b).tiers[resource.data.tierId].rank > myTier(b).rank);
+      }
+
+      match /employees/{e} {
+        allow read: if allows(b, 'team', 'view') || allows(b, 'payroll', 'view');
+        allow create, delete: if allows(b, 'team', 'edit');
+        allow update: if allows(b, 'team', 'edit')
+          // Joining: the invitee puts their own uid on their employee record, nothing else.
+          || (signedIn()
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+              && request.resource.data.uid == request.auth.uid
+              && getAfter(memberPath(b, request.auth.uid)).data.employeeId == e);
+      }
+
+      match /payroll/{e} {
+        allow read: if allows(b, 'payroll', 'view');
+        allow write: if allows(b, 'payroll', 'edit');
+      }
+
+      match /bills/{x} {
+        allow read: if allows(b, 'bills', 'view');
+        allow create: if allows(b, 'bills', 'add');
+        allow update, delete: if allows(b, 'bills', 'edit');
+      }
+
+      match /money/{doc} {
+        allow read: if allows(b, 'budget', 'view');
+        allow write: if allows(b, 'budget', 'edit');
+      }
+
+      // 2026-12-09: invoices live with the business. "Add only" can make a
+      // new one but not open or change the list.
+      match /invoices/{x} {
+        allow read: if allows(b, 'invoices', 'view');
+        allow create: if allows(b, 'invoices', 'add');
+        allow update, delete: if allows(b, 'invoices', 'edit');
+      }
+
+      // Budget lines handed in by "add only" tiers, folded in by an editor.
+      match /budgetRequests/{x} {
+        allow create: if allows(b, 'budget', 'add') && request.resource.data.from == request.auth.uid;
+        allow read, delete: if allows(b, 'budget', 'edit');
+      }
+
+      match /invites/{k} {
+        allow read: if allows(b, 'team', 'view') || inviteIsMine(resource.data);
+        allow create, update: if allows(b, 'team', 'edit');
+        // The team can withdraw it; the invitee clears it when accepting or declining.
+        allow delete: if allows(b, 'team', 'edit') || inviteIsMine(resource.data);
+      }
+    }
+
+    // "Which invites are waiting for me?" across all businesses.
+    // Your own member documents across businesses, so a new device can find your business.
+    match /{path=**}/members/{m} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /{path=**}/invites/{k} {
+      allow read: if inviteIsMine(resource.data);
+    }
+
+    // A username points at one uid; only that person can claim, change or drop it.
+    // ── People ──
+    // Find someone by exact username or exact email; there is nothing to
+    // list or browse ("get" yes, "list" no), and only you write your own.
+    match /people/{uid} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow write: if signedIn() && request.auth.uid == uid && request.resource.data.uid == uid;
+    }
+
+    match /emails/{email} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid
+        && ('email' in request.auth.token) && request.auth.token.email.lower() == email;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /usernames/{handle} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && handle.matches('^[a-z0-9_.]{3,24}$');
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ── Personal ──
+    // Your Continuity snapshot (users/{uid}/continuity/current) and its
+    // daily history (users/{uid}/syncHistory/{day}): only you.
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // ── Community ──
+    // Published nodes, pages and their links. Anyone can read them
+    // (Community is public); only the author creates, changes or removes
+    // their own, and can't hand them to someone else.
+    function ownsNew() { return signedIn() && request.resource.data.userId == request.auth.uid; }
+    function ownsOld() { return signedIn() && resource.data.userId == request.auth.uid; }
+    match /communityNodes/{id}     { allow read: if true; allow create: if ownsNew(); allow update: if ownsOld() && ownsNew(); allow delete: if ownsOld(); }
+    match /communityPages/{id}     { allow read: if true; allow create: if ownsNew(); allow update: if ownsOld() && ownsNew(); allow delete: if ownsOld(); }
+    match /communityNodePages/{id} { allow read: if true; allow create: if ownsNew(); allow update: if ownsOld() && ownsNew(); allow delete: if ownsOld(); }
+    match /communityLinks/{id}     { allow read: if true; allow create: if ownsNew(); allow update: if ownsOld() && ownsNew(); allow delete: if ownsOld(); }
+    match /communityMentions/{id}  { allow read: if true; allow create: if ownsNew(); allow update: if ownsOld() && ownsNew(); allow delete: if ownsOld(); }
+
+    // ── Feedback board ──
+    // Posted comments are public; a draft only its author sees. A reply
+    // may add or remove only itself in its parent's childIds.
+    match /feedbackComments/{id} {
+      allow read: if resource.data.posted == true || ownsOld();
+      allow create: if ownsNew();
+      allow update: if (ownsOld() && ownsNew())
+        || (signedIn() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['childIds']));
+      allow delete: if ownsOld();
+    }
+    match /feedbackLikes/{id} {
+      allow read: if true;
+      allow create: if ownsNew();
+      allow update: if ownsOld() && ownsNew();
+      allow delete: if ownsOld();
+    }
+  }
+}

@@ -687,6 +687,22 @@ function NodePage({ nodeId, userId, onChanged }: NodesPageProps & {
                             );
                         })}
                     </div>
+
+                    {/* 2026-12-09 (Shaq): the pages that use each of these
+                        nodes, right under them, so a page linked to a
+                        subnode (Life insurance under Insurance) shows here
+                        too. Hover a name to preview it. */}
+                    {nodes
+                        .map(other => ({ other, used: linkedPages(other.id, userId) }))
+                        .filter(({ used }) => used.length > 0)
+                        .map(({ other, used }) => (
+                            <div key={other.id} className="node-section-pages">
+                                <p className="node-section-pages__label">
+                                    Pages that use <strong>{other.title}</strong>
+                                </p>
+                                <PageLinks pages={used} empty="" />
+                            </div>
+                        ))}
                 </section>
             ))}
 

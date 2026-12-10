@@ -1,0 +1,911 @@
+/* =========================================================
+   Business.css                 (added 2026-12-08)
+   ---------------------------------------------------------
+   Everything Business mode: the black and white look, the
+   chooser after sign-in, and the Business hub. The mode is
+   set on <html data-mode="..."> (Data/workspaceMode.ts).
+   Student/Personal keeps the usual look.
+   ========================================================= */
+
+:root {
+  /* Business mode's background; the chooser fades it in too. */
+  --business-gradient: linear-gradient(150deg, #000 0%, #0d0d0d 35%, #2b2b2b 70%, #6e6e6e 100%);
+
+  /* Business items on the Calendar and in the hub. The page sets this
+     from the colour picked in the Business Hub (BusinessData.color). */
+  --business-color: #b48cff;
+}
+
+/* ── Business look: black and white gradient ───────────────────────── */
+:root[data-mode="business"] {
+  --bg-solid:         #0a0a0a;
+  --bg-sidebar:       rgba(0, 0, 0, 0.72);
+  --bg-toolbar:       rgba(0, 0, 0, 0.45);
+  --bg-panel:         rgba(0, 0, 0, 0.55);
+  --bg-panel-hover:   rgba(60, 60, 60, 0.45);
+  --bg-btn:           rgba(255, 255, 255, 0.08);
+  --bg-btn-hover:     rgba(255, 255, 255, 0.16);
+  --bg-btn-active:    rgba(255, 255, 255, 0.24);
+  --bg-btn-primary:   rgba(255, 255, 255, 0.20);
+
+  --text-label:       rgba(225, 225, 225, 0.62);
+  --text-h2:          rgba(240, 240, 240, 0.92);
+  --text-h3:          rgba(235, 235, 235, 0.95);
+  --text-logo:        rgba(240, 240, 240, 0.90);
+
+  --border-panel:     rgba(255, 255, 255, 0.16);
+  --border-panel-hover: rgba(255, 255, 255, 0.34);
+  --border-sidebar:   rgba(255, 255, 255, 0.12);
+  --border-toolbar:   rgba(255, 255, 255, 0.12);
+  --border-input-focus: rgba(255, 255, 255, 0.55);
+  --border-btn:       rgba(255, 255, 255, 0.32);
+  --border-btn-hover: rgba(255, 255, 255, 0.60);
+  --border-btn-primary: rgba(255, 255, 255, 0.50);
+
+  --accent-glow-btn:       rgba(255, 255, 255, 0.06);
+  --accent-glow-btn-hover: rgba(255, 255, 255, 0.16);
+  --accent-glow-input:     rgba(255, 255, 255, 0.12);
+  --accent-glow-panel:     rgba(255, 255, 255, 0.08);
+  --accent-glow-primary:   rgba(255, 255, 255, 0.16);
+  --accent-text-btn:       rgba(245, 245, 245, 0.92);
+  --accent-sidebar-btn-hover-bg:     rgba(255, 255, 255, 0.10);
+  --accent-sidebar-btn-hover-border: rgba(255, 255, 255, 0.26);
+  --accent-sidebar-btn-hover-glow:   rgba(255, 255, 255, 0.08);
+
+  --shadow-panel-hover: 0 8px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(255, 255, 255, 0.06);
+  --shadow-btn-primary: 0 0 18px rgba(255, 255, 255, 0.14);
+  --shadow-btn-primary-hover: 0 0 28px rgba(255, 255, 255, 0.22);
+
+}
+
+/* ── Business light: white with black text, the reverse of dark ────── */
+:root[data-mode="business"][data-theme="light"] {
+  /* 2026-12-09 round 8 (Shaq): silver instead of pure white, same as
+     Personal light. */
+  --bg-sidebar:       rgba(226, 226, 230, 0.92);
+  --bg-toolbar:       rgba(230, 230, 234, 0.86);
+  --bg-panel:         rgba(237, 237, 240, 0.94);
+  --bg-panel-hover:   rgba(225, 225, 229, 0.95);
+  --bg-input:         rgba(0, 0, 0, 0.04);
+  --bg-input-focus:   rgba(0, 0, 0, 0.07);
+  --bg-btn:           rgba(0, 0, 0, 0.05);
+  --bg-btn-hover:     rgba(0, 0, 0, 0.10);
+  --bg-btn-active:    rgba(0, 0, 0, 0.16);
+  --bg-btn-primary:   rgba(0, 0, 0, 0.12);
+
+  --text-base:        rgba(0, 0, 0, 0.88);
+  --text-muted:       rgba(0, 0, 0, 0.62);
+  --text-faint:       rgba(0, 0, 0, 0.44);
+  --text-label:       rgba(0, 0, 0, 0.55);
+  --text-heading:     rgba(0, 0, 0, 0.96);
+  --text-h2:          rgba(0, 0, 0, 0.90);
+  --text-h3:          rgba(0, 0, 0, 0.92);
+  --text-logo:        rgba(0, 0, 0, 0.85);
+
+  --border-panel:     rgba(0, 0, 0, 0.12);
+  --border-panel-hover: rgba(0, 0, 0, 0.28);
+  --border-sidebar:   rgba(0, 0, 0, 0.10);
+  --border-toolbar:   rgba(0, 0, 0, 0.10);
+  --border-input:     rgba(0, 0, 0, 0.18);
+  --border-input-focus: rgba(0, 0, 0, 0.50);
+  --border-btn:       rgba(0, 0, 0, 0.28);
+  --border-btn-hover: rgba(0, 0, 0, 0.55);
+  --border-btn-primary: rgba(0, 0, 0, 0.45);
+  --border-hr:        rgba(0, 0, 0, 0.10);
+
+  --accent-glow-btn:       rgba(0, 0, 0, 0.04);
+  --accent-glow-btn-hover: rgba(0, 0, 0, 0.10);
+  --accent-glow-input:     rgba(0, 0, 0, 0.08);
+  --accent-glow-panel:     rgba(0, 0, 0, 0.06);
+  --accent-glow-primary:   rgba(0, 0, 0, 0.10);
+  --accent-text-btn:       rgba(0, 0, 0, 0.88);
+  --accent-sidebar-btn-hover-bg:     rgba(0, 0, 0, 0.06);
+  --accent-sidebar-btn-hover-border: rgba(0, 0, 0, 0.18);
+  --accent-sidebar-btn-hover-glow:   rgba(0, 0, 0, 0.05);
+
+  --shadow-panel:       0 8px 28px rgba(0, 0, 0, 0.08);
+  --shadow-panel-hover: 0 8px 28px rgba(0, 0, 0, 0.12);
+  --shadow-btn-primary: 0 0 12px rgba(0, 0, 0, 0.10);
+  --shadow-btn-primary-hover: 0 0 20px rgba(0, 0, 0, 0.16);
+
+  /* The dark gradient turned inside out: black corner becomes off-white,
+     the light grey corner becomes mid grey. */
+  --business-gradient: linear-gradient(150deg, #d0d0d4 0%, #bdbdc2 70%, #a0a0a6 100%);
+  --bg-solid:         #e6e6ea;
+}
+
+/* Covers the starfield in Business, behind the app. It's a layer that
+   fades in and out, so switching modes eases from one look to the other. */
+.app-shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--business-gradient);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  pointer-events: none;
+}
+
+:root[data-mode="business"] .app-shell::before {
+  opacity: 1;
+}
+
+/* Colours ease across too while the mode or theme is changing
+   (the class is on <html> for a moment, see workspaceMode.ts). */
+:root.mode-switching .sidebar,
+:root.mode-switching .toolbar,
+:root.mode-switching .glass-panel,
+:root.mode-switching .sidebar-btn,
+:root.mode-switching button {
+  transition-property: background, background-color, border-color, color, box-shadow, transform;
+  transition-duration: 0.35s;
+}
+
+/* The Business section's sidebar items stand out a little more. */
+:root[data-mode="business"] .sidebar-btn--business {
+  border-color: var(--border-btn);
+}
+
+/* ── Chooser after sign-in (Components/ModeChooser.tsx) ─────────────── */
+.mode-chooser {
+  --chooser-side: 0;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-lg);
+  padding: var(--page-padding);
+  z-index: 1000;
+  /* Personal's night tint, fading out toward the right. */
+  background: rgba(5, 4, 22, calc(0.55 * (1 - var(--chooser-side))));
+  transition: background 0.3s ease;
+}
+
+/* Business's black and white gradient, fading in toward the right. */
+.mode-chooser::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--business-gradient);
+  opacity: var(--chooser-side);
+  transition: opacity 0.3s ease;
+}
+
+.mode-chooser__brand {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mode-chooser__greeting {
+  margin-top: calc(var(--space-sm) * -1);
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 600;
+  color: var(--text-heading);
+  text-align: center;
+}
+
+.mode-chooser__question {
+  margin-top: calc(var(--space-md) * -1);
+  color: var(--text-muted);
+  font-size: var(--font-size-base);
+}
+
+/* 2026-12-09: two compact cards side by side. */
+.mode-chooser__sides {
+  display: flex;
+  gap: var(--space-lg);
+  margin-top: var(--space-sm);
+}
+
+.mode-chooser__side {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: clamp(280px, 26vw, 360px);
+  min-height: 380px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: 28px;
+  text-align: left;
+  white-space: normal;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.25s, box-shadow 0.3s, filter 0.25s;
+}
+
+/* Two classes, so these beat the app's own button and button:hover. */
+.mode-chooser__side.mode-chooser__side--personal,
+.mode-chooser__side.mode-chooser__side--personal:hover {
+  /* 2026-12-09: solid, no stars: a deep navy with one soft glow, so the
+     card stands on its own instead of showing the city through it. */
+  background:
+    radial-gradient(120% 80% at 100% 100%, rgba(110, 120, 255, 0.22), transparent 60%),
+    linear-gradient(155deg, #07061a 0%, #0e0c2c 55%, #19164a 100%);
+  color: rgba(225, 232, 255, 0.95);
+}
+
+/* The black gradient with the slanted light and fine lines. */
+.mode-chooser__side.mode-chooser__side--business,
+.mode-chooser__side.mode-chooser__side--business:hover {
+  background:
+    /* Fine lines, just a hint (2026-12-09: about a twentieth as strong). */
+    repeating-linear-gradient(150deg, transparent 0 14px, rgba(255, 255, 255, 0.008) 14px 15px),
+    linear-gradient(150deg, #000 0%, #0e0e0e 45%, #2e2e2e 78%, #8a8a8a 100%);
+  color: rgba(245, 245, 245, 0.95);
+}
+
+/* A slanted band of light that slides across on hover. */
+.mode-chooser__side::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  z-index: -1;
+  background: linear-gradient(120deg, transparent 42%, rgba(255, 255, 255, 0.10) 50%, transparent 58%);
+  transform: translateX(-35%);
+  transition: transform 0.9s ease;
+  pointer-events: none;
+}
+
+.mode-chooser__side:hover,
+.mode-chooser__side:focus-visible {
+  transform: translateY(-6px);
+  border-color: rgba(255, 255, 255, 0.4);
+  box-shadow: 0 28px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.mode-chooser__side:hover::after { transform: translateX(35%); }
+
+/* The card the pointer isn't on dims a little but stays solid. */
+@media (hover: hover) {
+  .mode-chooser__sides:hover .mode-chooser__side:not(:hover) { filter: brightness(0.8); }
+}
+
+.mode-chooser__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--space-md);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.mode-chooser__title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mode-chooser__blurb {
+  font-size: var(--font-size-sm);
+  opacity: 0.7;
+}
+
+.mode-chooser__features {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin-top: var(--space-md);
+  font-size: var(--font-size-sm);
+  opacity: 0.85;
+}
+
+.mode-chooser__features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mode-chooser__features li::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
+}
+
+.mode-chooser__go {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--space-lg);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  opacity: 0.75;
+  transition: gap 0.25s ease, opacity 0.25s;
+}
+
+.mode-chooser__side:hover .mode-chooser__go { gap: 12px; opacity: 1; }
+
+.mode-chooser__last {
+  position: absolute;
+  top: 28px;
+  right: 28px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: var(--font-size-label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.mode-chooser__hint {
+  font-size: var(--font-size-sm);
+  color: var(--text-faint);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-chooser__side,
+  .mode-chooser__side::after { transition: none; }
+}
+
+/* Phone: one card above the other. */
+@media (max-width: 640px) {
+  .mode-chooser__sides { flex-direction: column; width: 100%; }
+  .mode-chooser__side { width: 100%; min-height: 0; padding: 22px; }
+  .mode-chooser__features { display: none; }
+  .mode-chooser__go { padding-top: var(--space-sm); }
+}
+
+/* ── Business hub (pages/BusinessPage.tsx) ──────────────────────────── */
+.business-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  max-width: 1100px;
+}
+
+.business-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.business-page__name {
+  font-size: var(--font-size-h1);
+  font-weight: 600;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-heading);
+  padding-inline: 0;
+  min-width: 240px;
+}
+
+.business-page__name:hover:not(:disabled),
+.business-page__name:focus {
+  border-color: var(--border-input);
+  padding-inline: var(--space-sm);
+}
+
+.business-page__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.business-page__color {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.business-page__color input {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.business-page__role {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+}
+
+.business-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--panel-padding);
+}
+
+.business-muted {
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.business-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.business-row {
+  display: grid;
+  grid-template-columns: 110px 1fr auto auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--border-panel);
+  border-radius: 4px;
+}
+
+.business-row { border-left-color: var(--business-color); }
+
+.business-row__date   { color: var(--text-muted); font-size: var(--font-size-sm); }
+.business-row__amount { font-variant-numeric: tabular-nums; }
+
+.business-table {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.business-table__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+/* Fields keep their own size; the first (name / payee) takes what's left. */
+.business-table__row > * {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.business-table__row > input:first-child {
+  flex: 1 1 200px;
+  max-width: 360px;
+}
+
+.business-field {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--font-size-xs);
+  color: var(--text-label);
+}
+
+.business-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-sm);
+}
+
+.business-money {
+  width: 110px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.business-budget { font-size: var(--font-size-sm); color: var(--text-muted); }
+.business-budget--over { color: rgba(255, 150, 130, 0.95); }
+
+.business-link {
+  align-self: flex-start;
+  font-size: var(--font-size-sm);
+  color: var(--accent-text-btn);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .business-row { grid-template-columns: 80px 1fr auto; }
+  .business-row > button { grid-column: 1 / -1; justify-self: start; }
+}
+
+.business-setup {
+  max-width: 520px;
+}
+
+/* Bills: status chips and month totals */
+.business-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.18));
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.business-chip--button { margin: 0 var(--space-xs) var(--space-xs) 0; cursor: pointer; }
+
+.business-status {
+  margin-left: var(--space-sm);
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background: rgba(127, 127, 127, 0.18);
+  color: var(--text-muted);
+}
+
+.business-status--overdue { background: rgba(255, 110, 90, 0.2); color: rgb(255, 150, 130); }
+.business-status--soon { background: rgba(255, 210, 90, 0.2); color: rgb(240, 200, 90); }
+.business-status--paid { background: rgba(110, 220, 150, 0.18); color: rgb(120, 210, 150); }
+
+:root[data-theme="light"] .business-status--overdue { color: rgb(180, 50, 30); }
+:root[data-theme="light"] .business-status--soon { color: rgb(150, 105, 0); }
+:root[data-theme="light"] .business-status--paid { color: rgb(30, 130, 70); }
+
+.business-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-sm);
+}
+
+.business-total {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.1);
+  border-left: 3px solid var(--business-color);
+}
+
+.business-total span { font-size: var(--font-size-sm); color: var(--text-muted); }
+.business-total strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.business-total--overdue { border-left-color: rgb(255, 120, 100); }
+
+/* Budget: month switcher, bars, unbudgeted row */
+.business-month { display: flex; align-items: center; gap: var(--space-sm); }
+.business-month h2 { margin: 0; }
+.business-month > button { width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; }
+
+.business-budget-line { display: grid; gap: 6px; padding-bottom: var(--space-sm); }
+
+.business-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.18);
+  overflow: hidden;
+}
+
+.business-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--business-color);
+  transition: width 0.4s ease;
+}
+
+.business-bar--over > span { background: rgb(255, 120, 100); }
+
+.business-unbudgeted {
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 150, 130, 0.6);
+  font-size: var(--font-size-sm);
+}
+
+/* Budget: money on hand, money in, this month's sum, running total */
+.business-income { display: grid; gap: var(--space-xs); }
+.business-income h3 { margin: 0; font-size: 1rem; }
+.business-field--inline { flex-direction: row; align-items: center; gap: 6px; }
+.business-field--inline input { width: 64px; }
+
+.business-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-md);
+  border-radius: 12px;
+  background: rgba(127, 127, 127, 0.08);
+}
+
+.business-sum > div { display: grid; gap: 2px; }
+.business-sum span { font-size: var(--font-size-sm); color: var(--text-muted); }
+.business-sum strong { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.business-sum__op { font-size: 1.4rem !important; opacity: 0.5; }
+
+.business-cash { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+
+.business-running { display: grid; gap: 2px; }
+
+.business-running__row {
+  display: grid;
+  grid-template-columns: 1.2fr repeat(4, 1fr);
+  gap: var(--space-sm);
+  padding: 8px var(--space-sm);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.business-running__row:not(.business-running__row--head):nth-child(even) { background: rgba(127, 127, 127, 0.07); }
+.business-running__row--head { font-size: var(--font-size-sm); color: var(--text-muted); }
+.business-running__row > :not(:first-child) { text-align: right; }
+.business-running__in { color: rgb(120, 210, 150); }
+.business-running__low { color: rgb(255, 130, 110); }
+:root[data-theme="light"] .business-running__in { color: rgb(30, 130, 70); }
+:root[data-theme="light"] .business-running__low { color: rgb(180, 50, 30); }
+
+/* Team: the pyramid. Each level is a band a little wider than the one
+   above it, with a thin line running down the middle joining them. */
+.team-pyramid {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-md) 0;
+}
+
+/* The line joining each level to the one above it. */
+.team-pyramid__level + .team-pyramid__level::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  width: 1px;
+  height: var(--space-lg);
+  background: var(--business-color);
+  opacity: 0.6;
+}
+
+.team-pyramid__level {
+  position: relative;
+  width: min(100%, calc(34% + var(--level) * 18%));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: 16px;
+  background: rgba(127, 127, 127, 0.06);
+  border: 1px solid var(--border-panel);
+}
+
+.team-pyramid__tier {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 4px 14px 4px 4px;
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.team-pyramid__rank {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--business-color);
+  color: #000;
+  font-size: 0.75rem;
+}
+
+.team-pyramid__count { color: var(--text-muted); font-weight: 400; }
+
+.team-pyramid__people {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
+.team-person-wrap { position: relative; }
+
+.team-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 170px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 14px;
+  text-align: left;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  transition: transform 0.2s ease, border-color 0.2s;
+}
+
+.team-person:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--border-btn-hover); }
+.team-person:disabled { opacity: 1; cursor: default; }
+.team-person--open { border-color: var(--business-color); }
+
+.team-person__avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--business-color) 30%, transparent);
+  font-weight: 600;
+}
+
+.team-person__text { display: grid; }
+.team-person__name { font-size: var(--font-size-sm); font-weight: 600; }
+.team-person__status { font-size: 0.75rem; color: var(--text-muted); }
+
+.team-person--add {
+  justify-content: center;
+  min-width: 52px;
+  padding: 8px 18px;
+  font-size: 1.3rem;
+  border-style: dashed;
+  color: var(--text-muted);
+}
+
+.team-person--form {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 220px;
+  padding: 10px;
+}
+
+.team-person__actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
+
+.team-person__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 6px;
+  width: 230px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--bg-solid);
+  border: 1px solid var(--border-panel);
+  box-shadow: var(--shadow-panel);
+}
+
+/* A tier's settings: one row per area, a segmented switch for access. */
+.team-tier-settings {
+  display: grid;
+  gap: 8px;
+  width: min(100%, 520px);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+}
+
+.team-tier-settings__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--font-size-sm);
+}
+
+.team-segment {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.team-segment__btn {
+  padding: 4px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.team-segment__btn--on { background: var(--bg-btn-active); color: var(--text-heading); }
+.team-segment__btn:disabled { cursor: default; }
+
+@media (max-width: 640px) {
+  .team-pyramid__level { width: 100%; }
+  .team-tier-settings__row { flex-direction: column; align-items: flex-start; }
+}
+
+/* Where the business is saved (hub header) and the join page. */
+.business-sync { font-size: var(--font-size-sm); color: var(--text-faint); }
+.business-sync--error { color: rgb(255, 130, 110); }
+:root[data-theme="light"] .business-sync--error { color: rgb(180, 50, 30); }
+
+.join-invite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+  padding: var(--space-md);
+  border-radius: 12px;
+  border: 1px solid var(--border-panel);
+}
+
+/* Who you're adding, found by @username or email (2026-12-09) */
+.team-lookup { margin: 0; font-size: var(--font-size-sm); color: var(--text-muted); line-height: 1.4; }
+.team-lookup b { color: var(--text-primary); }
+
+/* ── Teams page (2026-12-09) ──────────────────────────────────────────── */
+.teams-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: var(--space-lg, 20px);
+}
+.teams-header__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: var(--business-color, #b48cff);
+  background: color-mix(in srgb, var(--business-color, #b48cff) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--business-color, #b48cff) 40%, transparent);
+}
+.teams-header__text { flex: 1; min-width: 0; }
+.teams-header__text h1 { margin: 0; font-size: 1.6rem; }
+.teams-header__text p { margin: 2px 0 0; }
+.teams-header__badge {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  color: var(--business-color, #b48cff);
+  border: 1px solid color-mix(in srgb, var(--business-color, #b48cff) 45%, transparent);
+}
+.teams-section-title { display: flex; align-items: center; gap: 8px; }
+.teams-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-panel);
+}
+.teams-row:first-of-type { border-top: none; }
+.teams-row__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--business-color, #b48cff);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.teams-row__text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.teams-row__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.teams-row__actions { flex: none; display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 600px) {
+  .teams-row { flex-wrap: wrap; }
+  .teams-row__actions { width: 100%; justify-content: flex-end; }
+  .teams-header { flex-wrap: wrap; }
+}
+.team-pyramid__tier:disabled { cursor: default; opacity: 1; }
+/* Recurring payments: who and what read left, dates and money right. */
+.recurring-list .business-running__row { grid-template-columns: 1.4fr 1fr 1.1fr 0.8fr 0.9fr; }
+.recurring-list .business-running__row > :nth-child(2),
+.recurring-list .business-running__row > :nth-child(3) { text-align: left; }
+@media (max-width: 600px) {
+  .recurring-list .business-running__row { grid-template-columns: 1.3fr 1fr 0.9fr; }
+  .recurring-list .business-running__row > :nth-child(2),
+  .recurring-list .business-running__row > :nth-child(3) { display: none; }
+}
+
+/* ── Solo business: just you, until you make it a team (2026-12-09) ── */
+.business-solo { border-style: dashed; }
+.business-solo__row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.business-solo__row input { flex: 1 1 220px; width: auto; }

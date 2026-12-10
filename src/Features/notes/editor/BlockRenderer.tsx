@@ -139,7 +139,8 @@ export default function BlockRenderer({
                     tasks ={tasks}
                     onEditTask={onEditTask}
                     onDeleteTask={onDeleteTask}
-                    onDeleteBlock={onDeleteBlock} />
+                    onDeleteBlock={onDeleteBlock}
+                    focused={focused} />
                     </div>
             );
 

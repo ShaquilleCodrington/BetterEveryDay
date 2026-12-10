@@ -8,7 +8,6 @@ import { getInvoices, saveInvoice as saveInvoiceToStorage, } from "../Features/i
 // 2026-12-04: deleting saved invoices.
 import { deleteInvoice } from "../Features/invoice/invoiceStorage";
 import { ChevronRight } from "lucide-react";
-import "../Features/invoice/invoice.css";
 // 2026-12-03: print and PDF.
 import { FileDown, Printer } from "lucide-react";
 import { downloadInvoicePdf } from "../Features/document/exportPdf";

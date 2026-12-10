@@ -246,7 +246,7 @@ export function useFormattedView(
 }
 
 // The block's format as attributes the editor's CSS reads
-// (Css/FormatMenu.css, "Formatted blocks in the editor"). Only fields that are set are written.
+// (Css/notebook-journey.css, "Formatted blocks in the editor"). Only fields that are set are written.
 export function formatAttributes(format?: BlockFormat) {
     if (!format) return {};
 

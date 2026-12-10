@@ -2,15 +2,14 @@
 import { Link, NavLink } from "react-router-dom";
 import Tooltip from "./Tooltip"; 
 // CHANGED: import the Lucide icons used in the nav
-import { Signpost, ListTodo, Sticker, NotebookTabs, Road, 
-  PanelLeft,FileText, CalendarDays, PanelsTopLeft,
-  // 2026-11-29
-  Users, Network, } from "lucide-react";
+// 2026-12-08: the page icons now come with the page list (workspaceMode.ts).
+import { PanelLeft, Users } from "lucide-react";
 import { toggleResearch } from "../Features/research/researchStorage";
 // 2026-12-04: the logo row's line lines up with the toolbar's line.
 import { useLayoutEffect } from "react";
 // 2026-12-03: icons-only Sidebar button sizing.
-import "../Css/Sidebar.css";
+// 2026-12-08: Personal / Student / Business.
+import { homeForMode, pagesForMode, useWorkspaceMode, WORKSPACE_MODES } from "../Data/workspaceMode";
 // CHANGED: added props so the parent (MainLayout) can control collapsed state
 
 type SidebarState = "closed" | "collapsed" | "open";
@@ -22,9 +21,11 @@ interface SidebarProps {
 
 // CHANGED: now accepts `collapsed` prop
 export default function Sidebar({ state, onToggle }: SidebarProps) {
+  // 2026-12-08: which side of your life you're working in.
+  const [mode, setMode] = useWorkspaceMode();
 
   // 2026-12-04: the toolbar's height, as --toolbar-height, so the line
-  // under the logo sits level with the toolbar's line (Css/Sidebar.css).
+  // under the logo sits level with the toolbar's line (Css/layout.css).
   // The toolbar can wrap to two rows on narrow screens, so it's watched.
   useLayoutEffect(() => {
     const toolbar = document.querySelector<HTMLElement>(".toolbar");
@@ -58,86 +59,59 @@ export default function Sidebar({ state, onToggle }: SidebarProps) {
             <PanelLeft size={18} />
           </button>
         </Tooltip>
-        <Link to="/congruence" className="sidebar-logo-link">
+        <Link to={homeForMode(mode)} className="sidebar-logo-link">
           {!collapsed && <div className="sidebar-logo">BetterEveryDay</div>}
         </Link>
       </div>
+
+      {/* 2026-12-08: Student/Personal or Business switch. Icons-only
+          shows the first letter of each. */}
+      <div className="mode-switch" role="radiogroup" aria-label="Mode" data-active={mode}>
+        {WORKSPACE_MODES.map((item) => (
+          <Tooltip key={item.id} text={item.label}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === item.id}
+              className={`mode-switch__btn${mode === item.id ? " mode-switch__btn--active" : ""}`}
+              onClick={() => setMode(item.id)}
+            >
+              {collapsed ? item.short[0] : item.short}
+            </button>
+          </Tooltip>
+        ))}
+      </div>
       
+      {/* 2026-12-08: the pages come from one list per mode
+          (Data/workspaceMode.ts), shared with the folder tabs. Business
+          swaps Dashboard and Task List for its own pages and has no
+          Research; Personal never shows invoices. */}
       <nav className="sidebar-nav">
-        <Link to="/congruence">
-          <button className="sidebar-btn">
-            
-            <Signpost size={18} className="sidebar-btn-icon" />
-            {/* CHANGED: label hidden when collapsed */}
-            {!collapsed && <span className="sidebar-btn-label">Dashboard</span>}
-          </button>
-        </Link>
-        {/* 2026-11-29 */}
-        <NavLink to="/task">
+        {pagesForMode(mode).map((page) => {
+          const Icon = page.icon;
+          const content = (
+            <>
+              <Icon size={18} className="sidebar-btn-icon" />
+              {!collapsed && <span className="sidebar-btn-label">{page.label}</span>}
+            </>
+          );
 
-          <button className="sidebar-btn">
-            <ListTodo size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">Task List</span>}
-          </button>
-        </NavLink>
+          // Research opens the side panel rather than a page.
+          if (!page.path) {
+            return (
+              <button key={page.id} type="button" className="sidebar-btn" onClick={toggleResearch}>
+                {content}
+              </button>
+            );
+          }
 
-        <NavLink to="/calendar">
-          <button className="sidebar-btn">
-            <CalendarDays size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">Calendar</span>}
-          </button>
-        {/* 2026-11-29 */}
-        </NavLink>
-
-        <NavLink to="/congruence">
-          <button className="sidebar-btn">
-            <Sticker size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">Congruence</span>}
-          </button>
-        </NavLink>
-
-        {/* 2026-11-29 */}
-        <NavLink to="/Notebook">
-          <button className="sidebar-btn">
-            <NotebookTabs size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">Notebook</span>}
-          </button>
-        </NavLink>
-
-        <NavLink to="/Journey">
-          <button className="sidebar-btn">
-            <Road size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">Journey</span>}
-          </button>
-        {/* 2026-11-29 */}
-        </NavLink>
-    
-
-        {/* 2026-11-29 */}
-        <NavLink to="/nodes">
-          <button className="sidebar-btn">
-            <Network size={18} className="sidebar-btn-icon" />
-            {!collapsed && <span className="sidebar-btn-label">My Nodes</span>}
-          </button>
-        </NavLink>
-
-        <NavLink to="/invoice">
-          <button className="sidebar-btn">
-            <FileText size={18} className="sidebar-btn-icon" />
-            {!collapsed && (
-              <span className="sidebar-btn-label">Invoice</span>
-            )}
-          </button>
-        {/* 2026-11-29 */}
-        </NavLink>
-
-        <button type="button" className="sidebar-btn" onClick={toggleResearch}>
-          <PanelsTopLeft size={18} className="sidebar-btn-icon" />
-          {!collapsed && (
-            <span className="sidebar-btn-label">Research</span>
-          )}
-        </button>
-        
+          return (
+            // "end" so Business Hub isn't marked open on /business/payroll.
+            <NavLink key={page.id} to={page.path} end={page.id === "business"}>
+              <button className="sidebar-btn">{content}</button>
+            </NavLink>
+          );
+        })}
       </nav>
 
       {/* 2026-11-29 */}

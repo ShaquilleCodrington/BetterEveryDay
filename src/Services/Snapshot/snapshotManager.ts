@@ -55,6 +55,9 @@ import {
     loadMentions, saveMentions,
 } from "../../Features/notes/storage/knowledgeStorage";
 import { nodeIdsOnPages } from "../../Features/notes/utils/knowledgeRules";
+// 2026-12-09: a solo business travels with your snapshot.
+import type { BusinessData } from "../../Features/business/types";
+import { adoptTeamBusiness, loadBusiness, loadParkedSolo, saveBusinessAsIs, saveParkedSolo } from "../../Features/business/businessStorage";
 
 export interface ReconcileOptions {
     baseline?: unknown;
@@ -210,6 +213,36 @@ const byJourneyId = (item: { journeyId: string }) => item.journeyId;
 //
 // This function performs reconciliation only.
 // It does not communicate with Firebase.
+// 2026-12-09: of two saved copies of the business, the newer one.
+function newerBusiness(a: BusinessData | null, b: BusinessData | null): BusinessData | null {
+    if (!a) return b;
+    if (!b) return a;
+    return (a.updatedAt ?? "") >= (b.updatedAt ?? "") ? a : b;
+}
+
+// 2026-12-09 (Shaq): a solo business made or changed on another device
+// comes to this one through the snapshot. A team business comes from the
+// shared database instead; the snapshot only says it stopped being solo.
+function restoreBusiness(saved: BusinessData | null | undefined): void {
+    if (!saved) return;
+    const local = loadBusiness();
+    if (saved.solo) {
+        const newer = !local || (local.solo && local.id === saved.id && (saved.updatedAt ?? "") > (local.updatedAt ?? ""));
+        if (newer) saveBusinessAsIs(saved);
+        return;
+    }
+    // Made a team elsewhere: stop treating this copy as solo, so signing in
+    // pulls the team's copy.
+    if (local?.solo && local.id === saved.id) adoptTeamBusiness(local, saved.ownerUid);
+}
+
+// A solo business set aside on another device, unless it's open here.
+function restoreParked(saved: BusinessData | null | undefined): void {
+    if (!saved || loadBusiness()?.id === saved.id) return;
+    const here = loadParkedSolo();
+    if (!here || (here.id === saved.id && (saved.updatedAt ?? "") > (here.updatedAt ?? ""))) saveParkedSolo(saved);
+}
+
 export function reconcileSnapshots(
     localSnapshot: Snapshot,
     cloudSnapshot: Snapshot,
@@ -358,6 +391,13 @@ export function reconcileSnapshots(
                 deleted.knowledgeMentions,
                 byId
             ),
+
+        // 2026-12-09: the newer save of the business wins.
+        business:
+            newerBusiness(localSnapshot.business ?? null, cloudSnapshot.business ?? null),
+
+        parkedBusiness:
+            newerBusiness(localSnapshot.parkedBusiness ?? null, cloudSnapshot.parkedBusiness ?? null),
 
         // ★★★★★ CHANGED 10/25/2026 ★★★★★ — NEW: save the merged list,
         // minus anything older than the retention period.
@@ -667,6 +707,10 @@ export async function restoreSnapshotToLocalStorage(
         updatedAt:
             new Date().toISOString(),
     };
+
+    // 2026-12-09
+    restoreBusiness(snapshot.business);
+    restoreParked(snapshot.parkedBusiness);
 
     saveCurrentSnapshot(
         restoredSnapshot

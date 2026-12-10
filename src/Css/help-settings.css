@@ -1,0 +1,586 @@
+/* =========================================================
+   help-settings.css
+   ---------------------------------------------------------
+   Help documentation and the contextual help button.
+   (2026-12-08: CSS grouped into feature files; see the list
+   in main.tsx and App.tsx for the order they load in.)
+   ========================================================= */
+
+
+/* ════ Help page (was App.css) ════ */
+
+/* ── Help Page ──────────────────────────────────────────────────────────── */
+.help-page {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding-bottom: var(--space-xl);
+}
+
+/* ── About block (goal + benefits) ─────────────────────────────────────── */
+.help-about {
+  padding: 24px 20px 18px;
+  margin-top: var(--space-lg);
+  margin-bottom: var(--space-xl);
+  scroll-margin-top: var(--space-lg);
+  text-align: left;
+}
+
+.help-about-header {
+  padding-bottom: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.help-about-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-logo);
+  margin: 0;
+  text-shadow: 0 0 20px rgba(160, 190, 255, 0.3);
+}
+
+.help-about-tagline {
+  font-size: var(--font-size-sm);
+  color: rgba(160, 190, 255, 0.7);
+  margin: var(--space-xs) 0 0;
+  letter-spacing: 0.02em;
+}
+
+.help-about-section + .help-about-section {
+  margin-top: var(--space-lg);
+}
+
+.help-about-section h3 {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin: 0 0 var(--space-sm);
+}
+
+.help-about-section p {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.85);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 720px;
+}
+
+.help-about-section p + p {
+  margin-top: var(--space-sm);
+}
+
+.help-about-benefits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.help-about-benefits li {
+  position: relative;
+  padding-left: 20px;
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.85);
+  line-height: 1.6;
+  max-width: 700px;
+}
+
+.help-about-benefits li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(160, 190, 255, 0.7);
+  box-shadow: 0 0 8px rgba(160, 190, 255, 0.5);
+}
+
+.help-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.help-chapter {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.help-chapter:hover {
+  border-color: var(--border-panel-hover);
+  background: var(--bg-panel-hover);
+}
+
+.help-chapter-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 14px 20px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.help-chapter-icon {
+  font-size: 15px;
+  color: rgba(160, 190, 255, 0.75);
+  flex-shrink: 0;
+  width: 18px;
+  text-align: center;
+}
+
+.help-chapter-header h3 {
+  flex: 1;
+  font-size: var(--font-size-h3);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-h3);
+  margin: 0;
+}
+
+.help-chapter-caret {
+  font-size: 16px;
+  color: rgba(160, 190, 255, 0.5);
+  transform: rotate(90deg);
+  transition: transform 0.2s;
+  flex-shrink: 0;
+}
+
+.help-chapter-caret.open {
+  transform: rotate(-90deg);
+}
+
+.help-chapter-body {
+  padding: 0 20px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  padding-top: var(--space-sm);
+}
+
+.help-chapter-body p {
+  font-size: var(--font-size-sm);
+  color: rgba(255, 255, 255, 0.58);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.help-chapter-body p + p {
+  margin-top: var(--space-sm);
+}
+
+.help-chapter-placeholder {
+  color: rgba(255, 255, 255, 0.35) !important;
+  font-style: italic;
+}
+
+/* ── Page intro ─────────────────────────────────────────────────────────── */
+.help-page-intro {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.72);
+  line-height: 1.6;
+  max-width: 640px;
+  margin-top: -6px;
+  margin-bottom: var(--space-lg);
+}
+
+/* ── Quick nav ──────────────────────────────────────────────────────────── */
+.help-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xl);
+}
+
+.help-toc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  color: rgba(220, 235, 255, 0.80);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: 999px;
+  backdrop-filter: blur(var(--blur-panel));
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+  transition: color 0.2s, background 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+
+.help-toc-link:hover {
+  color: rgba(255, 255, 255, 0.97);
+  background: var(--bg-panel-hover);
+  border-color: var(--border-panel-hover);
+  box-shadow: 0 0 14px var(--accent-glow-panel);
+  transform: translateY(-1px);
+}
+
+.help-toc-icon {
+  font-size: 13px;
+}
+
+/* ── Documentation section cards ───────────────────────────────────────── */
+.help-section {
+  padding: 24px 20px 22px;
+  margin-top: var(--space-xl);
+  scroll-margin-top: var(--space-lg);
+  text-align: left;
+}
+
+.help-section-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding-bottom: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.help-section-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  font-size: 20px;
+  border-radius: 12px;
+  background: var(--bg-btn);
+  border: 1px solid var(--border-btn);
+  box-shadow: 0 0 16px var(--accent-glow-btn);
+}
+
+.help-section-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--text-heading);
+  margin: 0;
+}
+
+.help-section-subtitle {
+  font-size: var(--font-size-sm);
+  color: rgba(160, 190, 255, 0.7);
+  margin: var(--space-xs) 0 0;
+}
+
+.help-section-body > p {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.85);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 720px;
+}
+
+/* New sub-blocks inside a section always start with clear vertical
+   breathing room instead of running on from the previous element. */
+.help-section-body > * + * {
+  margin-top: var(--space-lg);
+}
+
+.help-subsection h3 {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin: 0 0 var(--space-sm);
+}
+
+.help-subsection h4 {
+  margin: 0 0 4px;
+}
+
+.help-subsection > p {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.85);
+  line-height: 1.65;
+  margin: 0;
+  max-width: 700px;
+}
+
+.help-subsection > p + p {
+  margin-top: var(--space-sm);
+}
+
+/* ── Numbered step lists ────────────────────────────────────────────────── */
+.help-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.help-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.85);
+  line-height: 1.6;
+}
+
+.help-step-index {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: rgba(200, 220, 255, 0.95);
+  background: var(--bg-btn);
+  border: 1px solid var(--border-btn);
+}
+
+/* ── Callouts (tip / warning / note) ────────────────────────────────────── */
+.help-callout {
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-panel);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.help-callout-icon {
+  flex-shrink: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.help-callout-title {
+  display: block;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.help-callout-text p {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.82);
+  line-height: 1.6;
+  margin: 0;
+}
+
+.help-callout-tip {
+  border-color: rgba(120, 200, 160, 0.30);
+  background: rgba(90, 200, 150, 0.07);
+}
+.help-callout-tip .help-callout-title { color: rgba(140, 230, 180, 0.95); }
+
+.help-callout-warning {
+  border-color: rgba(255, 180, 90, 0.32);
+  background: rgba(255, 160, 60, 0.08);
+}
+.help-callout-warning .help-callout-title { color: rgba(255, 195, 120, 0.95); }
+
+.help-callout-note {
+  border-color: rgba(160, 190, 255, 0.30);
+  background: rgba(120, 160, 255, 0.07);
+}
+.help-callout-note .help-callout-title { color: rgba(180, 210, 255, 0.95); }
+
+/* ── Mood cards (Congruence) ────────────────────────────────────────────── */
+.help-mood-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-md);
+}
+
+.help-mood-card {
+  padding: var(--space-md);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-panel);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+}
+
+.help-mood-card h4 {
+  margin: var(--space-xs) 0 4px;
+}
+
+.help-mood-card p {
+  font-size: var(--font-size-xs);
+  color: rgba(220, 235, 255, 0.72);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.help-mood-icon {
+  font-size: 20px;
+}
+
+.help-mood-focus     { border-color: rgba(100, 160, 255, 0.30); }
+.help-mood-planning  { border-color: rgba(255, 180, 60, 0.30); }
+.help-mood-recharge  { border-color: rgba(60, 220, 160, 0.30); }
+
+/* ── Block type reference cards (Notebook) ──────────────────────────────── */
+.help-block-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-md);
+}
+
+.help-block-card {
+  padding: var(--space-md);
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-panel);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+}
+
+.help-block-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.help-block-card h4 {
+  margin: var(--space-xs) 0 4px;
+}
+
+.help-block-card p {
+  font-size: var(--font-size-xs);
+  color: rgba(220, 235, 255, 0.72);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ── Keyboard shortcut list ──────────────────────────────────────────────── */
+.help-shortcut-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.help-shortcut-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.help-shortcut-row:last-child {
+  border-bottom: none;
+}
+
+.help-shortcut-plus {
+  color: rgba(255, 255, 255, 0.4);
+  font-size: var(--font-size-xs);
+}
+
+.help-shortcut-desc {
+  font-size: var(--font-size-sm);
+  color: rgba(220, 235, 255, 0.78);
+  margin-left: 6px;
+}
+
+.help-kbd {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  font-size: var(--font-size-xs);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  color: rgba(230, 240, 255, 0.92);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 900px) {
+  .help-mood-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ════ Contextual help (was App.css) ════ */
+
+/* ── Contextual Help Button (toolbar) ──────────────────────────────────── */
+.context-help-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.context-help-popup {
+  width: min(560px, 90vw);
+  max-height: 78vh;
+  padding: var(--popup-padding);
+  border-radius: var(--radius-popup);
+  display: flex;
+  flex-direction: column;
+
+  /* .glass-panel's default background is only ~38% opaque, which let
+     page content behind the overlay show through and fight with the
+     help text. This popup is read-focused (longer blocks of body
+     text), so it gets a much more solid background instead. */
+  background: rgba(16, 10, 40, 0.97);
+}
+
+.context-help-popup-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+  flex-shrink: 0;
+}
+
+.context-help-popup-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.context-help-popup-body {
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160,190,255,0.15) transparent;
+}
+
+.context-help-popup-body::-webkit-scrollbar { width: 5px; }
+.context-help-popup-body::-webkit-scrollbar-thumb {
+  background: rgba(160,190,255,0.15);
+  border-radius: 3px;
+}
+
+.context-help-popup-body > * + * {
+  margin-top: var(--space-lg);
+}
+
+/* Profile username (2026-12-09) */
+.profile-username { margin: -2px 0 6px; font-size: var(--font-size-sm); color: var(--text-muted); }
+.profile-username-check { margin: 6px 0 0; font-size: var(--font-size-sm); color: var(--text-muted); }
+.profile-username-check--available, .profile-username-check--yours { color: #4ade80; }
+.profile-username-check--taken, .profile-username-check--invalid { color: #f87171; }
+:root[data-theme="light"] .profile-username-check--available, :root[data-theme="light"] .profile-username-check--yours { color: #15803d; }
+:root[data-theme="light"] .profile-username-check--taken, :root[data-theme="light"] .profile-username-check--invalid { color: #b91c1c; }

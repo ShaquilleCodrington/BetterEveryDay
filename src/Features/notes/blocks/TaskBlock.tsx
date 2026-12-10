@@ -13,21 +13,21 @@ interface Props {
     onEditTask: (task: Task) => void;
     onDeleteTask: (id: string) => void;
     onDeleteBlock:(blockId: string) => void;
+    // 2026-12-07: true right after the block is made or converted.
+    focused?: boolean;
 }
 
 
 
 export default function TaskBlock(
     { block, tasks,
-      onEditTask, onDeleteTask, onDeleteBlock,
+      onEditTask, onDeleteTask, onDeleteBlock, focused,
      }: Props) {
 
     // Only render task blocks
    if (block.type !== "task") return null;
 
    
-    // Controls whether the edit popup is open
-    const [editingTask, setEditingTask] = useState<Task | null>(null);
     const { requestDelete, confirmDialog } = useConfirmDelete();
     
      // Find the task attached to this block
@@ -36,6 +36,16 @@ export default function TaskBlock(
     const matchedTask = tasks.find(
         (storedTask) => storedTask.id === taskId
     );
+
+    // Controls whether the edit popup is open.
+    // 2026-12-07: a task just made with "/task" has no title or due
+    // date yet, so its editor opens straight away to set them.
+    const [editingTask, setEditingTask] = useState<Task | null>(() =>
+        focused && matchedTask && matchedTask.title === "" && !matchedTask.dueDate
+            ? matchedTask
+            : null
+    );
+
 
     // Task was deleted but block still exists
     if (!matchedTask) {

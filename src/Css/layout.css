@@ -1,0 +1,1297 @@
+/* =========================================================
+   layout.css
+   ---------------------------------------------------------
+   The app frame: shell, sidebar, toolbar, page container,
+   shared panels and popovers, tooltip, sign-in, folder tabs.
+   (2026-12-08: CSS grouped into feature files; see the list
+   in main.tsx and App.tsx for the order they load in.)
+   ========================================================= */
+
+
+/* ════ App shell, sidebar, toolbar, page container, panels (was App.css) ════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   APP LAYOUT — all values reference tokens from base.css :root
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.app-shell {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* ── Sidebar ────────────────────────────────────────────────────────────── */
+.sidebar {
+  width: var(--sidebar-width);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--sidebar-padding);
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(var(--blur-sidebar));
+  -webkit-backdrop-filter: blur(var(--blur-sidebar));
+  border-right: 1px solid var(--border-sidebar);
+  box-shadow: inset -1px 0 0 rgba(255,255,255,0.04), var(--shadow-sidebar);
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100vh;
+  overflow: hidden;
+  transition: width 0.2s ease, padding 0.2s ease;
+  position: relative;
+    z-index: 100;
+}
+.app-shell {
+    position: relative;
+}
+
+
+
+
+/* CHANGED: new block — collapsed sidebar state */
+.sidebar.sidebar--collapsed {
+  width: 100%;
+  padding-left: var(--space-xs);
+  padding-right: var(--space-xs);
+}
+
+/* CHANGED: new block — center icons, tighten padding when collapsed */
+.sidebar.sidebar--collapsed .sidebar-btn {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+
+/* CHANGED: was ".sidebar.sidebar--collapsed .sidebar-logo" — now targets the row,
+   and centers the toggle button when the logo text is hidden */
+.sidebar.sidebar--collapsed .sidebar-logo-row {
+  padding-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
+  justify-content: center;
+}
+
+/* CHANGED: margin-bottom / padding-bottom / border-bottom removed from here —
+   moved up to .sidebar-logo-row above, since the border now spans the whole row */
+.sidebar-logo {
+  /* 2026-12-09 (Shaq): the final Y was cut off. Smaller type and
+     tighter spacing so the whole word fits; still one word. */
+  font-size: calc(var(--font-size-logo) - 1px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-logo);
+  text-shadow: 0 0 20px rgba(160, 190, 255, 0.4);
+  white-space: nowrap;
+  overflow: hidden;
+  min-width: 0;
+}
+
+
+/* CHANGED: new block — row that holds the toggle button + logo side by side */
+.sidebar-logo-row {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 10px);
+  min-width: 0;
+  margin-bottom: var(--space-xl);
+  padding-bottom: var(--space-lg);
+  border-bottom: 1px solid var(--border-sidebar);
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  flex: 1;
+  min-width: 0;
+}
+.sidebar-btn {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 10px); 
+  width: 100%;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+
+  padding-block: 9px;
+  padding-inline: clamp(6px, 1vw, 12px);
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.09em;
+  color: var(--text-sidebar, rgba(200, 218, 255, 0.65));
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sidebar-btn);
+  box-shadow: none;
+  overflow: hidden;
+  text-align: left;
+  box-sizing: border-box;
+  transition: color 0.2s, background 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+/* CHANGED: new block — icon sizing/centering inside sidebar buttons */
+.sidebar-btn-icon {
+  flex: 0 0 clamp(14px, 1.5vw, 20px);
+  
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  
+}
+
+/* CHANGED: new block — label text handling */
+.sidebar-btn-label { 
+  flex: 1 1 auto;
+  min-width: 0;
+
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  font-size: clamp(
+    9px,
+    0.9vw,
+    var(--font-size-xs)
+  );
+}
+
+.sidebar-btn:hover {
+  color: var(--text-sidebar-active, rgba(230, 242, 255, 0.97));
+  background: var(--accent-sidebar-btn-hover-bg);
+  border-color: var(--accent-sidebar-btn-hover-border);
+  box-shadow: 0 0 14px var(--accent-sidebar-btn-hover-glow);
+  transform: none;
+}
+
+.sidebar-btn:active { transform: none; }
+
+/* 2026-11-29: no link underlines in the sidebar */
+.sidebar a { text-decoration: none; }
+
+/* 2026-11-29: the page you're on */
+.sidebar a.active .sidebar-btn {
+  color: var(--text-sidebar-active, rgba(230, 242, 255, 0.97));
+  background: var(--accent-sidebar-btn-hover-bg);
+  border-color: var(--accent-sidebar-btn-hover-border);
+}
+
+/* 2026-11-29: Community section tabs */
+.community-tab {
+  padding: 8px 14px;
+  color: rgba(220, 235, 255, 0.75);
+  text-decoration: none;
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-sidebar-btn);
+}
+
+.community-tab.active {
+  color: #fff;
+  background: var(--bg-btn-primary);
+  border-color: var(--border-btn-primary);
+}
+
+/* ── Main Content ───────────────────────────────────────────────────────── */
+.main-content {
+  position:relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: transparent;
+}
+
+/* ── Toolbar ────────────────────────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;           
+  row-gap: var(--space-sm); 
+  padding: var(--toolbar-padding);
+  background: var(--bg-toolbar);
+  backdrop-filter: blur(var(--blur-toolbar));
+  -webkit-backdrop-filter: blur(var(--blur-toolbar));
+  border-bottom: 1px solid var(--border-toolbar);
+  box-shadow: 0 1px 0 rgba(255,255,255,0.04), var(--shadow-toolbar);
+  flex-shrink: 0;
+}
+
+
+
+/* CHANGED: new block — style for the PanelLeft toggle button */
+.toolbar-icon-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ── Page Container ─────────────────────────────────────────────────────── */
+.page-container {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--page-padding);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(160,190,255,0.15) transparent;
+  z-index: 1;
+}
+
+.page-container::-webkit-scrollbar { width: 5px; }
+.page-container::-webkit-scrollbar-thumb {
+  background: rgba(160,190,255,0.15);
+  border-radius: 3px;
+}
+
+/* ── Section Heading ────────────────────────────────────────────────────── */
+.section-heading {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin-bottom: var(--space-md);
+}
+
+/* ── Glass Panel (base class) ───────────────────────────────────────────── */
+.glass-panel {
+  background: var(--bg-panel);
+  backdrop-filter: blur(var(--blur-panel));
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 0 0 1px rgba(255,255,255,0.23);
+}
+
+/* ════ Animated accordion body and popovers (was App.css) ════ */
+
+/* ── Animated accordion body ───────────────────────────────────────────────
+   Wraps the expandable content in a 1-row grid that tweens between a 0fr
+   and 1fr row-track size. This animates smoothly to the content's natural
+   height without JS measuring pixel heights, and collapses cleanly back to
+   zero. The .accordion-body-inner wrapper is required because grid-track
+   animation can't itself clip overflowing content. When smooth scrolling is
+   turned off in Settings, callers add the "no-motion" class, which removes
+   the transition so the accordion snaps open/closed instantly instead. */
+.accordion-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.28s ease;
+}
+
+.accordion-body.open {
+  grid-template-rows: 1fr;
+}
+
+.accordion-body.no-motion {
+  transition: none;
+}
+
+.accordion-body-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ── Animated popovers (task picker, etc.) ─────────────────────────────────
+   For panels that mount/unmount entirely (rather than toggling a class,
+   like the accordions above), a plain CSS animation on mount is simplest:
+   no state needed for "closing", it just plays once when the element
+   appears. Add the "no-motion" class alongside "popover-panel" to skip the
+   animation when smooth scrolling is turned off in Settings. */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.popover-panel {
+  animation: popover-in 0.16s ease;
+  transform-origin: top right;
+}
+
+.popover-panel.no-motion {
+  animation: none;
+}
+
+/* ════ Tooltip (was App.css) ════ */
+
+/* ── Tooltip ────────────────────────────────────────────────────────────── */
+.tooltip-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.tooltip-bubble {
+  position: absolute;
+  z-index: 200;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  max-width: 240px;
+  white-space: normal;
+  width: max-content;
+  padding: 6px 10px;
+  font-size: var(--font-size-xs);
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: rgba(235, 242, 255, 0.95);
+  background: rgba(12, 8, 32, 0.92);
+  border: 1px solid var(--border-panel);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  animation: tooltip-fade-in 0.12s ease-out;
+}
+
+.tooltip-bottom { top: calc(100% + 8px); }
+.tooltip-top { bottom: calc(100% + 8px); }
+.tooltip-right { left: calc(100% + 8px); top: 50%; transform: translateY(-50%); }
+.tooltip-left { right: calc(100% + 8px); left: auto; top: 50%; transform: translateY(-50%); }
+
+@keyframes tooltip-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ════ Sign-in (was App.css) ════ */
+
+.firebase-login {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+}
+.login-page {
+    
+    position: relative;
+
+    width: 100vw;
+    min-height: 100vh;
+
+    padding: 40px;
+    box-sizing: border-box;
+  
+}
+
+.login-panel {
+     width: 50%;
+    max-width: 50%;
+    height: 100vh;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    overflow: hidden;
+    padding: 60px ;
+    box-sizing: border-box;
+}
+
+.login-brand {
+    width: 50%;
+    max-width: 50%;
+    height: 100vh;
+     display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    padding: 60px;
+    box-sizing: border-box;
+
+    overflow: hidden;
+}
+
+.login-logo-container {
+    position: absolute;
+
+    top: 40px;
+    left: 40px;
+
+    width: clamp(140px, 20vw, 270px);
+
+    box-sizing: border-box;
+}
+
+.login-logo {
+    display: block;
+   
+    width: 100%;
+    height: auto;
+
+    object-fit: contain;
+}
+
+.better-every-day {
+    width: 100%;
+
+    text-align: center;
+
+    margin-bottom: 36px;
+
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+}
+
+
+.login-content .fui-screen {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+}
+
+.login-content > .glass-panel {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--space-lg);
+}
+/* Firebase's sign-in card is capped at 24rem and auto-centered by default;
+   this lets it fill the panel instead. */
+.login-panel .fui-screen {
+    width: 100%;
+    max-width: none;
+    margin-inline: 0;
+}
+
+/* Same width for the custom Create Account card. */
+.login-panel > .glass-panel {
+    width: 100%;
+    box-sizing: border-box;
+    padding: var(--space-lg);
+}
+
+.login-actions {
+    display: flex;
+    gap: var(--space-md);
+    width: 100%;
+}
+
+.login-actions button {
+    flex: 1;
+}
+
+
+.login-content {
+    width: min(500px, 90vw);
+
+    position: absolute;
+
+    left: 50%;
+    top: 58%;
+
+    transform: translate(-50%, -50%);
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    box-sizing: border-box;
+}
+
+.login-content h1 {
+    margin-bottom: var(--space-lg);
+}
+
+
+.login-actions {
+    display: flex;
+    gap: var(--space-md);
+    width: 100%;
+}
+
+.login-actions button {
+    flex: 1;
+}
+
+/* ════ Sign-in redesign and responsive (was App.css) ════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2026-10-17: LOGIN REDESIGN
+   Right half = our own form. Left half = intentionally empty so the existing
+   starfield/canvas background shows through. Existing .login-* rules above are
+   NOT edited; everything here is additive or scoped under .login-half.
+   Uses your existing tokens from index.css, so it matches the rest of the app.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 2026-10-17: the half panel. Positioned against .login-page (already position: relative). */
+.login-half {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 50%;
+    height: 100%;
+
+    display: flex;                  /* child uses margin: auto, so it centers but never clips */
+    box-sizing: border-box;
+    padding: var(--space-lg);
+
+    overflow-y: auto;               /* short windows (landscape phones) scroll inside the panel */
+    overflow-x: hidden;
+
+    background: var(--bg-panel);
+    backdrop-filter: blur(var(--blur-panel));
+    -webkit-backdrop-filter: blur(var(--blur-panel));
+    border-left: 1px solid var(--border-panel);
+}
+
+/* 2026-10-17: inside the half, content is centered by flexbox instead of the old
+   absolute left: 50% / top: 58% positioning. */
+.login-half .login-content {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: 420px;
+    margin: auto;
+}
+
+/* 2026-10-17: heading and supporting text */
+.login-half .login-content h1 {
+    width: 100%;
+    margin-bottom: var(--space-sm);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.login-form-subtitle {
+    width: 100%;
+    margin: 0 0 var(--space-lg);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+/* 2026-10-17: form and fields */
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+    width: 100%;
+}
+
+.login-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    min-width: 0;
+}
+
+.login-form-field label {
+    font-size: var(--font-size-label);
+    letter-spacing: 0.06em;
+    color: var(--text-label);
+}
+
+.login-form-label-row {
+    display: flex;
+    flex-wrap: wrap;                /* "Forgot password?" drops below the label on very narrow screens */
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-xs);
+}
+
+.login-form-field input {
+    width: 100%;
+    box-sizing: border-box;
+    /* 16px minimum stops iOS from zooming in when the field is focused */
+    font-size: max(var(--font-size-input-touch, 16px), 16px);
+}
+
+.login-form-field input[aria-invalid="true"] {
+    border-color: rgba(255, 150, 160, 0.75);
+}
+
+.login-form-field input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* 2026-10-17: password field with the Show/Hide toggle inside it */
+.login-form-password {
+    position: relative;
+}
+
+.login-form-password input {
+    padding-right: 72px;            /* room for the toggle */
+}
+
+.login-form-toggle {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-height: 36px;
+    padding: 0 10px;
+    font-size: var(--font-size-xs);
+    letter-spacing: 0.04em;
+    background: transparent;
+    border: 1px solid transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+}
+
+/* the global button style lifts buttons on hover; keep the toggle still */
+.login-form-toggle:hover,
+.login-form-toggle:active {
+    transform: translateY(-50%);
+    box-shadow: none;
+}
+
+/* 2026-10-17: text-style buttons (Forgot password, Create an account) */
+.login-form-link {
+    padding: 4px 2px;
+    min-height: 32px;
+    font-size: var(--font-size-sm);
+    letter-spacing: 0.02em;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    color: var(--text-muted);
+}
+
+.login-form-link:hover:not(:disabled) {
+    transform: none;
+    box-shadow: none;
+    background: transparent;
+    color: var(--text-heading);
+}
+
+.login-form-link:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* 2026-10-17: messages */
+.login-form-message {
+    margin: 0;
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.login-form-error {
+    color: rgba(255, 170, 180, 0.98);
+}
+
+/* 2026-10-17: primary and guest buttons. Fixed height so changing labels never shifts the layout. */
+.login-form-submit,
+.login-form-guest-btn {
+    width: 100%;
+    min-height: 48px;               /* comfortable tap target */
+}
+
+.login-form-submit:disabled,
+.login-form-guest-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* 2026-10-17: account creation section, divider, guest section. Generous spacing between the three. */
+/* 2026-12-09: "or" divider and Continue with Google. */
+.login-form-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: var(--space-md) 0;
+  font-size: var(--font-size-sm);
+  color: var(--text-faint);
+}
+
+.login-form-or::before,
+.login-form-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border-panel);
+}
+
+.login-form-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.login-form-section {
+    display: flex;
+    flex-wrap: wrap;                /* text and link stack on narrow screens instead of overflowing */
+    align-items: center;
+    gap: var(--space-xs) var(--space-sm);
+    width: 100%;
+    margin-top: var(--space-xl);
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+}
+
+.login-form-divider {
+    width: 100%;
+    margin: var(--space-lg) 0;
+    border: none;
+    border-top: 1px solid var(--border-hr);
+}
+
+.login-form-guest {
+    width: 100%;
+}
+
+.login-form-guest h2 {
+    margin: 0 0 var(--space-xs);
+}
+
+.login-form-guest p {
+    margin: 0 0 var(--space-md);
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    line-height: 1.6;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2026-10-17: RESPONSIVE
+   800px and below: the page becomes a normal scrolling column. Logo on top,
+   form panel below, both full width. The existing background still shows
+   behind them. This also covers the smallest phones (320px).
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 800px) {
+
+    /* the original rule locks the screen to 100vh with overflow hidden, which would clip a tall form */
+    .firebase-login {
+        width: 100%;
+        height: 100vh;
+        height: 100dvh;             /* accounts for mobile browser toolbars */
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .login-page {
+        width: 100%;
+        min-height: 100%;
+        padding: var(--space-md);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-md);
+    }
+
+    /* logo leaves the top-left corner and sits above the form */
+    .login-logo-container {
+        position: static;
+        width: clamp(120px, 45vw, 200px);
+    }
+
+    .login-half {
+        position: static;
+        width: 100%;
+        max-width: 520px;
+        height: auto;
+        padding: var(--space-lg) var(--space-md);
+        overflow: visible;
+        border: 1px solid var(--border-panel);
+        border-radius: var(--radius-panel);
+    }
+}
+
+/* 2026-10-17: very small phones (around 360px and under): tighter padding */
+@media (max-width: 360px) {
+    .login-page {
+        padding: var(--space-sm);
+    }
+
+    .login-half {
+        padding: var(--space-md) var(--space-sm);
+    }
+}
+
+/* ════ Sidebar additions, mode switch, folder tabs (was Sidebar.css) ════ */
+
+/* =========================================================
+   Sidebar.css                   (added 2026-12-03)
+   ---------------------------------------------------------
+   Refinements for the icons-only (collapsed) Sidebar.
+   The base Sidebar styles stay in App.css.
+
+   The icon buttons were stretched to the full width of
+   the column, so they grew with the screen. Now they are
+   a fixed 40px square, centred, and stay that size when
+   the column is dragged wider or narrower.
+   ========================================================= */
+
+/* Links and the Research button stack as a centred column. */
+.sidebar.sidebar--collapsed {
+    align-items: center;
+}
+
+.sidebar.sidebar--collapsed .sidebar-nav {
+    align-items: center;
+    width: 100%;
+}
+
+.sidebar.sidebar--collapsed .sidebar-logo-row {
+    width: 100%;
+}
+
+/* The square icon button. max-width keeps it inside a very
+   narrow column instead of overflowing. */
+.sidebar.sidebar--collapsed .sidebar-btn {
+    width: 40px;
+    height: 40px;
+    max-width: 100%;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+}
+
+/* ── 2026-12-04: the logo row's line lines up with the toolbar's ───────── */
+/* The row reaches from the top of the sidebar down to the toolbar's
+   bottom edge (--toolbar-height, set by Sidebar.tsx), so the line under
+   it continues the toolbar's line, and the Notebook / Journey panels and
+   the page area start on that same line. */
+.sidebar .sidebar-logo-row,
+.sidebar.sidebar--collapsed .sidebar-logo-row {
+    box-sizing: border-box;
+    height: var(--toolbar-height, auto);
+    /* The sidebar's top padding (first value of --sidebar-padding). */
+    margin-top: calc(-1 * clamp(12px, 1.5vw, 20px));
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+/* ── 2026-12-08: Student/Personal or Business switch ──────────────────── */
+.mode-switch {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: var(--space-md);
+  border: 1px solid var(--border-sidebar);
+  border-radius: var(--radius-sidebar-btn);
+}
+
+/* Each button sits in a Tooltip wrapper, so the wrappers share the width. */
+.mode-switch > * {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+}
+
+.mode-switch__btn {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 4px;
+  font-size: var(--font-size-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: transparent;
+  border-color: transparent;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The highlight is one pill that slides to the picked side, with a
+   small overshoot so the switch feels like it clicks into place. */
+.mode-switch::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 7px);
+  border: 1px solid var(--border-btn);
+  border-radius: calc(var(--radius-sidebar-btn) - 2px);
+  background: var(--bg-btn-active);
+  box-shadow: 0 0 12px var(--accent-glow-btn-hover);
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.38s, border-color 0.38s;
+  pointer-events: none;
+}
+
+.mode-switch[data-active="business"]::before {
+  transform: translateX(calc(100% + 6px));
+}
+
+.mode-switch__btn {
+  position: relative;
+  transition: color 0.3s, transform 0.12s;
+}
+
+.mode-switch__btn:hover,
+.mode-switch__btn--active,
+.mode-switch__btn--active:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.mode-switch__btn:active {
+  transform: scale(0.94);
+}
+
+.mode-switch__btn--active {
+  color: var(--text-heading);
+  font-weight: 600;
+}
+
+/* Icons-only: the two letters stack, and the pill slides down instead. */
+.sidebar--collapsed .mode-switch {
+  flex-direction: column;
+}
+
+.sidebar--collapsed .mode-switch::before {
+  width: auto;
+  right: 4px;
+  bottom: auto;
+  height: calc(50% - 7px);
+}
+
+.sidebar--collapsed .mode-switch[data-active="business"]::before {
+  transform: translateY(calc(100% + 6px));
+}
+
+.sidebar-section-label {
+  margin: var(--space-sm) 0 var(--space-xs);
+  padding-inline: clamp(6px, 1vw, 12px);
+  font-size: var(--font-size-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-label);
+}
+
+/* ── Layers (2026-12-09) ───────────────────────────────────────────────── */
+/* Nothing a page shows may draw over the Sidebar or the Toolbar: not the
+   Research pane while it slides in, not a popup, not a hover card. The
+   Sidebar sits on its own top layer; the Research split and the page area
+   each keep whatever they show inside their own layer below it. */
+.sidebar-wrap {
+  position: relative;
+  z-index: 300;
+}
+
+.research-workspace { isolation: isolate; }
+
+.toolbar {
+  position: relative;
+  z-index: 20;
+}
+
+/* ── Folder tabs (Components/Dashboard/FocusTabs.tsx) ─────────────────── */
+/* 2026-12-09: shaped like file-folder tabs. Every tab has a straight left
+   edge and a sloped right edge, so they all lean the same way, and each one
+   tucks a little behind the tab before it, like folders filed one behind
+   another with their tabs staggered so every label still reads.
+   "reveal": hidden under a thin strip below the Toolbar while the Sidebar is
+   closed; it sits over the page but under the Sidebar (main-content makes
+   its own stacking layer). "inline": always on show at the top of the
+   Dashboard, where the open tab runs straight into the page below it. */
+.main-content { isolation: isolate; }
+
+.focus-tabs {
+  /* Nearly solid, so a tab reads as card stock and not glass. */
+  --tab-face: color-mix(in srgb, var(--bg-sidebar) 55%, var(--bg-solid));
+  --tab-face-back: color-mix(in srgb, var(--tab-face) 85%, black);
+  --tab-edge: var(--border-panel);
+  --tab-page: var(--bg-panel);
+}
+
+.focus-tabs--reveal {
+  position: absolute;
+  top: var(--toolbar-height, 56px);
+  left: 0;
+  right: 0;
+  z-index: 5;
+  overflow: hidden;          /* the tucked-away row stays out of sight */
+  pointer-events: none;
+}
+
+.focus-tabs__reveal {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 12px;
+  pointer-events: auto;
+}
+
+.focus-tabs__row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  padding: 14px var(--page-padding) 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+/* The line the tabs stand on; the open tab covers it. */
+.focus-tabs__row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--tab-edge);
+  z-index: 0;
+}
+
+.focus-tabs--reveal .focus-tabs__row {
+  transform: translateY(-100%);
+  transition: transform 0.24s ease;
+  background: var(--bg-toolbar);
+  backdrop-filter: blur(var(--blur-sidebar, 16px));
+}
+
+.focus-tabs--reveal.focus-tabs--open .focus-tabs__row {
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.focus-tabs__tab {
+  position: relative;
+  flex: 0 0 auto;
+  margin-right: -14px;       /* tuck behind the tab before it */
+  padding: 10px 40px 9px 18px;
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--text-muted);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  /* 2026-12-09: tabs stop just above the line instead of dipping into the
+     page, so the line is a clean edge; only the open tab joins the page. */
+  margin-bottom: 3px;
+  transform: none;
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s;
+  filter:
+    drop-shadow(0 -1px 0 var(--tab-edge))
+    drop-shadow(1px 0 0 var(--tab-edge))
+    drop-shadow(-1px 0 0 var(--tab-edge))
+    drop-shadow(-3px -1px 4px rgba(0, 0, 0, 0.22));
+}
+
+/* The tab's shape: straight on the left, sloped on the right. */
+.focus-tabs__tab::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(to bottom, var(--tab-face), var(--tab-face-back));
+  backdrop-filter: blur(16px);
+  clip-path: polygon(0 100%, 0 9px, 3px 3px, 9px 0, calc(100% - 30px) 0, calc(100% - 24px) 2px, 100% 100%);
+  transition: background 0.2s;
+}
+
+/* A light that sweeps across once on hover. */
+.focus-tabs__tab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  clip-path: polygon(0 100%, 0 9px, 3px 3px, 9px 0, calc(100% - 30px) 0, calc(100% - 24px) 2px, 100% 100%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.14) 50%, transparent 65%) no-repeat;
+  background-size: 220% 100%;
+  background-position: 130% 0;
+  pointer-events: none;
+}
+
+.focus-tabs__label { position: relative; }
+
+.focus-tabs__tab:hover,
+.focus-tabs__tab:focus-visible {
+  color: var(--text-base);
+  transform: translateY(-2px);
+  z-index: 100 !important;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.focus-tabs__tab:hover::after {
+  background-position: -30% 0;
+  transition: background-position 0.7s ease;
+}
+
+.focus-tabs__tab:hover .focus-tabs__label { animation: focus-tab-breathe 2.2s ease-in-out 0.3s infinite; }
+
+@keyframes focus-tab-breathe {
+  0%, 100% { text-shadow: none; }
+  50%      { text-shadow: 0 0 10px var(--accent-glow-btn-hover); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-tabs__tab { transition: none; }
+  .focus-tabs__tab:hover .focus-tabs__label { animation: none; }
+  .focus-tabs__tab:hover::after { transition: none; }
+}
+
+/* The open page's tab: in front, the same colour as the page, no line under
+   it, so the tab and page read as one sheet. */
+.focus-tabs__tab--active {
+  color: var(--text-heading);
+  font-weight: 600;
+  margin-bottom: 0;
+  padding-bottom: 13px;      /* reaches down over the line into the page */
+  transform: translateY(1px);
+}
+
+.focus-tabs__tab--active:hover { transform: translateY(1px); }
+
+.focus-tabs__tab--active::before { background: var(--tab-page); }
+
+/* The Dashboard's page under the tabs. */
+.dashboard-folder {
+  margin-top: -1px;
+  padding: var(--space-lg) var(--space-lg) var(--space-xl);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-top: none;
+  border-radius: 0 0 14px 14px;
+}
+
+.focus-tabs--inline .focus-tabs__row { padding-inline: 0; }
+
+/* On the Dashboard the tabs stay put at the top while the page under them
+   scrolls, and nothing in the page draws over them. */
+.focus-tabs--inline {
+  position: sticky;
+  top: calc(var(--page-padding) * -1);
+  z-index: 10;
+  margin-top: calc(var(--page-padding) * -1);
+  padding-top: var(--page-padding);
+  /* Content scrolling up passes behind a frosted strip, not between the
+     tabs; with nothing behind it the strip can't be seen. */
+  background: transparent;
+  backdrop-filter: blur(18px);
+}
+
+.dashboard-folder {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+}
+
+/* Test-site banner (2026-12-09): only when VITE_APP_ENV isn't "production". */
+.env-banner {
+  padding: 4px 12px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-align: center;
+  color: #1a1300;
+  background: #facc15;
+}
+
+/* Two rows of tabs on a phone (2026-12-09). The back row stands a little
+   higher and behind; the front row (with the open page) touches the page.
+   Tabs share the width equally so each has a clear place to tap. */
+.focus-tabs--two-rows .focus-tabs__row { overflow: visible; padding-inline: 4px; }
+.focus-tabs--two-rows .focus-tabs__tab {
+  /* 2026-12-09: sized by their names, then sharing what's left, so a
+     long name ("Congruence") gets the room it needs. */
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  margin-right: -8px;
+  padding: 10px 18px 9px 8px;
+  letter-spacing: 0;
+  font-size: 13px;
+}
+.focus-tabs--two-rows .focus-tabs__label { display: block; overflow: hidden; text-overflow: ellipsis; }
+.focus-tabs__row--back {
+  padding-top: 6px !important;
+  padding-left: 18px !important;   /* set back a step, like a folder behind */
+  margin-bottom: -4px;             /* tucks just behind the front row */
+  z-index: 0;
+  opacity: 0.88;
+}
+.focus-tabs__row--back::after { display: none; }
+.focus-tabs__row--back .focus-tabs__tab { margin-bottom: 0; filter: drop-shadow(0 -1px 0 var(--tab-edge)) drop-shadow(1px 0 0 var(--tab-edge)) drop-shadow(-1px 0 0 var(--tab-edge)); }
+.focus-tabs--two-rows .focus-tabs__row:not(.focus-tabs__row--back) { z-index: 1; padding-top: 0; }
+
+/* ── Personal home page under the Dashboard tabs (2026-12-09) ─────────── */
+.home-page__header h1 { margin: 0 0 4px; font-size: 1.7rem; }
+.home-muted { color: var(--text-muted); font-size: var(--font-size-sm); margin: 0; }
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md, 16px);
+  margin-top: var(--space-lg, 20px);
+}
+.home-card { min-width: 0; box-sizing: border-box; padding: var(--space-md, 16px) var(--space-lg, 20px); display: flex; flex-direction: column; gap: 8px; }
+.home-card--wide { grid-column: 1 / -1; }
+.home-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1rem; }
+.home-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.home-item {
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  text-align: left;
+  border-radius: 8px;
+}
+.home-item__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-item__meta { flex: none; font-size: var(--font-size-xs); color: var(--text-muted); }
+.home-item__meta--late { color: rgb(255, 130, 110); }
+:root[data-theme="light"] .home-item__meta--late { color: rgb(180, 50, 30); }
+.home-day { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-panel); }
+.home-day:first-of-type { border-top: none; }
+.home-day__date { font-size: var(--font-size-sm); color: var(--text-muted); }
+.home-day__tasks { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-link {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 700px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── Page titles that fit (2026-12-09, Shaq) ──────────────────────────────
+   FitTitle sets the font size itself (40px down to 20px); this keeps it
+   inside its box and lets it wrap past the smallest size. */
+.fit-title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: none;
+  overflow: hidden;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-heading);
+  font-family: inherit;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+.fit-title:focus { outline: none; box-shadow: none; background: transparent; }
+.fit-title--beside { flex: 1 1 14rem; width: auto; min-width: min(14rem, 100%); }
+
+/* Static page headings: wrap instead of running out of their box. */
+h1 { overflow-wrap: anywhere; text-wrap: balance; }

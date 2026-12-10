@@ -4,7 +4,8 @@
 // What the graph view shows: your nodes, the nodes they
 // are directly connected to, and three kinds of line:
 //
-//   child     a subnode to its parent (arrow at parent)
+//   child     a parent to its subnode (arrow at the subnode)
+//             2026-12-07: was drawn subnode -> parent.
 //   related   two related nodes
 //   backlink  a page on one node writes [[ ]] for another
 //
@@ -82,7 +83,8 @@ function joinLines(
     }
 
     for (const node of live) {
-        for (const parent of parentsOf(graph, node.id)) join(node.id, parent.id, "child");
+        // 2026-12-07: parent first, so the arrow points at the subnode.
+        for (const parent of parentsOf(graph, node.id)) join(parent.id, node.id, "child");
     }
 
     for (const node of live) {

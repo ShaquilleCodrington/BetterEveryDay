@@ -44,7 +44,6 @@ import { getRichTextSelection } from "./RichText";
 // 2026-12-03: Backlinks collapse with the same divider as Journey pages.
 import CollapsibleDivider from "../../../Components/CollapsibleDivider";
 import { useStoredFlag } from "../../../Data/useStoredFlag";
-import "../../../Css/NotePage.css";
 // 2026-12-03: node links preview on hover with the existing HoverPreview.
 import HoverPreview from "../../document/HoverPreview";
 import { loadNodePreviewSources } from "../../document/previewSource";

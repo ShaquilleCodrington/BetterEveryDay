@@ -1,0 +1,689 @@
+/* =========================================================
+   tasks-calendar.css
+   ---------------------------------------------------------
+   Dashboard, task list and task popups, Congruence,
+   Focus, Activity, and the Calendar.
+   (2026-12-08: CSS grouped into feature files; see the list
+   in main.tsx and App.tsx for the order they load in.)
+   ========================================================= */
+
+
+/* ════ Dashboard (was App.css) ════ */
+
+/* ── Dashboard ──────────────────────────────────────────────────────────── */
+.dashboard-grid {
+  display: flex;
+  gap: var(--space-lg);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  margin-top: var(--space-lg);
+}
+
+.dashboard-grid .accordion-card {
+  position: relative;         /* NEW — needed for z-index/transform stacking */
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.15s;
+}
+
+/* NEW — fan every other card down slightly, like tabs peeking out of
+   a folder. Text stays fully visible; this only offsets position and
+   deepens the shadow, it never overlaps a neighboring card's content. */
+.dashboard-grid .accordion-card:nth-child(3n+2) {
+  transform: translateY(10px);
+}
+.dashboard-grid .accordion-card:nth-child(3n+3) {
+  transform: translateY(20px);
+  box-shadow: var(--shadow-panel), 0 14px 28px rgba(0,0,0,0.25);
+}
+
+/* NEW — hovered card rises to the top of the stack */
+.dashboard-grid .accordion-card:hover {
+  transform: translateY(0) scale(1.02);
+  z-index: 5;
+}
+
+.accordion-card {
+  width: var(--card-width);
+  padding: var(--panel-padding);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.accordion-card,
+.state-card {
+  width: clamp(220px, 90vw, var(--card-width));
+}
+
+.accordion-card:hover {
+  border-color: var(--border-panel-hover);
+  background: var(--bg-panel-hover);
+  box-shadow: var(--shadow-panel-hover), inset 0 1px 0 rgba(255,255,255,0.13);
+}
+
+.accordion-card h3 {
+  font-size: var(--font-size-h3);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-h3);
+  margin-bottom: var(--space-sm);
+  user-select: none;
+}
+
+.accordion-card p { font-size: var(--font-size-sm); color: var(--text-faint); line-height: 1.5; }
+
+.accordion-card .expanded-line {
+  font-size: var(--font-size-sm);
+  color: rgba(255, 255, 255, 0.58);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.accordion-card .open-btn { margin-top: var(--space-md); }
+
+/* ════ Task list, create task, Congruence, Focus, Activity (was App.css) ════ */
+
+/* ── Task List ──────────────────────────────────────────────────────────── */
+.task-list-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
+}
+
+.task-card {
+  padding: var(--panel-padding);
+  margin-bottom: var(--space-sm);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.task-card:hover {
+  border-color: var(--border-panel-hover);
+  background: var(--bg-panel-hover);
+  box-shadow: var(--shadow-panel-hover), inset 0 1px 0 rgba(255,255,255,0.10);
+}
+
+.task-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  align-items: center;
+  user-select: none;
+}
+
+.task-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-sm);
+  color: rgba(255,255,255,0.72);
+}
+
+.task-chip strong {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  font-weight: 600;
+}
+
+.task-status-done   { color: var(--status-done); }
+.task-status-active { color: var(--status-active); }
+
+.task-note-line {
+  font-size: var(--font-size-sm);
+  color: var(--text-faint);
+  margin-top: 7px;
+  padding-left: 2px;
+  line-height: 1.6;
+}
+
+.task-updated {
+  margin-top: var(--space-sm);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(255,255,255,0.25);
+}
+
+/* ── Create Task Popup ──────────────────────────────────────────────────── */
+/* ── Create Task Popup ──────────────────────────────────────────────────── */
+.popup-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.60);
+  backdrop-filter: blur(var(--blur-popup-overlay));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+
+  /* CHANGED: keeps the popup off the screen edges on phones */
+  padding: var(--space-md);
+  box-sizing: border-box;
+}
+
+.popup-window {
+  width: var(--popup-width);
+  padding: var(--popup-padding);
+  border-radius: var(--radius-popup);
+
+  /* CHANGED: never wider or taller than the screen. On a short phone
+     screen the form scrolls inside the popup instead of being cut off
+     at the top and bottom. */
+  max-width: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.popup-window h2 { margin-bottom: 22px; font-size: 15px; letter-spacing: 0.06em; }
+
+.form-field { display: flex; flex-direction: column; margin-bottom: var(--space-md); }
+
+.popup-actions { display: flex; gap: var(--space-sm); margin-top: 22px; }
+
+.btn-primary {
+  color: #fff;
+  background: var(--bg-btn-primary);
+  border-color: var(--border-btn-primary);
+  box-shadow: var(--shadow-btn-primary), inset 0 1px 0 rgba(255,255,255,0.12);
+}
+
+.btn-primary:hover {
+  background: rgba(120, 160, 255, 0.40);
+  border-color: rgba(180, 215, 255, 0.65);
+  box-shadow: var(--shadow-btn-primary-hover), inset 0 1px 0 rgba(255,255,255,0.15);
+}
+
+/* ── Congruence ─────────────────────────────────────────────────────────── */
+.congruence-intro {
+  max-width: 560px;
+  margin-bottom: var(--space-xl);
+  color: var(--text-muted);
+  font-size: var(--font-size-sm);
+  line-height: 1.7;
+}
+
+.mood-grid { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-lg); }
+
+.how-it-works { max-width: 560px; margin-top: var(--space-lg); }
+.how-it-works ol { margin-left: var(--space-md); color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.7; }
+
+.state-selection { margin-top: var(--space-xl); }
+
+.state-grid { display: flex; gap: var(--space-lg); flex-wrap: wrap; margin-top: var(--space-lg); }
+
+
+.state-card {
+  width: var(--card-width);
+  padding: var(--panel-padding);
+}
+.state-card h3 {
+  font-size: var(--font-size-h3);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--text-h3);
+  margin-bottom: var(--space-sm);
+}
+
+.state-card p { font-size: var(--font-size-sm); color: var(--text-faint); line-height: 1.5; }
+
+.state-card hr { margin: var(--space-md) 0; }
+
+.state-preview { display: flex; flex-direction: column; gap: var(--space-sm); margin-bottom: var(--space-md); }
+
+.state-preview p { font-size: var(--font-size-sm); color: rgba(255,255,255,0.58); }
+
+.state-preview strong {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  font-weight: 600;
+}
+
+/* ── Focus Page ─────────────────────────────────────────────────────────── */
+.identity-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 var(--space-xl);
+}
+
+.identity-list li {
+  font-size: var(--font-size-sm);
+  color: var(--text-muted);
+  padding-left: var(--space-md);
+  position: relative;
+}
+
+.identity-list li::before {
+  content: '—';
+  position: absolute;
+  left: 0;
+  color: rgba(160, 190, 255, 0.45);
+}
+
+.focus-mode-row { display: flex; gap: var(--space-sm); flex-wrap: wrap; margin-bottom: var(--space-lg); }
+
+.activity-list { display: flex; flex-direction: column; gap: var(--space-sm); margin-top: var(--space-sm); }
+
+.activity-btn {
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  max-width: 380px;
+  font-size: var(--font-size-sm);
+  letter-spacing: 0.04em;
+  padding: 9px var(--space-md);
+}
+
+/* ── Activity Page ──────────────────────────────────────────────────────── */
+.activity-section { max-width: var(--activity-width); }
+.activity-section h2 { margin-bottom: var(--space-xs); }
+
+.session-label {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  margin-bottom: var(--space-md);
+}
+
+.notes-textarea { min-height: 180px; font-size: var(--font-size-sm); line-height: 1.6; resize: vertical; margin-bottom: var(--space-sm); }
+
+.autosave-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: rgba(255,255,255,0.25);
+  margin-bottom: var(--space-lg);
+}
+
+.activity-actions { display: flex; gap: var(--space-sm); margin-bottom: var(--space-lg); }
+
+.placeholder-text {
+  font-size: var(--font-size-xs);
+  color: rgba(255,255,255,0.22);
+  letter-spacing: 0.04em;
+  margin-top: var(--space-xs);
+}
+
+.browser-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 50;
+  /* 2026-11-30: set by the resize divider once dragged; 320px until then. */
+  width: var(--browser-panel-width, 320px);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 12px;
+
+ background: var(--bg-panel);
+  backdrop-filter: blur(var(--blur-panel));
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+
+  border-right: 1px solid var(--border-panel);
+
+  min-height: 0;
+  overflow: hidden;
+  transition: width 0.2s ease, padding 0.2s ease;
+}
+
+.browser-panel--collapsed {
+  width: 56px;
+  padding: 12px 8px;
+}
+
+.browser-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.browser-panel--collapsed .browser-panel-header {
+  justify-content: center;
+}
+
+.browser-panel-toggle {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* This is the rule that was missing — turns "Notebooks"/"Journeys" from
+   plain unstyled text into a small uppercase label, matching
+   .sidebar-btn-label's treatment. */
+.browser-panel-label {
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--text-label);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.browser-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ════ Calendar (was App.css) ════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   CALENDAR PAGE
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 10/05/2026: Calendar panel. Also the size container: the layout reacts to
+   the calendar's own width (sidebar open/closed, Electron window size),
+   not the screen's width. */
+.calendar-page {
+  container-type: inline-size;
+  padding: var(--panel-padding);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+  backdrop-filter: blur(var(--blur-panel));
+}
+
+/* 10/05/2026: Header, mobile first. Month title on its own row,
+   the three buttons share the row below it. */
+.calendar-page__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.calendar-page__header h1 {
+  order: -1;
+  flex: 1 0 100%;
+  margin: 0;
+  text-align: center;
+  font-size: var(--font-size-h2);
+}
+
+.calendar-page__header button {
+  flex: 1;
+}
+
+/* 10/05/2026: Weekday row and day grid share the same 7 columns.
+   minmax(0, 1fr) stops a long task title from stretching its column. */
+.calendar-page__weekdays,
+.calendar-page__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--calendar-gap);
+}
+
+/* 2026-10-18: Create Task button row under the calendar grid */
+.calendar-page__actions {
+  padding: var(--space-md) var(--space-md) 0;
+}
+
+.calendar-page__actions button {
+  width: 100%;
+}
+
+.calendar-page__weekdays {
+  margin-bottom: var(--space-xs);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: var(--text-label);
+}
+
+/* 10/05/2026: One day cell. */
+.calendar-page__day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-height: var(--calendar-day-min-height);
+  padding: var(--calendar-day-padding);
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  background: var(--bg-input);
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn);
+  transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+}
+
+.calendar-page__day:hover {
+  background: var(--bg-input-focus);
+  border-color: var(--border-panel-hover);
+}
+
+.calendar-page__day:focus-visible {
+  outline: none;
+  border-color: var(--border-input-focus);
+  box-shadow: 0 0 0 3px var(--accent-glow-input);
+}
+
+/* 10/05/2026: Day states. Applied by CalendarPage as modifier classes. */
+.calendar-page__day--outside {
+  opacity: var(--calendar-outside-opacity);
+}
+
+.calendar-page__day--today {
+  border-color: var(--border-btn-primary);
+}
+
+.calendar-page__day--today .calendar-page__day-number {
+  font-weight: 700;
+  color: var(--text-heading);
+}
+
+.calendar-page__day--selected {
+  background: var(--bg-btn-active);
+  border-color: var(--border-btn-hover);
+  box-shadow: 0 0 12px var(--accent-glow-btn-hover);
+}
+
+.calendar-page__day-number {
+  font-size: var(--font-size-sm);
+  color: var(--text-base);
+}
+
+/* 10/05/2026: Disclosure level 1 (narrow): only a count badge. */
+.calendar-page__day-count {
+  align-self: flex-start;
+  min-width: 1.4em;
+  padding: 0 5px;
+  text-align: center;
+  line-height: 1.4;
+  font-size: var(--font-size-xs);
+  color: var(--text-heading);
+  background: var(--bg-btn-primary);
+  border: 1px solid var(--border-btn-primary);
+  border-radius: 999px;
+}
+
+/* 10/05/2026: Disclosure level 2 (wide): title chips. Hidden until there is room. */
+.calendar-page__day-events {
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* 10/05/2026: Title chip. Overrides the global button style (padding,
+   letter-spacing, lift on hover) so it reads as a one-line label. */
+.calendar-page__event {
+  width: 100%;
+  padding: 1px 5px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  letter-spacing: 0;
+  font-size: var(--calendar-event-font-size);
+  border-radius: 4px;
+}
+
+.calendar-page__event:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+/* 2026-10-18: Chip color by lifecycle day.
+   created = blue, working (current due date) = amber, completed = green
+   (same green as a checked checklist box). */
+.calendar-page__event--created {
+  background: rgba(160, 190, 255, 0.14);
+  border-left: 3px solid rgba(160, 190, 255, 0.75);
+}
+
+.calendar-page__event--working {
+  background: rgba(255, 200, 110, 0.14);
+  border-left: 3px solid rgba(255, 200, 110, 0.80);
+}
+
+.calendar-page__event--completed {
+  background: rgba(120, 220, 150, 0.14);
+  border-left: 3px solid rgba(120, 220, 150, 0.85);
+}
+
+.calendar-page__more {
+  font-size: var(--font-size-xs);
+  color: var(--text-faint);
+}
+
+/* 10/05/2026: Disclosure level 3: the selected day's full list, same at every width. */
+.calendar-page__selected-date {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border-hr);
+}
+
+.calendar-page__selected-date h2 {
+  margin: 0;
+}
+
+.calendar-page__selected-date button {
+  width: 100%;
+  text-align: left;
+}
+
+/* 10/05/2026: Expand when the calendar itself has room (560px+).
+   Only token values and visibility change. The grid and weekday row set
+   the tokens because a container cannot restyle itself, only its children. */
+@container (min-width: 560px) {
+  .calendar-page__header {
+    flex-wrap: nowrap;
+  }
+
+  .calendar-page__header h1 {
+    order: 0;
+    flex: 1 1 auto;
+    font-size: var(--font-size-h1);
+  }
+
+  .calendar-page__header button {
+    flex: 0 0 auto;
+  }
+
+  .calendar-page__weekdays,
+  .calendar-page__grid {
+    --calendar-gap: 4px;
+    --calendar-day-padding: 6px;
+    --calendar-day-min-height: 6.5rem;
+    --calendar-event-font-size: var(--font-size-sm);
+  }
+
+  .calendar-page__day-count {
+    display: none;
+  }
+
+  .calendar-page__day-events {
+    display: flex;
+  }
+}
+
+/* ════ Calendar additions (was Calendar.css) ════ */
+
+/* =========================================================
+   Calendar.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   Calendar additions, kept out of App.css. The calendar's
+   original styles are still in App.css.
+   ========================================================= */
+
+/* ── 2026-12-04: colour-coded count circles (narrow view) ─────────────── */
+/* One circle per chip colour, using the chips' colours from App.css
+   (created = blue, working = amber, completed = green). Each circle keeps
+   the original .calendar-page__day-count shape. */
+.calendar-page__day-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.calendar-page__day-count--created {
+  background: rgba(160, 190, 255, 0.14);
+  border-color: rgba(160, 190, 255, 0.75);
+}
+
+.calendar-page__day-count--working {
+  background: rgba(255, 200, 110, 0.14);
+  border-color: rgba(255, 200, 110, 0.80);
+}
+
+.calendar-page__day-count--completed {
+  background: rgba(120, 220, 150, 0.14);
+  border-color: rgba(120, 220, 150, 0.85);
+}
+
+/* Wide view shows the chips instead, as before. */
+@container (min-width: 560px) {
+  .calendar-page__day-counts {
+    display: none;
+  }
+}
+
+/* ── 2026-12-08: Business mode payments ───────────────────────────────── */
+/* Pay dates, bills and invoices share one colour, which you pick in the
+   Business Hub (--business-color, set on the calendar page). */
+.calendar-page__event--business {
+  border-left: 3px solid var(--business-color);
+  background: color-mix(in srgb, var(--business-color) 18%, transparent);
+}
+
+.calendar-page__day-count--business {
+  background: color-mix(in srgb, var(--business-color) 14%, transparent);
+  border-color: var(--business-color);
+}
+
+.calendar-page__payments {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.calendar-page__payment {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--business-color);
+  font-variant-numeric: tabular-nums;
+}

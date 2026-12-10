@@ -16,7 +16,6 @@
 import { useState } from "react";
 import type { KeyboardEvent, PointerEvent, RefObject } from "react";
 // 2026-11-30: styles live with the other CSS files.
-import "../Css/ResizeDivider.css";
 
 interface ResizeDividerProps
 {

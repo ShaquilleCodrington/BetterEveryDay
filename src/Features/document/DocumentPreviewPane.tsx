@@ -69,7 +69,7 @@ export default function DocumentPreviewPane({
         }
     }
 
-    // Only the document is printed (Css/DocumentPreview.css, "Document printing").
+    // Only the document is printed (Css/research-documents.css, "Document printing").
     // The copy is placed first, then the print dialog opens.
     useEffect(() => {
         if (!printing) return;

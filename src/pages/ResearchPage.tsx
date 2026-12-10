@@ -47,7 +47,6 @@ import {
   RESEARCH_SHORTCUTS,
 } from "../Features/research/types";
 // 2026-12-04: Research additions (the reveal strip).
-import "../Css/Research.css";
 import type { ResearchShortcut, ResearchShortcutId } from "../Features/research/types";
 import {
   closeResearch,

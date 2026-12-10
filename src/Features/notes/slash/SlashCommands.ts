@@ -32,7 +32,24 @@ export const SLASH_COMMANDS: SlashCommand[] =
     {
         id: "checklist",
         command: "checklist",
-        label: "checklist",
+        label: "Checklist",
+    },
+    // 2026-12-07: a new blank task, shown as a task card.
+    {
+        id: "task",
+        command: "task",
+        label: "Task",
     },
 ];
 
+
+// 2026-12-09: the commands that match what was typed after "/".
+// Shared by the menu and its Enter key so both pick the same list.
+export function matchSlashCommands(query: string): SlashCommand[]
+{
+    const typed = query.toLowerCase();
+
+    return SLASH_COMMANDS.filter((command) =>
+        command.command.startsWith(typed)
+    );
+}

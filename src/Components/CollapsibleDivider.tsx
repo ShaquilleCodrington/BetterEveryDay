@@ -10,7 +10,6 @@
 
 import { ChevronDown, ChevronUp } from "lucide-react";
 // 2026-11-30: styles live with the other CSS files.
-import "../Css/CollapsibleDivider.css";
 
 export default function CollapsibleDivider({ label, collapsed, onToggle }: {
     // The section above, e.g. "Session".

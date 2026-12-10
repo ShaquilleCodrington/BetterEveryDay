@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PROFILE, getProfile, saveProfile } from "../Data/profileStorage";
+import { checkUsername, claimUsername, cleanUsername, isValidUsername, type Availability } from "../Data/personStorage";
 import type { ProfileData } from "../Data/profileStorage";
 import { useOutletContext } from "react-router-dom";
 import type { User } from "firebase/auth";
@@ -345,9 +346,60 @@ export default function ProfilePage() {
     setEditing(false);
   }
 
+  // 2026-12-09: a username people can find you by, claimed once in the
+  // cloud so no one else can take it, then kept on your profile.
+  const [usernameError, setUsernameError] = useState("");
+  // Live answer under the box while you type: free, taken, or yours.
+  const [availability, setAvailability] = useState<Availability | "checking" | null>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const handle = cleanUsername(draft.username);
+    if (!handle || handle === profile.username) {
+      setAvailability(null);
+      return;
+    }
+    if (!isValidUsername(handle)) {
+      setAvailability("invalid");
+      return;
+    }
+    if (!currentUser) {
+      setAvailability(null);
+      return;
+    }
+    setAvailability("checking");
+    const timer = window.setTimeout(() => {
+      checkUsername(handle, currentUser.uid)
+        .then(setAvailability)
+        .catch(() => setAvailability(null));
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [draft.username, editing, currentUser, profile.username]);
+
   async function handleSync() {
-  await saveProfile(draft);
-  setProfile(draft);
+  setUsernameError("");
+  const handle = cleanUsername(draft.username);
+  if (handle !== profile.username) {
+    if (handle && !isValidUsername(handle)) {
+      setUsernameError("Use 3 to 24 letters, numbers, dots or underscores.");
+      return;
+    }
+    if (handle && !currentUser) {
+      setUsernameError("Sign in to claim a username.");
+      return;
+    }
+    if (currentUser) {
+      try {
+        if (handle) await claimUsername(handle, profile.username, currentUser.uid, draft.name);
+      } catch (error) {
+        setUsernameError(error instanceof Error ? error.message : "Couldn't save that username.");
+        return;
+      }
+    }
+  }
+  const next = { ...draft, username: handle };
+  await saveProfile(next);
+  setProfile(next);
+  setDraft(next);
   setEditing(false);
 
   if (currentUser) {
@@ -648,6 +700,34 @@ export default function ProfilePage() {
                 </span>
               )}
             </h1>
+          )}
+
+          {/* Username (2026-12-09) */}
+          {editing ? (
+            <div className="form-field" style={{ marginBottom: "12px" }}>
+              <label>Username</label>
+              <input
+                value={draft.username}
+                onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))}
+                placeholder="e.g. shaq.codrington"
+              />
+              {!usernameError && availability && (
+                <p className={`profile-username-check profile-username-check--${availability}`} role="status">
+                  {availability === "checking" && "Checking…"}
+                  {availability === "available" && `@${cleanUsername(draft.username)} is free.`}
+                  {availability === "yours" && "That's already yours."}
+                  {availability === "taken" && "Someone already has that username."}
+                  {availability === "invalid" && "Use 3 to 24 letters, numbers, dots or underscores."}
+                </p>
+              )}
+              {usernameError && (
+                <p className="login-form-message login-form-error" role="alert">{usernameError}</p>
+              )}
+            </div>
+          ) : (
+            profile.username && (
+              <p className="profile-username">@{profile.username}</p>
+            )
           )}
 
           {/* Primary title */}

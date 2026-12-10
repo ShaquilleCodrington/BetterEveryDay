@@ -30,12 +30,16 @@ import { ChevronLeft, ChevronRight, Eye, X } from "lucide-react";
 
 import DocumentPreview from "./DocumentPreview";
 // 2026-11-30: styles live with the other CSS files.
-import "../../Css/HoverPreview.css";
 import { buildDocPage, type PageSource } from "./documentModel";
 
 const OPEN_DELAY = 400;    // ms resting on the link before it opens
 const CLOSE_DELAY = 250;   // ms after leaving before it closes
-const CARD = { width: 380, height: 460 };
+// 2026-12-09 (Shaq): bigger and closer, so the page can be read: the
+// card is wider and the sheet is shown at about twice the old size
+// (0.42 -> up to 0.84), scrolling for the rest.
+const CARD = { width: 720, height: 560 };
+const SHEET_PX = 816;      // a letter-size sheet at full size
+const MAX_ZOOM = 0.84;
 
 // Devices whose main pointer can hover (a mouse or trackpad).
 const canHover = () =>
@@ -195,6 +199,8 @@ export default function HoverPreview({ path, load, render, onOpen, children }: {
                     style={{
                         left: position.left, top: position.top,
                         width: position.width, maxHeight: position.height,
+                        // The sheet fills the card's width, up to MAX_ZOOM.
+                        ["--preview-zoom" as string]: String(Math.min(MAX_ZOOM, (position.width - 22) / SHEET_PX)),
                     }}
                     onPointerEnter={hover ? clearTimer : undefined}
                     onPointerLeave={hover ? closeSoon : undefined}

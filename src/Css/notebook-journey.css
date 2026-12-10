@@ -1,0 +1,1010 @@
+/* =========================================================
+   notebook-journey.css
+   ---------------------------------------------------------
+   Notebook blocks and editor menus, page areas, and
+   Journey sessions.
+   (2026-12-08: CSS grouped into feature files; see the list
+   in main.tsx and App.tsx for the order they load in.)
+   ========================================================= */
+
+
+/* ════ Notebook blocks (was App.css) ════ */
+
+/* ── Notebook Blocks ───────────────────────────────────────────────────── */
+
+.block {
+  width: 100%;
+  padding: clamp(var(--space-xs), 1.2vw, var(--space-sm)) 0;
+}
+
+.block-row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(var(--space-xs), 1.2vw, var(--space-sm));
+}
+
+
+/* Responsive block action button */
+.block-action {
+  flex: 0 0 auto;
+  width: clamp(28px, 4vw, 36px);
+  min-height: clamp(28px, 4vw, 36px);
+  padding: 0;
+
+  font-size: clamp(
+    var(--font-size-xs),
+    1.4vw,
+    var(--font-size-base)
+  );
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.block-input {
+  width: 100%;
+  min-height: clamp(28px, 3vw, 30px);
+  overflow: hidden;
+  border: none;
+  outline: none;
+  resize: none;
+  
+  font-size: clamp(
+    var(--font-size-xs),
+    1.5vw,
+    var(--font-size-base)
+  );
+
+  line-height: 1.5;
+
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+
+  padding: 0;
+}
+
+/* Responsive heading typography */
+.block-heading-input {
+  font-size: max(
+    var(--font-size-input-touch),
+    clamp( var(--font-size-base),
+    2.5vw, 1.6rem)
+  
+  );
+
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.block-input:focus {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ==========================================================
+   TIMER PAGE
+========================================================== */
+
+.timer-page{
+    width:100%;
+    height:100vh;
+    min-height:0;
+
+    position:relative;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+
+    background:
+        radial-gradient(circle at top,
+        rgba(104,30,255,.15),
+        transparent 65%);
+
+    user-select:none;
+    overflow:hidden;
+}
+
+
+/* ==========================================================
+   TIMER COMPLETE (brief flash when the countdown hits 0)
+   A few soft pulses, then it settles back to normal on its
+   own -- meant to be noticeable out of the corner of your
+   eye, not a blocking alert. The lasting record that the
+   timer finished is the native OS notification, not this.
+========================================================== */
+
+.timer-page.timer-complete {
+    animation: timer-complete-bg 1.4s ease-in-out 3;
+}
+
+.timer-complete .timer-display h1 {
+    animation: timer-complete-glow 1.4s ease-in-out 3;
+}
+
+@keyframes timer-complete-bg {
+    0%, 100% {
+        background:
+            radial-gradient(circle at top,
+            rgba(104,30,255,.15),
+            transparent 65%);
+    }
+    50% {
+        background:
+            radial-gradient(circle at top,
+            rgba(120,255,190,.28),
+            transparent 65%);
+    }
+}
+
+@keyframes timer-complete-glow {
+    0%, 100% {
+        color: var(--text-primary);
+        text-shadow: 0 0 22px rgba(255,255,255,.08);
+    }
+    50% {
+        color: #baffd9;
+        text-shadow: 0 0 34px rgba(120,255,190,.6);
+    }
+}
+
+
+/* ==========================================================
+   TIMER SETTINGS BAR (top of window)
+========================================================== */
+.timer-window-controls {
+    margin-left: auto;
+}
+.timer-settings-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;       /* never wrap — stays one line */
+    overflow-x: auto;        /* clips gracefully if very narrow */
+    overflow-y: hidden;   
+
+    padding: 7px 12px;
+
+    background: rgba(8, 5, 22, 0.65);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+
+    /* hidden by default — appears on hover */
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+
+    scrollbar-width: thin;
+    scrollbar-color: rgba(160,190,255,0.15) transparent;
+}
+
+
+.timer-page:hover .timer-settings-bar {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.timer-settings-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.timer-settings-label {
+    font-size: 9px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: rgba(160, 190, 255, 0.45);
+    white-space: nowrap;
+    margin-right: 2px;
+    flex-shrink: 0;
+}
+
+.timer-settings-sep {
+    width: 1px;
+    height: 14px;
+    background: rgba(255,255,255,0.10);
+    flex-shrink: 0;
+    margin: 0 2px;
+}
+
+.timer-pill {
+    padding: 3px 8px;
+    font-size: 10px;
+    color: rgba(200, 220, 255, 0.55);
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.10);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.timer-pill:hover {
+    background: rgba(120,160,255,0.15);
+    border-color: rgba(120,160,255,0.35);
+    color: rgba(220,235,255,0.9);
+}
+
+.timer-pill--active {
+    background: rgba(120,160,255,0.20);
+    border-color: rgba(120,160,255,0.55);
+    color: rgba(220,235,255,1);
+}
+
+
+/* ==========================================================
+   TIMER DISPLAY (CENTERED HERO ELEMENT)
+========================================================== */
+
+.timer-display{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%, -50%);
+
+    text-align:center;
+    pointer-events:none;
+}
+
+.timer-display h1{
+    margin:0;
+
+    /* Fluid font: big on wide windows, shrinks as window narrows */
+    font-size: clamp(48px, 18vw, 120px);
+    font-weight:300;
+
+    letter-spacing:4px;
+
+    color:var(--text-primary);
+
+    text-shadow:0 0 22px rgba(255,255,255,.08);
+
+    white-space: nowrap;
+}
+
+
+/* ==========================================================
+   CONTROLS
+   The digits are always visible at full size. Everything
+   else (arrows, labels, presets, Play/Reset) is "chrome"
+   that fades in on hover — see .timer-chrome below.
+========================================================== */
+
+.timer-controls{
+    position:relative;
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+
+    gap:14px;
+}
+
+.timer-chrome{
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease;
+}
+
+.timer-page:hover .timer-chrome{
+    opacity:1;
+    pointer-events:auto;
+}
+
+
+/* ==========================================================
+   ARROWS ROW (the big clock face)
+========================================================== */
+
+.arrow-row{
+    display:flex;
+    align-items:center;
+    gap: clamp(2px, 1vw, 10px);
+}
+
+.arrow-group{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+
+    gap: 6px;
+}
+
+.timer-unit-value,
+.timer-unit-input{
+    display:block;
+
+    /* Previously this clamp sized ONE string ("25:00") as a single text
+       node. Now the same string is split across up to 5 separate boxes
+       (H, :, M, :, S), so the scale is tightened to land on roughly the
+       same overall width instead of multiplying out wider per box. */
+    font-size: clamp(40px, 10vw, 96px);
+    font-weight:300;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 1px;
+    text-align:center;
+    line-height: 1;
+
+    color:var(--text-primary);
+    text-shadow:0 0 22px rgba(255,255,255,.08);
+
+    border-radius:12px;
+    padding: 0 4px;
+}
+
+.timer-unit-value{
+    cursor:pointer;
+    transition: background .15s ease, color .15s ease;
+}
+
+.timer-unit-value:hover{
+    background: rgba(255,255,255,0.08);
+}
+
+.timer-unit-input{
+    width: 1.5em;
+
+    background: rgba(255,255,255,0.10);
+    border: 1px solid var(--border-panel-hover, rgba(255,255,255,0.3));
+    outline:none;
+}
+
+.timer-unit-label{
+    font-size: 11px;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: rgba(200, 220, 255, 0.45);
+}
+
+.timer-btn--arrow{
+    padding: 4px 14px;
+    font-size: 13px;
+    line-height: 1;
+}
+
+/* Colon columns mirror a real unit column's stack so the ":" lands at
+   exactly the same vertical position as the digits beside it. */
+.timer-colon-group{
+    gap: 6px;
+}
+
+.timer-colon{
+    cursor:default;
+    padding: 0 2px;
+}
+
+.timer-colon:hover{
+    background:none;
+}
+
+.timer-ghost{
+    visibility:hidden;
+}
+
+
+/* ==========================================================
+   TIMER PRESETS
+========================================================== */
+
+.timer-presets{
+    display:flex;
+    gap: 8px;
+}
+
+
+/* ==========================================================
+   BUTTON ROW
+========================================================== */
+
+.button-row{
+    display:flex;
+    gap:12px;
+}
+
+
+/* ==========================================================
+   SHARED BUTTON STYLE
+========================================================== */
+
+.timer-btn{
+    padding:8px 16px;
+
+    font-size:14px;
+
+    color:var(--text-muted);
+
+    background:var(--bg-panel);
+
+    border:1px solid var(--border-panel);
+    border-radius:12px;
+
+    cursor:pointer;
+
+    transition:
+        background .18s ease,
+        border-color .18s ease,
+        color .18s ease;
+}
+
+.timer-btn:hover{
+    background:var(--bg-panel-hover);
+    border-color:var(--border-panel-hover);
+    color:white;
+}
+
+.timer-input {
+    width: 80px;
+    font-size: 80px;
+    text-align: center;
+
+    background: transparent;
+    border: none;
+    outline: none;
+
+    color: var(--text-primary);
+}
+
+/* ════ Note page (was NotePage.css) ════ */
+
+/* =========================================================
+   NotePage.css                  (added 2026-12-03)
+   ---------------------------------------------------------
+   Spacing on a Notebook / Journey page (BlockList.tsx):
+   - a taller writing area on a brand-new page
+   - more room above the Backlinks section, which now
+     collapses with the same divider as Journey pages
+   ========================================================= */
+
+/* A new page: its single starting block is a bigger place to
+   write. The textarea still grows past this as you type.
+   Sized to the screen so it stays inside a phone's viewport. */
+.block-list--blank .block-input {
+    min-height: clamp(160px, 35vh, 360px);
+    cursor: text;
+}
+
+/* Backlinks: clear space between the page's content and the
+   divider. The divider brings its own 28px above and below. */
+.page-backlinks {
+    margin-top: var(--space-xl);
+    cursor: default;
+}
+
+.page-backlinks-title {
+    margin: 0 0 var(--space-sm);
+}
+
+/* ════ Page area (was PageArea.css) ════ */
+
+/* =========================================================
+   PageArea.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   The Notebook and Journey page area: one dark area that
+   fills everything under the toolbar and right of the
+   sidebar, with the note filling it (no gaps or padding
+   around it). Its top edge is the toolbar's line, so the
+   lines meet as one.
+   ========================================================= */
+
+/* Cancels the page container's padding on every side. The Notebooks /
+   Journeys panel is placed from the same edge, so its slot is the
+   panel's own width (320px, or the dragged width). */
+.page-area {
+  margin: calc(-1 * var(--page-padding));
+  height: calc(100% + 2 * var(--page-padding));
+}
+
+/* The editor column: no padding around the note. */
+.page-area-editor {
+  padding: 0;
+}
+
+/* The note: the whole column, square corners, a border on the
+   sides and bottom (the toolbar's line is its top). */
+.glass-panel.page-area-sheet {
+  width: 100%;
+  min-height: 100%;
+  align-self: flex-start;
+  border-radius: 0;
+  border-top: none;
+  /* The glass panel's inner highlight drew a second, brighter line. */
+  box-shadow: none;
+}
+
+/* ════ Block menu (was BlockMenu.css) ════ */
+
+/* =========================================================
+   BlockMenu.css                (added 2026-12-04)
+   ---------------------------------------------------------
+   The + button and its block-type menu (BlockMenu.tsx).
+   The wrapper is the menu's anchor, so the menu (SlashMenu,
+   top: 100%; left: 0) always opens right under the +.
+   ========================================================= */
+
+.block-menu-anchor {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-self: flex-start;
+}
+
+/* Above the blocks that follow, so it isn't covered. */
+.block-menu-anchor .popover-panel {
+  z-index: 1100;
+}
+
+/* ════ Format menu (was FormatMenu.css) ════ */
+
+/* =========================================================
+   FormatMenu.css               (added 2026-11-30)
+   ---------------------------------------------------------
+   The right-click formatting bubble (FormatMenu.tsx), and
+   how a formatted block looks in the editor. Kept out of
+   App.css so this feature's styles live in one place;
+   colours and sizes still come from the global tokens.
+   ========================================================= */
+
+/* ── The bubble, like Word's mini toolbar ─────────────────── */
+.format-menu {
+    position: fixed;
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: rgb(16, 11, 40);
+    border: 1px solid var(--border-panel-hover);
+    border-radius: 14px;
+    box-shadow: var(--shadow-panel-hover);
+    cursor: default;
+    animation: popover-in 0.12s ease;
+}
+
+.format-menu-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.format-menu select {
+    height: 30px;
+    padding: 0 6px;
+    font-size: var(--font-size-sm);
+}
+
+.format-menu-font {
+    width: 150px;
+}
+
+.format-menu-size {
+    width: 58px;
+}
+
+.format-menu-toggle,
+.format-menu-reset {
+    display: grid;
+    place-items: center;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+}
+
+.format-menu-toggle {
+    width: 34px;
+    padding: 0;
+}
+
+/* On: filled like a pressed Word button. */
+.format-menu-toggle--on {
+    background: var(--bg-panel-hover);
+    border-color: var(--border-btn-hover);
+    box-shadow: var(--shadow-btn-primary);
+}
+
+.format-menu-reset {
+    margin-left: auto;
+    font-size: var(--font-size-sm);
+}
+
+.format-menu-hint {
+    margin: 0;
+    font-size: var(--font-size-label);
+    letter-spacing: 0.04em;
+    opacity: 0.5;
+    text-align: center;
+}
+
+/* ── Formatted blocks in the editor ───────────────────────── */
+/* BlockList writes these attributes on a block only for the
+   fields its format sets (blockFormat.ts), so unformatted
+   blocks look exactly as before.
+   2026-12-03: .formatted-text (the view of a block with
+   formatted parts) follows the block's format too. */
+[data-format-font] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) {
+    font-family: var(--format-font);
+}
+
+[data-format-size] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) {
+    font-size: var(--format-size);
+}
+
+/* 2026-12-09 (Shaq): a heading set to 18 showed at body size. Since the
+   Dec 4 rich-text editor, these rules didn't reach the editor
+   (.rich-text-input), so a whole-block size, font, bold, italic or
+   underline only showed on highlighted parts. Added it above. The
+   !important beats the phone rule in base.css that pins inputs to 16px
+   so phones don't zoom; a size you picked yourself should win. */
+[data-format-size] .rich-text-input { font-size: var(--format-size) !important; }
+
+[data-format-bold="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { font-weight: 700; }
+[data-format-bold="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { font-weight: 400; }
+[data-format-italic="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { font-style: italic; }
+[data-format-italic="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { font-style: normal; }
+[data-format-underline="true"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { text-decoration: underline; }
+[data-format-underline="false"] :is(textarea, input:not([type="checkbox"]), .formatted-text, .rich-text-input) { text-decoration: none; }
+
+/* ── 2026-12-03: formatted parts of a block (FormattedText) ── */
+/* Shown in place of the text box while you aren't typing in
+   the block. It carries the text box's own class, so size,
+   spacing and font match; these lines make a div wrap and
+   keep line breaks the way a text box does. */
+.formatted-text {
+    display: block;
+    box-sizing: border-box;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    cursor: text;
+    outline: none;
+}
+
+/* ════ Rich text (was RichText.css) ════ */
+
+/* =========================================================
+   RichText.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   The rich-text editor in every writing block (RichText.tsx).
+   It has the text box's class (block-input), so it looks
+   and sizes the same; these rules only cover what a text
+   box did by itself, plus list bullets.
+   ========================================================= */
+
+.rich-text {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.rich-text-input {
+  min-height: 1.5em;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.rich-text-input p {
+  margin: 0;
+}
+
+/* The placeholder, while the block is empty. */
+.rich-text--empty .rich-text-input::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  pointer-events: none;
+  opacity: 0.45;
+}
+
+/* ── Lists: one paragraph per line, each with a bullet ─────────────────── */
+/* As before, a blank line shows its bullet only while you're typing in
+   the list. */
+.rich-text-input--lines p {
+  position: relative;
+  padding-left: 1.25em;
+}
+
+.rich-text-input--lines p::before {
+  content: "•";
+  position: absolute;
+  left: 0;
+  user-select: none;
+}
+
+.rich-text-input--lines:not(.ProseMirror-focused) p:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  visibility: hidden;
+}
+
+.rich-text--empty .rich-text-input--lines::before {
+  padding-left: 1.25em;
+}
+
+/* ── Checklist items ──────────────────────────────────────────────────── */
+/* A checked item is struck through and faded, as before. */
+.rich-text--checked .rich-text-input {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+
+/* ════ Journey session (was JourneySession.css) ════ */
+
+/* =========================================================
+   JourneySession.css           (added 2026-12-04)
+   ---------------------------------------------------------
+   The session panel on a Journey page: what the session is,
+   the Edit / Start-Stop / End buttons under it, and the log
+   of times at the bottom.
+   ========================================================= */
+
+.journey-session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.journey-session__card {
+  padding: 16px;
+}
+
+.journey-session__card h3 {
+  margin: 0 0 8px;
+}
+
+.journey-session__card p {
+  margin: 4px 0;
+}
+
+.journey-session__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* The log: one entry per session on this page, newest first. */
+.journey-session__log {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.journey-session__entry {
+  padding: 12px 14px;
+  border: 1px solid var(--border-panel);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.journey-session__entry-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.journey-session__entry-title span {
+  opacity: 0.7;
+}
+
+.journey-session__entry ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.journey-session__entry li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+}
+
+.journey-session__entry li span:first-child {
+  opacity: 0.75;
+}
+
+/* ======================================================
+   2026-12-09 (Shaq): Journeys and Notebooks side panels
+   share one look.
+   - Top buttons: New Folder | New Journey/Notebook on one
+     line, Rename | Sort on the next, each pair equal.
+   - Every row is the same height and full width, so the
+     list reads even instead of ragged.
+   - Loose rows keep the translucent look; rows inside a
+     folder get an outline in the accent colour.
+   - The X is the same quiet, borderless button everywhere.
+   ====================================================== */
+.browser-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+}
+.browser-actions > *,
+.browser-actions .sort-control { width: 100%; min-width: 0; }
+.browser-actions__button,
+.browser-actions .sort-control__button {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.browser-row__main {
+  min-height: 40px;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+.browser-row__main > input { min-width: 0; }
+
+.browser-folder-contents .browser-row__main {
+  border-color: rgba(167, 139, 250, 0.55);
+  background-color: rgba(167, 139, 250, 0.06);
+}
+:root[data-theme="light"] .browser-folder-contents .browser-row__main {
+  border-color: rgba(109, 40, 217, 0.45);
+  background-color: rgba(109, 40, 217, 0.05);
+}
+
+.browser-row__x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  opacity: 0.5;
+  cursor: pointer;
+}
+.browser-row__x:hover { opacity: 0.9; }
+
+/* Sort: one button, a menu that closes on any click outside it. */
+.sort-control { position: relative; display: inline-block; }
+.sort-control__button { padding: 10px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+.sort-control__button--open { border-color: var(--border-btn-hover); background: var(--bg-btn-hover); }
+.sort-control__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg-solid, #1a1a2e);
+  border: 1px solid var(--border-panel);
+  box-shadow: var(--shadow-panel);
+  z-index: 1000;
+  transform-origin: top right;
+  opacity: 0;
+  transform: translateY(-4px) scale(0.98);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s;
+}
+.sort-control__menu--open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
+.sort-control__column { display: flex; flex-direction: column; gap: 4px; }
+.sort-control__divider { width: 1px; background: var(--border-panel); }
+.sort-control__option {
+  text-align: left;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sort-control__option--on { font-weight: 700; background: var(--bg-btn-active); }
+/* "Remove from folder" is a small ↩ beside the X, so rows in a folder stay wide. */
+.browser-row__x--remove { font-size: 1rem; }
+.browser-actions__button, .browser-actions .sort-control__button { font-size: 0.92em; letter-spacing: 0; }
+
+/* ── Page tools under a Notebook / Journey page (2026-12-09) ─────────────
+   Three rows, every button the same size:
+     1. Preview & Export
+     2. Create New Task | Add Task
+     3. Create New Node | Add Node | Add Subnode
+   A row's buttons share its width equally; the pickers open below
+   their button inside the row. */
+.page-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 20px;
+  max-width: 620px;
+}
+.page-actions__row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  width: 100%;
+}
+.page-actions__row > .tooltip-wrapper,
+.page-actions__row > .page-actions__picker {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* 2026-12-09 (Shaq): the single button is half the row, the same width as one of the two task buttons. */
+.page-actions__row:first-child > .tooltip-wrapper { flex: 0 1 calc((100% - 10px) / 2); }
+.page-actions__picker { display: flex; flex-direction: column; }
+.page-actions__picker > .tooltip-wrapper { display: block; width: 100%; }
+.page-actions__row .tooltip-wrapper { display: block; }
+.page-actions__button {
+  width: 100%;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 520px) {
+  .page-actions__row { flex-wrap: wrap; }
+  .page-actions__row > .tooltip-wrapper,
+  .page-actions__row > .page-actions__picker,
+  .page-actions__row:first-child > .tooltip-wrapper { flex: 0 1 calc(50% - 5px); }
+  /* every button is half the width on a phone, also one left on its own */
+}

@@ -6,6 +6,7 @@ import CreateTaskPopup from "../Components/CreateTaskPopup";
 import NodeButtons from "../Components/NodeButtons";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 import Tooltip from "../Components/Tooltip";
+import FitTitle from "../Components/FitTitle";
 import {
     loadJourneys,
     saveJourneys,
@@ -62,9 +63,7 @@ import { useAuthConnector } from "../Services/firebase/connector";
 // 2026-12-04: the journey's purpose fills a new session's goal.
 import { getPlanByJourneyId } from "../Features/journey/Plan/journeyPlan";
 // 2026-12-04: the session panel's layout.
-import "../Css/JourneySession.css";
 // 2026-12-04: the page area layout.
-import "../Css/PageArea.css";
 
 // 2026-11-30: document preview and PDF export, loaded when opened.
 const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
@@ -146,7 +145,7 @@ export default function JourneyPage()
     handleRemoveSubnode,
     handleInsertNodeBlock,
 
-    handleCreateTask,
+    handleCreateTaskOnPage,
     handleCreatePage,
     handleDeletePage,
     handleRenamePage,
@@ -642,7 +641,7 @@ const editorResized =
     return (
 
         // 2026-12-04: the page area fills everything under the toolbar
-        // and right of the sidebar, with no gap (Css/PageArea.css).
+        // and right of the sidebar, with no gap (Css/notebook-journey.css).
         <div 
             className="page-area"
             style={{
@@ -797,7 +796,7 @@ const editorResized =
     (
         <div className="glass-panel page-area-sheet"
             style={{
-                // 2026-12-04: fills the area (Css/PageArea.css); was 95% wide.
+                // 2026-12-04: fills the area (Css/notebook-journey.css); was 95% wide.
                 maxWidth: "100%",
                 boxSizing: "border-box",
                 padding: "clamp(16px, 4vw, 48px)",
@@ -847,24 +846,11 @@ const editorResized =
 
                         {/* PAGE TITLE */}
                            
-            <input
-                type="text"
+            {/* 2026-12-09 (Shaq): shrinks to fit, then wraps, never cut off. */}
+            <FitTitle
                 value={selectedPage.title}
-                onChange={(e)=>
-                    handlePageTitleChange(  e.target.value
-                    )
-                }
-                
-                  placeholder="Untitled Session"
-                style={{
-                    width:"100%",
-                    boxSizing: "border-box",
-                    fontSize:"clamp(1.5rem, 5vw, 2.5rem)",
-                    fontWeight:"bold",
-                    background:"transparent",
-                    border:"none",
-                    outline:"none",
-                }}
+                onChange={handlePageTitleChange}
+                placeholder="Untitled Session"
             />
 
                         {/* 2026-11-30: the session area, collapsible. */}
@@ -1018,7 +1004,7 @@ const editorResized =
 
                                     onCreate={(task) =>
                                     {
-                                        handleCreateTask(task);
+                                        handleCreateTaskOnPage(task);
 
                                         setShowCreateTaskPopup(false);
                                     }}
@@ -1030,27 +1016,28 @@ const editorResized =
                         {viewAs === "me" && (
                         <>
                         {!toolsCollapsed && (
-                        <div
-                            style={{
-                                display: "flex",
-                                flexWrap: "wrap",
-                                gap: "10px",
-                                alignItems: "flex-start",
-                            }}
-                        >
+                        <div className="page-actions">
+{/* 2026-12-09 (Shaq): three rows, all buttons the same size: Preview & Export first, then the task buttons, then the node buttons (NodeButtons is its own row). */}
+<div className="page-actions__row">
+                        <Tooltip text="See this page as a document, then save it as a PDF or print it">
+                            <button
+                                onClick={() => setPreviewOpen(open => !open)}
+                                aria-pressed={previewOpen}
+                                className={`page-actions__button${previewOpen ? " btn-primary" : ""}`}
+                            >
+                                <FileText size={16} aria-hidden="true" />
+                                {previewOpen ? "Close Preview" : "Preview & Export"}
+                            </button>
+                        </Tooltip>
+</div>
+<div className="page-actions__row">
+
                          <Tooltip text="Create a brand new task from scratch">
                             <button
                                 onClick={() =>
                                     setShowCreateTaskPopup(true)
                                 }
-                                    style={{
-                                        padding: "10px",
-                                        borderRadius: "6px",
-                                        cursor: "pointer",
-                                        fontWeight: "bold",
-                                        width: "fit-content",
-                                        flex: "0 0 auto",
-            }}
+ className="page-actions__button"
 
                             >
                                 + Create New Task
@@ -1062,14 +1049,7 @@ const editorResized =
 
                         {/* TASK PICKER */}
 
-                         <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    alignItems: "flex-start",
-                                    width: "min(360px, 100%)",
-                                }}
-                            >
+                         <div className="page-actions__picker">
                                 <Tooltip text="Drop an existing task into this page">
                                     <button
                                         onClick={() =>
@@ -1077,11 +1057,7 @@ const editorResized =
                                                 !showTaskPicker
                                             )
                                         }
-                                        style={{
-                                             alignSelf: "flex-start",
-                                            width: "fit-content",
-                                            flex: "0 0 auto",
-                                        }}
+ className="page-actions__button"
                                     >
                                         {/* 2026-12-03: was "+ Add Task Block" */}
                                         + Add Task
@@ -1175,7 +1151,8 @@ const editorResized =
                             )}
                         </div>
 
-                        {/* 2026-11-29: NODE BUTTONS */}
+                        </div>
+{/* 2026-11-29: NODE BUTTONS */}
                         <NodeButtons
                             userId={selectedPage?.userId ?? null}
                             onAddNode={handleInsertNodeBlock}
@@ -1183,18 +1160,6 @@ const editorResized =
                             onAddSubnode={handleAddSubnode}
                         />
 
-                        {/* 2026-11-30: DOCUMENT PREVIEW */}
-                        <Tooltip text="See this page as a document, then save it as a PDF or print it">
-                            <button
-                                onClick={() => setPreviewOpen(open => !open)}
-                                aria-pressed={previewOpen}
-                                className={previewOpen ? "btn-primary" : undefined}
-                                style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: "6px" }}
-                            >
-                                <FileText size={16} aria-hidden="true" />
-                                {previewOpen ? "Close Preview" : "Preview & Export"}
-                            </button>
-                        </Tooltip>
                             </div>
                         )}
 

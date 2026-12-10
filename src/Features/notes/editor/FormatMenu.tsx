@@ -37,7 +37,6 @@ import { resolveStyle, textSegments, type DocStyle } from "../../document/docume
 import { DOCUMENT_FONTS, FONT_SIZES, findFont } from "../../document/documentFonts";
 import { defaultsFor, withField } from "../utils/blockFormat";
 // 2026-11-30: this menu's styles, and how formatted blocks look in the editor.
-import "../../../Css/FormatMenu.css";
 
 export default function FormatMenu({ x, y, blockType, format, onChange, onClose, selection }: {
     x: number;
@@ -193,7 +192,7 @@ export default function FormatMenu({ x, y, blockType, format, onChange, onClose,
 /* ---------- 2026-12-03: formatted parts of a block's text ---------- */
 
 // The CSS for a formatted part. Only the fields it sets are written;
-// everything else comes from the block (Css/FormatMenu.css).
+// everything else comes from the block (Css/notebook-journey.css).
 function spanStyle(format: BlockFormat): CSSProperties {
     return {
         ...(format.font ? { fontFamily: findFont(format.font).css } : {}),

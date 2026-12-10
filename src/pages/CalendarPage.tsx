@@ -22,7 +22,17 @@ import type {
   CalendarMonth,
 } from "../Features/Calendar/calendar";
 // 2026-12-04: the coloured count circles.
-import "../Css/Calendar.css";
+// 2026-12-08: in Business mode, pay dates, bills and invoices show too.
+import { useWorkspaceMode } from "../Data/workspaceMode";
+import { useBusiness } from "../Features/business/businessStorage";
+import { canSeePayment } from "../Features/business/roles";
+import {
+  DEFAULT_BUSINESS_COLOR,
+  formatMoney,
+  groupPaymentsByDate,
+  paymentsBetween,
+} from "../Features/business/paymentSchedule";
+import { getInvoices } from "../Features/invoice/invoiceStorage";
 
 type CalendarPageProps = {
   tasks: Task[];
@@ -100,6 +110,28 @@ export default function CalendarPage({
     ? eventsByDate.get(selectedDate) ?? []
     : [];
 
+  // 2026-12-08: Business mode adds money items for the 6 weeks shown.
+  const [mode] = useWorkspaceMode();
+  const { business, tier } = useBusiness();
+  const paymentsByDate = useMemo(() => {
+    if (mode !== "business" || !business || calendarDays.length === 0) {
+      return new Map<CalendarDate, ReturnType<typeof paymentsBetween>>();
+    }
+    return groupPaymentsByDate(
+      paymentsBetween(
+        business,
+        getInvoices(),
+        calendarDays[0].date,
+        calendarDays[calendarDays.length - 1].date
+      // 2026-12-09: only what your tier may see (no pay dates without payroll).
+      ).filter((item) => canSeePayment(tier, item.kind))
+    );
+  }, [mode, business, tier, calendarDays]);
+
+  const selectedPayments = selectedDate
+    ? paymentsByDate.get(selectedDate) ?? []
+    : [];
+
   const handlePreviousMonth = () => {
     setCalendarMonth((currentMonth) =>
       changeCalendarMonth(currentMonth, -1)
@@ -117,7 +149,11 @@ export default function CalendarPage({
   };
 
   return (
-    <section className="calendar-page">
+    <section
+      className="calendar-page"
+      // 2026-12-08: business items' colour, picked in the Business Hub.
+      style={{ ["--business-color" as string]: business?.color ?? DEFAULT_BUSINESS_COLOR }}
+    >
       <div className="calendar-page__header">
         <button onClick={handlePreviousMonth}>Previous</button>
 
@@ -147,13 +183,22 @@ export default function CalendarPage({
           const dateEvents =
             eventsByDate.get(calendarDay.date) ?? [];
 
-          const visibleEvents = dateEvents.slice(
+          // 2026-12-08: payments come first, then tasks fill the rest.
+          const datePayments =
+            paymentsByDate.get(calendarDay.date) ?? [];
+          const visiblePayments = datePayments.slice(
             0,
             MAX_VISIBLE_EVENTS
           );
 
+          const visibleEvents = dateEvents.slice(
+            0,
+            Math.max(0, MAX_VISIBLE_EVENTS - visiblePayments.length)
+          );
+
           const hiddenEventCount =
-            dateEvents.length - visibleEvents.length;
+            dateEvents.length - visibleEvents.length +
+            datePayments.length - visiblePayments.length;
 
           const isSelected =
             calendarDay.date === selectedDate;
@@ -227,8 +272,27 @@ export default function CalendarPage({
                 </span>
               )}
 
-              {dateEvents.length > 0 && (
+              {/* 2026-12-08: one business-colour circle in the narrow view. */}
+              {datePayments.length > 0 && (
+                <span className="calendar-page__day-counts">
+                  <span className="calendar-page__day-count calendar-page__day-count--business">
+                    {datePayments.length}
+                  </span>
+                </span>
+              )}
+
+              {(dateEvents.length > 0 || datePayments.length > 0) && (
                 <div className="calendar-page__day-events">
+                  {visiblePayments.map((item) => (
+                    <span
+                      key={item.id}
+                      className="calendar-page__event calendar-page__event--business"
+                      title={`${item.label} ${formatMoney(item.amountCents)}`}
+                    >
+                      {item.label}
+                    </span>
+                  ))}
+
                   {visibleEvents.map((calendarEvent) => {
                     const task = tasksById.get(
                       calendarEvent.taskId
@@ -287,6 +351,24 @@ export default function CalendarPage({
               day: "numeric",
             })}
           </h2>
+
+          {/* 2026-12-08: money due or coming in on this day. */}
+          {selectedPayments.length > 0 && (
+            <ul className="calendar-page__payments">
+              {selectedPayments.map((item) => (
+                <li
+                  key={item.id}
+                  className="calendar-page__payment"
+                >
+                  <span>{item.label}</span>
+                  <span>
+                    {item.direction === "in" ? "+" : "−"}
+                    {formatMoney(item.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {selectedEvents.length === 0 ? (
             <p>No tasks on this day.</p>

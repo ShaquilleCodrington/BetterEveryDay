@@ -213,3 +213,77 @@ export function splitLinesWithSpans(
         return piece;
     });
 }
+
+// ── 2026-12-09: pasting with formatting kept ─────────────────────────
+// Pasted HTML -> rows of formatted pieces. Bold, italic, underline,
+// size and font are kept, whether the text came from another block
+// (our spans carry data-* fields) or from a web page, Word or Google
+// Docs (<b>, <i>, <u>, inline styles). Anything else is dropped.
+// Each row becomes a line of the block.
+export type PastedPiece = { text: string; format: BlockFormat };
+
+const BLOCK_TAGS = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "TR", "BLOCKQUOTE", "PRE"]);
+
+function formatOf(element: HTMLElement, inherited: BlockFormat): BlockFormat {
+    const format: BlockFormat = { ...inherited };
+    const tag = element.tagName;
+    const style = element.style;
+
+    if (tag === "B" || tag === "STRONG" || /^H[1-6]$/.test(tag)) format.bold = true;
+    if (tag === "I" || tag === "EM") format.italic = true;
+    if (tag === "U" || tag === "INS") format.underline = true;
+
+    const weight = style.fontWeight;
+    if (weight) format.bold = weight === "bold" || Number(weight) >= 600;
+    if (style.fontStyle) format.italic = style.fontStyle === "italic";
+    const decoration = style.textDecorationLine || style.textDecoration;
+    if (decoration) format.underline = decoration.includes("underline");
+    const size = style.fontSize.match(/^([\d.]+)(pt|px)$/);
+    if (size) {
+        const points = size[2] === "pt" ? Number(size[1]) : Number(size[1]) * 0.75;
+        format.size = Math.round(points);
+    }
+
+    // Our own spans say exactly what they hold.
+    const data = element.dataset;
+    if (data.bold) format.bold = data.bold === "true";
+    if (data.italic) format.italic = data.italic === "true";
+    if (data.underline) format.underline = data.underline === "true";
+    if (data.size) format.size = Number(data.size);
+    if (data.font) format.font = data.font;
+
+    // Google Docs wraps everything in <b style="font-weight:normal">.
+    if (tag === "B" && weight === "normal") format.bold = inherited.bold;
+    return format;
+}
+
+export function parsePastedHtml(html: string): PastedPiece[][] {
+    const body = new DOMParser().parseFromString(html, "text/html").body;
+    const rows: PastedPiece[][] = [[]];
+    const newRow = () => { if (rows[rows.length - 1].length > 0) rows.push([]); };
+
+    const walk = (node: Node, format: BlockFormat) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+            const text = (node.textContent ?? "").replace(/[\r\n\t ]+/g, " ");
+            if (text.trim() || (text && rows[rows.length - 1].length > 0)) rows[rows.length - 1].push({ text, format });
+            return;
+        }
+        if (!(node instanceof HTMLElement)) return;
+        if (["STYLE", "SCRIPT", "META", "TITLE"].includes(node.tagName)) return;
+        if (node.tagName === "BR") { rows.push([]); return; }
+
+        const block = BLOCK_TAGS.has(node.tagName);
+        if (block) newRow();
+        const inner = formatOf(node, format);
+        node.childNodes.forEach((child) => walk(child, inner));
+        if (block) newRow();
+    };
+
+    walk(body, {});
+    while (rows.length > 1 && rows[rows.length - 1].length === 0) rows.pop();
+    return rows.map((row) => row.map((piece, index) => ({
+        ...piece,
+        // Trim the spaces HTML leaves at the ends of a line.
+        text: index === 0 ? piece.text.replace(/^ +/, "") : index === row.length - 1 ? piece.text.replace(/ +$/, "") : piece.text,
+    })).filter((piece) => piece.text !== ""));
+}

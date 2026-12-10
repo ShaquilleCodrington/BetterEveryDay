@@ -15,6 +15,13 @@
 //   changes the block's spans, and the editor redraws
 //   from them, keeping your cursor where it was.
 //
+// 2026-12-09 (Shaq): shortcuts tightened up.
+// - Ctrl/Cmd + Z undoes, Ctrl/Cmd + Y, Ctrl/Cmd + Shift + Z or
+//   Ctrl + Shift + C redo, and formatting (bold, size, ...) now
+//   undoes too; before, only typing did.
+// - Ctrl/Cmd + V pastes with bold, italic, underline, size and font
+//   kept; Ctrl/Cmd + Shift + V pastes plain text.
+//
 // Keys kept from the text box: Enter is a new line (a new
 // list line in lists; checklists split the item), Shift +
 // Enter makes a new block, Backspace in an empty block
@@ -29,6 +36,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import HardBreak from "@tiptap/extension-hard-break";
 import { UndoRedo } from "@tiptap/extensions";
+import { redo } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import { Fragment, Slice } from "@tiptap/pm/model";
 
@@ -36,10 +44,9 @@ import type { BlockFormat, FormatSpan } from "../types";
 import { findFont } from "../../document/documentFonts";
 import { formatAt, setSpanField } from "../utils/blockFormat";
 import {
-    FORMAT_MARK, cleanFormat, fromDocument, positionToText, sameSpans,
+    FORMAT_MARK, cleanFormat, fromDocument, parsePastedHtml, positionToText, sameSpans,
     textToPosition, toDocument,
 } from "./richTextModel";
-import "../../../Css/RichText.css";
 
 // The editor of each rich-text box, so the right-click menu can read
 // what's highlighted (BlockList's highlightOf).
@@ -116,7 +123,12 @@ const FormatMark = Mark.create({
             format.underline !== undefined ? `text-decoration: ${format.underline ? "underline" : "none"}` : "",
         ].filter(Boolean).join("; ");
 
-        return ["span", mergeAttributes(HTMLAttributes, { "data-format": "", style }), 0];
+        // 2026-12-09: the fields as data-* too, so copying from one block
+        // and pasting into another keeps them exactly.
+        const data: Record<string, string> = {};
+        for (const [key, value] of Object.entries(format)) data[`data-${key}`] = String(value);
+
+        return ["span", mergeAttributes(HTMLAttributes, { "data-format": "", ...data, style }), 0];
     },
 });
 
@@ -139,20 +151,22 @@ interface RichTextProps {
     onBackspaceEmpty?: () => void;
     // Replaces Enter (checklists: split the item at the cursor).
     onEnter?: (start: number, end: number) => void;
-    // 2026-12-04: asked first on Enter; true means it was used (the
-    // block menu picked the typed command).
-    onEnterFirst?: () => boolean;
     // The editor, for moving the cursor into it from outside.
     onEditor?: (editor: Editor | null) => void;
 }
 
 export default function RichText({
     text, spans, blockFormat, placeholder, focused, lines = false, className, itemId,
-    onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst, onEditor,
+    onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEditor,
 }: RichTextProps) {
     // The latest props, for the editor's handlers (made once).
-    const latest = useRef({ text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst });
-    latest.current = { text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter, onEnterFirst };
+    // Set for a moment by Ctrl/Cmd + Shift + V.
+    const pastePlain = useRef(false);
+    // After a paste with formatting: the pasted parts, saved once the
+    // pasted text has been (saving both at once would race).
+    const pastedSpans = useRef(false);
+    const latest = useRef({ text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter });
+    latest.current = { text, spans, blockFormat, onChange, onFormatSpans, onShiftEnter, onBackspaceEmpty, onEnter };
 
     // Ctrl/Cmd + B, I, U on the highlighted part: flips that field,
     // through the same span rules as the right-click menu.
@@ -175,8 +189,6 @@ export default function RichText({
         addKeyboardShortcuts() {
             return {
                 Enter: ({ editor }) => {
-                    if (latest.current.onEnterFirst?.()) return true;
-
                     const handler = latest.current.onEnter;
                     if (handler) {
                         const { from, to } = editor.state.selection;
@@ -199,6 +211,18 @@ export default function RichText({
                 "Mod-b": ({ editor }) => toggle(editor, "bold"),
                 "Mod-i": ({ editor }) => toggle(editor, "italic"),
                 "Mod-u": ({ editor }) => toggle(editor, "underline"),
+                // 2026-12-09: redo. Ctrl + Y and Ctrl/Cmd + Shift + Z come
+                // with UndoRedo; Ctrl + Shift + C is Shaq's.
+                "Ctrl-Shift-c": ({ editor }) => {
+                    redo(editor.state, editor.view.dispatch);
+                    return true;
+                },
+                // Shift + paste: plain text (see handlePaste).
+                "Mod-Shift-v": () => {
+                    pastePlain.current = true;
+                    window.setTimeout(() => { pastePlain.current = false; }, 500);
+                    return false;
+                },
             };
         },
     });
@@ -214,23 +238,38 @@ export default function RichText({
                 class: `block-input rich-text-input${lines ? " rich-text-input--lines" : ""}${className ? ` ${className}` : ""}`,
                 "data-placeholder": placeholder,
             },
-            // Pasted text comes in as plain text (lines become line
-            // breaks, or list lines), so the block keeps its shape.
+            // Pasted text keeps the block's shape: lines become line
+            // breaks, or list lines. 2026-12-09: bold, italic, underline,
+            // size and font come along (Ctrl/Cmd + Shift + V: plain).
             handlePaste: (view, event) => {
                 const pasted = event.clipboardData?.getData("text/plain");
-                if (pasted === undefined) return false;
+                const html = event.clipboardData?.getData("text/html");
+                if (pasted === undefined && !html) return false;
+
+                const plain = pastePlain.current || !html;
+                pastePlain.current = false;
 
                 const { state } = view;
-                const rows = pasted.replace(/\r\n?/g, "\n").split("\n");
+                const schema = state.schema;
+                const rows = plain
+                    ? (pasted ?? "").replace(/\r\n?/g, "\n").split("\n").map((row) => row ? [{ text: row, format: {} }] : [])
+                    : parsePastedHtml(html!);
+                const pieces = (row: typeof rows[number]) => row.map((piece) => {
+                    const format = cleanFormat(piece.format);
+                    return Object.keys(format).length > 0
+                        ? schema.text(piece.text, [schema.marks[FORMAT_MARK].create(format)])
+                        : schema.text(piece.text);
+                });
                 const content = lines
-                    ? rows.map((row) => state.schema.nodes.paragraph.create(null, row ? state.schema.text(row) : null))
-                    : [state.schema.nodes.paragraph.create(null, rows.flatMap((row, index) => [
-                        ...(index > 0 ? [state.schema.nodes.hardBreak.create()] : []),
-                        ...(row ? [state.schema.text(row)] : []),
+                    ? rows.map((row) => schema.nodes.paragraph.create(null, row.length ? pieces(row) : null))
+                    : [schema.nodes.paragraph.create(null, rows.flatMap((row, index) => [
+                        ...(index > 0 ? [schema.nodes.hardBreak.create()] : []),
+                        ...pieces(row),
                     ]))];
 
                 // Open at both ends, so the first and last rows join the
                 // paragraph the cursor is in.
+                if (!plain) pastedSpans.current = true;
                 view.dispatch(state.tr.replaceSelection(new Slice(Fragment.from(content), 1, 1)).scrollIntoView());
                 return true;
             },
@@ -248,12 +287,23 @@ export default function RichText({
     });
 
     // The editor for the right-click menu, and for whoever asked for it.
+    // 2026-12-08: waits for the editor to be on the page. Its element
+    // doesn't exist before then, and reading it threw, which blanked the
+    // whole app (e.g. going from Calendar to Task List).
     useEffect(() => {
         if (!editor) return;
-        const element = editor.view.dom.closest(".rich-text") ?? editor.view.dom;
-        editors.set(element, editor);
-        onEditor?.(editor);
-        return () => onEditor?.(null);
+        const register = () => {
+            if (editor.isDestroyed) return;
+            const element = editor.view.dom.closest(".rich-text") ?? editor.view.dom;
+            editors.set(element, editor);
+            onEditor?.(editor);
+        };
+        if (editor.isInitialized) register();
+        else editor.on("create", register);
+        return () => {
+            editor.off("create", register);
+            onEditor?.(null);
+        };
     }, [editor]);
 
     // Saved text or spans changed from outside (formatting, or the app's
@@ -263,6 +313,15 @@ export default function RichText({
         if (!editor) return;
 
         const shown = fromDocument(editor.state.doc);
+
+        // The pasted text is saved; now save its formatting, instead of
+        // redrawing it away.
+        if (pastedSpans.current && shown.text === text) {
+            pastedSpans.current = false;
+            if (!sameSpans(shown.spans, spans)) latest.current.onFormatSpans?.(shown.spans);
+            return;
+        }
+
         if (shown.text === text && sameSpans(shown.spans, spans)) return;
 
         const doc = editor.state.doc;
@@ -270,15 +329,13 @@ export default function RichText({
         const to = Math.min(text.length, positionToText(doc, editor.state.selection.to));
         const next = editor.schema.nodeFromJSON(toDocument(text, spans, lines));
 
-        // 2026-12-04: a formatting change (same text, new parts) is its own
-        // undo step, so Ctrl/Cmd + Z undoes it and Ctrl/Cmd + Shift + Z
-        // redoes it. It was left out of the undo history, so undo after
-        // formatting skipped back over the typing and emptied the block.
-        // Other changes from outside (new text) stay out of it.
+        // 2026-12-09: a change to formatting only (same text) goes into
+        // the undo history, so Ctrl/Cmd + Z takes it back.
+        const formattingOnly = shown.text === text;
         const tr = editor.state.tr
             .replaceWith(0, doc.content.size, next.content)
             .setMeta("fromProps", true)
-            .setMeta("addToHistory", shown.text === text);
+            .setMeta("addToHistory", formattingOnly);
 
         tr.setSelection(TextSelection.create(tr.doc, textToPosition(tr.doc, from), textToPosition(tr.doc, to)));
         editor.view.dispatch(tr);

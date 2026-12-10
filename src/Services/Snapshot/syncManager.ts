@@ -456,17 +456,51 @@ export async function restoreDeletedItems(
 // Runs a sync and never throws. If it can't run right now (offline, signed
 // out, Firestore error) that's fine: it logs and the next sync point
 // catches up. Call this wherever the user leaves a page.
-export async function autoSync(
+//
+// 2026-12-09: one sync at a time. Page changes, focus changes and closing
+// can all ask at once; overlapping syncs could each read the cloud before
+// the other wrote. A request that comes in while one is running is folded
+// into one more run right after, so nothing asked for is skipped.
+let running: Promise<void> | null = null;
+let again = false;
+
+export function autoSync(
     userId: string
 ): Promise<void> {
-    try {
-        await sync(userId);
-    } catch (error) {
-        console.error(
-            "[sync] Auto sync skipped, will catch up on the next one:",
-            error
-        );
+    if (running) {
+        again = true;
+        return running;
     }
+    running = (async () => {
+        do {
+            again = false;
+            try {
+                await sync(userId);
+            } catch (error) {
+                console.error(
+                    "[sync] Auto sync skipped, will catch up on the next one:",
+                    error
+                );
+            }
+        } while (again);
+    })().finally(() => {
+        running = null;
+    });
+    return running;
+}
+
+// 2026-12-09: for logout and closing the app: sync, but never hold the
+// person up for longer than `ms`. Local data is already saved on the
+// device and Firestore keeps unsent writes in its local cache, so anything
+// still in flight goes out the next time the app opens.
+export async function syncBeforeLeaving(
+    userId: string,
+    ms = 5000
+): Promise<void> {
+    await Promise.race([
+        autoSync(userId),
+        new Promise<void>((resolve) => window.setTimeout(resolve, ms)),
+    ]);
 }
 
 // 10/09/2026 — Sync points for a signed-in user:
@@ -486,9 +520,24 @@ export function startAutoSync(
         void autoSync(userId);
     };
 
+    // 2026-12-09: the tab or app going to the background (phone home
+    // button, switching apps, minimising) and the page closing. Browsers
+    // may stop the page soon after, so these start the sync without
+    // waiting; the local cache keeps whatever hasn't gone out yet.
+    const onHidden = () => {
+        if (document.visibilityState === "hidden") void autoSync(userId);
+    };
+    const onPageHide = () => {
+        void autoSync(userId);
+    };
+
     window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onHidden);
+    window.addEventListener("pagehide", onPageHide);
 
     return () => {
         window.removeEventListener("blur", onBlur);
+        document.removeEventListener("visibilitychange", onHidden);
+        window.removeEventListener("pagehide", onPageHide);
     };
 }

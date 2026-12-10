@@ -10,17 +10,20 @@ import CreateTaskPopup from "../Components/CreateTaskPopup";
 import NodeButtons from "../Components/NodeButtons";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 import Tooltip from "../Components/Tooltip";
+import FitTitle from "../Components/FitTitle";
 import { NotebookTabs, PanelLeft } from "lucide-react";
 // 2026-11-30
 import ResizeDivider from "../Components/ResizeDivider";
 // 2026-11-30
 import ViewAsToggle, { type ViewAs } from "../Components/ViewAsToggle";
 import { useStoredSize } from "../Data/useStoredSize";
+// 2026-12-07: the same collapsible divider as Journey pages.
+import CollapsibleDivider from "../Components/CollapsibleDivider";
+import { useStoredFlag } from "../Data/useStoredFlag";
 import { useResearchMobile } from "../Features/research/researchStorage";
 // 2026-11-30
 import { FileText } from "lucide-react";
 // 2026-12-04: the page area layout.
-import "../Css/PageArea.css";
 
 // 2026-11-30: document preview and PDF export, loaded when opened.
 const DocumentPreviewPane = lazy(() => import("../Features/document/DocumentPreviewPane"));
@@ -93,7 +96,7 @@ export default function NotesPage({
     handleAddSubnode,
     handleRemoveSubnode,
     handleInsertNodeBlock,
-    handleCreateTask,
+    handleCreateTaskOnPage,
 
     handleCreateFolder,
     handleDeleteFolder,
@@ -149,13 +152,16 @@ const showPreview = previewOpen && !!selectedPage;
 // 2026-11-30: "Others" hides the page details and tools; the text
 // stays editable.
 const [viewAs, setViewAs] = useState<ViewAs>("me");
+// 2026-12-07: the divider collapses the page details and tools,
+// remembered on this device, like on Journey pages.
+const [toolsCollapsed, toggleTools] = useStoredFlag("layout.notebookToolsCollapsed");
 const editorResized =
     showPreview && !isMobile && editorWidth.size !== null;
 
 
     return (
         // 2026-12-04: the page area fills everything under the toolbar
-        // and right of the sidebar, with no gap (Css/PageArea.css).
+        // and right of the sidebar, with no gap (Css/notebook-journey.css).
         <div 
             className="page-area"
             style={{
@@ -266,7 +272,7 @@ const editorResized =
                 {selectedPage ? (
                     <div className="glass-panel page-area-sheet"
                         style={{
-                            // 2026-12-04: fills the area (Css/PageArea.css); was 95% wide.
+                            // 2026-12-04: fills the area (Css/notebook-journey.css); was 95% wide.
                             maxWidth: "100%",
                             boxSizing: "border-box",
                             padding: "clamp(16px, 4vw, 48px)",
@@ -316,26 +322,12 @@ const editorResized =
                             </Tooltip>
 
                             {/* PAGE TITLE */}
-                            <input
-                                type="text"
+                            {/* 2026-12-09 (Shaq): shrinks to fit, then wraps, never cut off. */}
+                            <FitTitle
+                                className="fit-title--beside"
                                 value={selectedPage?.title ?? ""}
-                                onChange={(e) =>
-                                    handlePageTitleChange(e.target.value)
-                                }
+                                onChange={handlePageTitleChange}
                                 placeholder="Untitled Page"
-                                style={{
-                                    // 2026-12-03: was flex 1 / minWidth 0, which
-                                    // let the title shrink to nothing.
-                                    flex: "1 1 14rem",
-                                    minWidth: "min(14rem, 100%)",
-                                    boxSizing: "border-box",
-                                    fontSize: "clamp(1.5rem, 5vw, 2.5rem)",
-                                    fontWeight: "bold",
-                                    lineHeight: 1.2,
-                                    border: "none",
-                                    outline: "none",
-                                    background: "transparent",
-                                }}
                             />
 
                             {/* 2026-11-30 */}
@@ -348,25 +340,35 @@ const editorResized =
                         {/* 2026-11-30: page details and tools, hidden when viewing as others. */}
                         {viewAs === "me" && (
                         <>
+                        {!toolsCollapsed && (
+                        <>
                         {/* META */}
                         <p style={{ color: "#777", marginBottom: "24px" }}>
                             Last edited: Just now
                         </p>
 
                             
-                     <div
-                            style={{
-                                display:"flex",
-                                flexWrap: "wrap",
-                                gap:"10px",
-                                marginTop:"20px",
-                            }}
-                        >
+                     <div className="page-actions">
+{/* 2026-12-09 (Shaq): three rows, all buttons the same size: Preview & Export first, then the task buttons, then the node buttons (NodeButtons is its own row). */}
+<div className="page-actions__row">
+                            <Tooltip text="See this page as a document, then save it as a PDF or print it">
+                                <button
+                                    onClick={() => setPreviewOpen(open => !open)}
+                                    aria-pressed={previewOpen}
+                                    className={`page-actions__button${previewOpen ? " btn-primary" : ""}`}
+                                >
+                                    <FileText size={16} aria-hidden="true" />
+                                    {previewOpen ? "Close Preview" : "Preview & Export"}
+                                </button>
+                            </Tooltip>
+</div>
+<div className="page-actions__row">
+
                         {/* TASK CREATION */}
                         <Tooltip text="Create a brand new task from scratch">
                             <button
                                 onClick={() => setShowCreateTaskPopup(true)}
-                                style={{ alignSelf: "flex-start" }}
+ className="page-actions__button"
                             >
                                 + Create New Task
                             </button>
@@ -378,21 +380,14 @@ const editorResized =
                                     setShowCreateTaskPopup(false)
                                 }
                                 onCreate={(task) => {
-                                    handleCreateTask(task);
+                                    handleCreateTaskOnPage(task);
                                     setShowCreateTaskPopup(false);
                                 }}
                             />
                         )}
 
                         {/* TASK PICKER */}
-                        <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    alignItems: "flex-start",
-                                    width: "min(360px, 100%)",
-                                }}
-                            >
+                        <div className="page-actions__picker">
                                 <Tooltip text="Drop an existing task into this page">
                                     <button
                                         onClick={() =>
@@ -400,9 +395,7 @@ const editorResized =
                                                 !showTaskPicker
                                             )
                                         }
-                                        style={{
-                                            alignSelf: "flex-start",
-                                        }}
+ className="page-actions__button"
                                     >
                                         {/* 2026-12-03: was "+ Add Task Block" */}
                                 + Add Task
@@ -498,7 +491,8 @@ const editorResized =
                                 )}
                             </div>
 
-                            {/* 2026-11-29: NODE BUTTONS */}
+                            </div>
+{/* 2026-11-29: NODE BUTTONS */}
                             <NodeButtons
                                 userId={selectedPage?.userId ?? null}
                                 onAddNode={handleInsertNodeBlock}
@@ -506,21 +500,17 @@ const editorResized =
                                 onAddSubnode={handleAddSubnode}
                             />
 
-                            {/* 2026-11-30: DOCUMENT PREVIEW */}
-                            <Tooltip text="See this page as a document, then save it as a PDF or print it">
-                                <button
-                                    onClick={() => setPreviewOpen(open => !open)}
-                                    aria-pressed={previewOpen}
-                                    className={previewOpen ? "btn-primary" : undefined}
-                                    style={{ alignSelf: "flex-start", display: "flex", alignItems: "center", gap: "6px" }}
-                                >
-                                    <FileText size={16} aria-hidden="true" />
-                                    {previewOpen ? "Close Preview" : "Preview & Export"}
-                                </button>
-                            </Tooltip>
                         </div>
 
-                        <hr style={{ margin: "40px 0" }} />
+                        </>
+                        )}
+
+                        {/* 2026-12-07: was a plain <hr>; now collapses the tools. */}
+                        <CollapsibleDivider
+                            label="Page tools"
+                            collapsed={toolsCollapsed}
+                            onToggle={toggleTools}
+                        />
                         </>
                         )}
 

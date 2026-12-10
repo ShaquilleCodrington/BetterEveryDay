@@ -47,6 +47,10 @@ export default function DividerBlock(
             case "checklist":
                 onConvertBlock?.(block.id, "checklist", []);
                 break;
+
+            case "task":
+                onConvertBlock?.(block.id, "task", null);
+                break;
         }
     }
 

@@ -31,6 +31,9 @@ import {
 // 10/09/2026 — Invoices are now part of the Snapshot. Adjust these two paths to match your folders.
 import type { InvoiceData } from "../../Features/invoice/types";
 import { getInvoices } from "../../Features/invoice/invoiceStorage";
+// 2026-12-09: a solo business travels with your snapshot.
+import type { BusinessData } from "../../Features/business/types";
+import { loadBusiness, loadParkedSolo } from "../../Features/business/businessStorage";
 import type { Comment, CommentLike } from "../../Features/feedback/types";
 import {
     loadComments,
@@ -96,6 +99,14 @@ export interface Snapshot {
     knowledgeLinks: KnowledgeLink[];
     knowledgeNodePages: KnowledgeNodePage[];
     knowledgeMentions: KnowledgeMention[];
+
+    // 2026-12-09 (Shaq): your business on this device. A solo business
+    // (just you) is saved only here, like your notes. Once it's a team the
+    // shared database holds it, and this copy only tells your other devices
+    // that it isn't solo any more. Missing in older snapshots.
+    business?: BusinessData | null;
+    // Your solo business while a team's business is open (Teams > Open).
+    parkedBusiness?: BusinessData | null;
 
     deleted: DeletedItems;
 
@@ -383,6 +394,8 @@ export async function createSnapshot(
             loadNodePages().filter(item => item.userId === userId),
         knowledgeMentions:
             loadMentions().filter(item => item.userId === userId),
+        business: loadBusiness(),
+        parkedBusiness: loadParkedSolo(),
         deleted: emptyDeleted(),
 
 
@@ -459,6 +472,12 @@ export function normalizeSnapshot(
             snapshot.knowledgeNodePages ?? [],
         knowledgeMentions:
             snapshot.knowledgeMentions ?? [],
+
+        business:
+            snapshot.business ?? null,
+
+        parkedBusiness:
+            snapshot.parkedBusiness ?? null,
 
         deleted:
             normalizeDeleted(
@@ -545,7 +564,13 @@ export async function updateProfileSnapshot(
             (title, index) =>
                 title !==
                 snapshot.profile.titles[index]
-        );
+        ) ||
+
+        // 2026-12-09: which businesses you're in (and your tier) counts
+        // too. Without it a sync put the older list back, and you lost
+        // your place in a business you had just made or joined.
+        JSON.stringify(normalizedCurrentProfile.businesses ?? []) !==
+            JSON.stringify(snapshot.profile.businesses ?? []);
 
     if (!changed) {
         return snapshot;
@@ -1009,6 +1034,28 @@ function updateOwnedCollection<
 }
 
 // 2026-08-23 — Compare all local objects against the current Snapshot and produce the newest Snapshot state.
+// 2026-12-09: the business on this device, when it changed since the
+// snapshot was taken.
+export function updateBusinessSnapshot(
+    snapshot: Snapshot
+): Snapshot {
+    const current = loadBusiness();
+    const parked = loadParkedSolo();
+    const saved = snapshot.business ?? null;
+    const savedParked = snapshot.parkedBusiness ?? null;
+    const same = (a: BusinessData | null, b: BusinessData | null) =>
+        !a || (!!b && a.id === b.id && (b.updatedAt ?? "") >= (a.updatedAt ?? ""));
+    if (same(current, saved) && same(parked, savedParked)) {
+        return snapshot;
+    }
+    return {
+        ...snapshot,
+        business: current ?? saved,
+        parkedBusiness: parked ?? savedParked,
+        updatedAt: new Date().toISOString(),
+    };
+}
+
 export async function updateCurrentSnapshot(
     snapshot: Snapshot,
     cloudSnapshot?: Snapshot | null
@@ -1064,6 +1111,10 @@ export async function updateCurrentSnapshot(
 
     updatedSnapshot =
         updateOwnedCollection(updatedSnapshot, "knowledgeMentions", loadMentions());
+
+    // 2026-12-09
+    updatedSnapshot =
+        updateBusinessSnapshot(updatedSnapshot);
 
     // Anything that was in the original Snapshot and is gone now was
     // deleted locally. Record it so it can never come back.

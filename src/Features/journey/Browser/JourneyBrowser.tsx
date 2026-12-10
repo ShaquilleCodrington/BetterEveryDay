@@ -303,7 +303,7 @@ const looseJourneys =
                     }}
                 >
 
-                    <button
+                    <button className="browser-row__main"
                         onClick={() =>  
                                 onSelectedJourney(  journey.journeyId ) }
                         onDoubleClick={() =>
@@ -380,7 +380,7 @@ const looseJourneys =
                           {/* Remove From Folder */}
                     {notebook.folderId && (
                         
-                <button
+                <button className="browser-row__x browser-row__x--remove" aria-label="Remove from folder"
                     onClick={() =>
                         onRemoveNotebookFromFolder(
                             notebook.id
@@ -395,13 +395,13 @@ const looseJourneys =
                     }}
                     title="Remove from folder"
                 >
-                    ↩ Remove
+                    ↩
                 </button>
             )}
 
 
             <Tooltip text="Delete this journey and all of its sessions">
-            <button
+            <button className="browser-row__x"
                 onClick={() =>
                     requestDelete(
                         `Delete "${notebook.title || "Untitled Journey"}" and all of its sessions?`,
@@ -537,7 +537,7 @@ const looseJourneys =
 
 
                                                 <Tooltip text="Delete this session">
-                                                <button
+                                                <button className="browser-row__x"
                                                     onClick={() =>
                                                         requestDelete(
                                                             `Delete "${page.title}"?`,
@@ -615,50 +615,23 @@ const looseJourneys =
 
             {/* ================= Create Journey / Folder ================= */}
 
-            <div
-                style={{
-                    display:"flex",
-                    gap:"10px",
-                    marginTop: "20px",
-                    marginBottom:"20px",
-                    flexWrap:"wrap",
-                }}
-            >
+            {/* 2026-12-09 (Shaq): New Folder / New Journey on one line, equal;
+                Rename / Sort on the next, equal. Same as Notebooks. */}
+            <div className="browser-actions">
 
-                <button
-                    onClick={onCreateFolder}
-                    style={{
-                        flex:1,
-                        padding:"10px",
-                            fontWeight: "bold",
-                    }}
-                >
+                <button className="browser-actions__button" onClick={onCreateFolder}>
                     + New Folder
                 </button>
 
 
                 <Tooltip text="Start a new long-running project with its own notebook">
-                <button
-                    onClick={onCreateJourney}
-                    style={{
-                        flex:1,
-                        padding:"10px",
-                            fontWeight: "bold",
-                    }}
-                >
+                <button className="browser-actions__button" onClick={onCreateJourney}>
                     + New Journey
                 </button>
                 </Tooltip>
 
 
-                <button
-                    onClick={handleRenameButtonClick}
-                    style={{
-                        width:"100%",
-                        padding:"10px",
-                        fontWeight: "bold",
-                    }}
-                >
+                <button className="browser-actions__button" onClick={handleRenameButtonClick}>
                     Rename
                 </button>
 
@@ -713,7 +686,7 @@ const looseJourneys =
                                 }}
                             >
 
-                                <button
+                                <button className="browser-row__main browser-row__main--folder"
                                     onClick={() =>
                                         onSelectedFolder(
                                             folder.id
@@ -755,7 +728,7 @@ const looseJourneys =
                                 </button>
 
 
-                                <button
+                                <button className="browser-row__x"
                                     onClick={() =>
                                         requestDelete(
                                             `Delete folder "${folder.title}"?`,
@@ -775,7 +748,7 @@ const looseJourneys =
                             {
     isFolderSelected &&
     (
-        <div
+        <div className="browser-folder-contents"
             style={{
                 marginTop:"12px",
                 marginLeft:"18px",

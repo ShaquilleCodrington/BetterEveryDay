@@ -43,6 +43,11 @@ type DrawnLine = LinkObject<GraphNodeData, GraphLineData>;
 
 const radius = (node: GraphNodeData) => 5 + Math.min(node.degree, 8) * 0.8;
 
+// 2026-12-07: parent -> subnode lines are silver, so they stand
+// apart from related lines and backlinks.
+const LINE_COLOR = "rgba(160,175,210,0.55)";
+const PARENT_LINE_COLOR = "rgba(205,210,220,0.9)";
+
 const DASHES: Record<GraphLineData["kind"], number[] | null> = {
     child: null,
     related: [5, 3],
@@ -50,9 +55,10 @@ const DASHES: Record<GraphLineData["kind"], number[] | null> = {
 };
 
 const LEGEND_LINES = [
-    { label: "Subnode → parent", style: "solid" },
-    { label: "Related", style: "dashed" },
-    { label: "Backlink", style: "dotted" },
+    // 2026-12-07: parent -> subnode, in silver.
+    { label: "Parent → subnode", style: "solid", color: PARENT_LINE_COLOR },
+    { label: "Related", style: "dashed", color: "currentColor" },
+    { label: "Backlink", style: "dotted", color: "currentColor" },
 ];
 
 function Legend() {
@@ -68,7 +74,7 @@ function Legend() {
             ))}
             {LEGEND_LINES.map(line => (
                 <span key={line.label} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                    <span style={{ width: "24px", borderTop: `2px ${line.style} currentColor` }} />
+                    <span style={{ width: "24px", borderTop: `2px ${line.style} ${line.color}` }} />
                     {line.label}
                 </span>
             ))}
@@ -90,6 +96,9 @@ export default function NodeGraph({ userId, version, community = false }: {
     const [size, setSize] = useState({ width: 0, height: 0 });
     // The view is fitted once, then left where you put it.
     const fitted = useRef(false);
+    // 2026-12-07: true once you zoom, pan or drag, so the
+    // automatic fit never moves the view out from under you.
+    const touched = useRef(false);
 
     // The same text means nothing changed, so the layout isn't restarted.
     // 2026-11-30: Community reads only the public copy.
@@ -149,17 +158,27 @@ export default function NodeGraph({ userId, version, community = false }: {
         }, 450);
     }, []);
 
-    // Fits once the layout has had a moment to spread out.
+    // 2026-12-07: the graph starts fitted. It fits right after
+    // the first layout ticks (warmupTicks), then once more when
+    // the layout settles (onEngineStop), unless you have already
+    // moved the view. Before, the one fit came at 1.5 s while the
+    // nodes were still spreading for 8 s, so they ended up
+    // off screen until you pressed Fit to screen.
     useEffect(() => {
         if (!ready || fitted.current) return;
 
         const timer = window.setTimeout(() => {
-            fitted.current = true;
-            fit();
-        }, 1500);
+            if (!touched.current) fit();
+        }, 50);
 
         return () => window.clearTimeout(timer);
     }, [ready, fit]);
+
+    const fitWhenSettled = useCallback(() => {
+        if (fitted.current || touched.current) return;
+        fitted.current = true;
+        fit();
+    }, [fit]);
 
     function drawNode(node: DrawnNode, context: CanvasRenderingContext2D, scale: number) {
         const x = node.x ?? 0;
@@ -217,6 +236,9 @@ export default function NodeGraph({ userId, version, community = false }: {
             <div
                 ref={area}
                 className="glass-panel"
+                // 2026-12-07: any zoom, pan or drag stops the automatic fit.
+                onPointerDown={() => { touched.current = true; }}
+                onWheel={() => { touched.current = true; }}
                 style={{
                     flex: 1, minHeight: "320px", overflow: "hidden", padding: 0,
                 }}
@@ -247,16 +269,19 @@ export default function NodeGraph({ userId, version, community = false }: {
                             context.arc(node.x ?? 0, node.y ?? 0, radius(node) + 3, 0, 2 * Math.PI);
                             context.fill();
                         }}
-                        linkColor={() => "rgba(160,175,210,0.55)"}
+                        linkColor={line => line.kind === "child" ? PARENT_LINE_COLOR : LINE_COLOR}
                         linkWidth={line => line.kind === "related" ? 1 : 1.5}
                         linkLineDash={line => DASHES[line.kind]}
                         linkDirectionalArrowLength={line => line.kind === "child" ? 5 : 0}
-                        // Stops the arrow at the parent's edge.
+                        // Stops the arrow at the subnode's edge.
                         linkDirectionalArrowRelPos={0.85}
                         d3VelocityDecay={PHYSICS.damping}
                         d3AlphaDecay={PHYSICS.cooling}
-                        warmupTicks={20}
+                        // 2026-12-07: more layout before the first frame, so
+                        // the first fit is close to the final one.
+                        warmupTicks={60}
                         cooldownTime={8000}
+                        onEngineStop={fitWhenSettled}
                         onNodeClick={node => navigate(node.path)}
                     />
                 )}

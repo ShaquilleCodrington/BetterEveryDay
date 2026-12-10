@@ -1,30 +1,23 @@
-import { SLASH_COMMANDS } from "./SlashCommands";
-
-// 2026-12-04: the commands that match what was typed after "/". The
-// first one is what Enter picks (it's shaded in the menu).
-export function matchingSlashCommands(query: string)
-{
-    return SLASH_COMMANDS.filter((command) =>
-        command.command.startsWith(
-            query.toLowerCase()
-        )
-    );
-}
+import { matchSlashCommands } from "./SlashCommands";
 import { useSmoothScroll } from "../../../Data/useSmoothScroll";
 
 interface SlashMenuProps
 {
     query: string;
 
+    // 2026-12-09: the row Enter would pick (arrow keys move it).
+    active?: number;
+
     onSelect: (command: string) => void;
 }
 
 export default function SlashMenu({
     query,
+    active = 0,
     onSelect,
 }: SlashMenuProps)
 {
-    const filteredCommands = matchingSlashCommands(query);
+    const filteredCommands = matchSlashCommands(query);
 
     const smoothScroll = useSmoothScroll();
 
@@ -55,8 +48,11 @@ export default function SlashMenu({
             {filteredCommands.map((command, index) => (
                 <button
                     key={command.id}
-                    // 2026-12-04: Enter picks the first match while typing.
-                    data-enter-choice={query && index === 0 ? "" : undefined}
+                    type="button"
+                    role="menuitem"
+                    aria-selected={index === active}
+                    // Keep the cursor in the block while clicking.
+                    onMouseDown={(event) => event.preventDefault()}
                     onClick={() =>
                         onSelect(command.command)
                     }
@@ -66,8 +62,8 @@ export default function SlashMenu({
                         padding: "10px",
 
                         border: "none",
-                        // 2026-12-04: the first match is shaded while typing.
-                        background: query && index === 0 ? "#3a3a3a" : "transparent",
+                        borderRadius: 6,
+                        background: index === active ? "#3a3a3a" : "transparent",
 
                         color: "white",
 
@@ -80,4 +76,4 @@ export default function SlashMenu({
             ))}
         </div>
     );
-}
+}

@@ -16,9 +16,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 
-import "../invoice/invoice.css";
 // 2026-11-30: styles live with the other CSS files.
-import "../../Css/DocumentPreview.css";
 import { applyTheme, getDefaultTheme } from "../invoice/invoiceTheme";
 import { findFont } from "./documentFonts";
 import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";

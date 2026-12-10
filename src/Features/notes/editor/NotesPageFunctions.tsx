@@ -1252,6 +1252,18 @@ export function useNotesPageFunctions({
         // no text, so it starts empty as before.
         const carried = carryBlockContent(block, type, content);
 
+        // 2026-12-07: "/task" turns the block into a new blank task.
+        // Priority, mood and status get defaults; the block's text (if
+        // any) becomes the title. The task card then opens its editor
+        // so the title and due date can be set (TaskBlock).
+        if (type === "task" && !content?.taskId)
+        {
+            const task = createBlankTask(blockText(block).text.trim());
+
+            handleCreateTask(task);
+            carried.content = { taskId: task.id };
+        }
+
         const updatedAt =
             new Date().toISOString();
 
@@ -1640,6 +1652,30 @@ export function useNotesPageFunctions({
     }
 
 
+    // 2026-12-07: the defaults a task made with "/task" starts with.
+    function createBlankTask(title: string): Task
+    {
+        const now = new Date().toISOString();
+
+        return {
+            id: crypto.randomUUID(),
+            userId: currentUser?.uid ?? null,
+            createdAt: now,
+            updatedAt: now,
+            completedAt: null,
+
+            title,
+            notes: "",
+            completed: false,
+            mood: "Focused",
+            status: "In Progress",
+            priority: "Medium",
+            dueDate: "",
+            checklist: [],
+        };
+    }
+
+
     function handleCreateTask(
         task: Task
     )
@@ -1656,6 +1692,18 @@ export function useNotesPageFunctions({
 
             return updated;
         });
+    }
+
+
+    // 2026-12-07: "+ Create New Task" on a notebook or journey page
+    // also puts the new task on that page, so it doesn't need
+    // "+ Add Task" afterwards. "Remove from Page" takes it off.
+    function handleCreateTaskOnPage(
+        task: Task
+    )
+    {
+        handleCreateTask(task);
+        handleInsertTaskBlock(task.id);
     }
 
 
@@ -1803,6 +1851,7 @@ export function useNotesPageFunctions({
         handleDeleteTask,
         handleConvertBlock,
         handleCreateTask,
+        handleCreateTaskOnPage,
 
         reloadData,
 

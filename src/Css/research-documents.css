@@ -1,0 +1,760 @@
+/* =========================================================
+   research-documents.css
+   ---------------------------------------------------------
+   Research workspace and pane, and document previews
+   (hover preview, document preview).
+   (2026-12-08: CSS grouped into feature files; see the list
+   in main.tsx and App.tsx for the order they load in.)
+   ========================================================= */
+
+
+/* ════ Research (was App.css) ════ */
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2026-11-22: RESEARCH
+   Embedded web workspace. ResearchWorkspace wraps .main-content inside
+   .app-shell, to the right of the sidebar. Panes share space by flex-grow
+   ratio (the split percentage), never by pixels. Everything uses tokens
+   from index.css.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Split workspace ────────────────────────────────────────────────────── */
+.research-workspace {
+  --research-transition-ms: 200ms;       /* overridden inline from RESEARCH_TRANSITION_MS */
+  container: research-workspace / inline-size;
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.research-main,
+.research-pane-wrap {
+  flex-basis: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  min-height: 0;
+  transition: flex-grow var(--research-transition-ms) ease;   /* same 0.2s ease as the sidebar */
+}
+
+.research-main {
+  display: flex;                         /* lets .main-content fill it, as it filled .app-shell */
+}
+
+.research-pane-wrap {
+  overflow: hidden;
+  background: var(--bg-sidebar);
+  backdrop-filter: blur(var(--blur-panel));
+  -webkit-backdrop-filter: blur(var(--blur-panel));
+}
+
+/* Dragging is direct: no easing, no text selection, and the iframe can't steal the pointer. */
+.research-workspace--dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.research-workspace--dragging .research-main,
+.research-workspace--dragging .research-pane-wrap {
+  transition: none;
+}
+
+.research-workspace--dragging .research-frame {
+  pointer-events: none;
+}
+
+/* ── Divider: 1px line, wider invisible hit area ────────────────────────── */
+.research-divider {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 1px;
+  background: var(--border-panel);
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+  transition: background 0.15s ease;
+}
+
+.research-divider::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+}
+
+.research-divider::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -1px;
+  width: 3px;
+  height: 32px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--border-btn-hover);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.research-divider:hover,
+.research-divider:focus-visible,
+.research-workspace--dragging .research-divider {
+  background: var(--border-btn-hover);
+}
+
+.research-divider:hover::after,
+.research-divider:focus-visible::after,
+.research-workspace--dragging .research-divider::after {
+  opacity: 1;
+}
+
+/* ── Pane: navigation bar + iframe ──────────────────────────────────────── */
+.research-pane {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.research-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+  padding: var(--toolbar-padding);
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border-toolbar);
+}
+
+.research-toolbar__input {
+  flex: 1;
+  min-width: 0;
+}
+
+.research-toolbar__input[aria-invalid='true'],
+.research-landing__search[data-invalid='true'] {
+  border-color: rgba(255, 150, 160, 0.75);
+}
+
+.research-toolbar .toolbar-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+
+.research-toolbar__error {
+  flex-shrink: 0;
+  padding: var(--space-xs) var(--space-md);
+  font-size: var(--font-size-sm);
+  color: rgba(255, 170, 180, 0.98);
+  background: var(--bg-toolbar);
+  border-bottom: 1px solid var(--border-toolbar);
+}
+
+.research-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+  background: #fff;                      /* pages that set no background stay readable */
+}
+
+/* Narrow workspace: side by side isn't usable, so Research covers the page.
+   The page underneath stays mounted; closing Research returns to it. */
+@container research-workspace (max-width: 640px) {
+  .research-pane-wrap {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    opacity: 0;
+    pointer-events: none;
+    background: var(--bg-sidebar);
+    transition: opacity var(--research-transition-ms) ease;
+  }
+
+  .research-workspace--expanded .research-pane-wrap {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .research-divider {
+    display: none;
+  }
+}
+
+/* ── Landing page (/study/research, loaded inside the iframe) ───────────── */
+/* Rendered outside the app shell, over the same starfield as every page. */
+.research-landing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100vh;
+  padding: var(--page-padding);
+  overflow-y: auto;
+}
+
+.research-landing__inner {
+  width: 100%;
+  max-width: 560px;
+  margin: auto;
+  padding: var(--space-xl) var(--space-lg);
+  text-align: center;
+}
+
+.research-landing__title {
+  margin-bottom: var(--space-xs);
+  font-size: clamp(var(--font-size-h1), 6vw, 34px);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-logo);
+  text-shadow: 0 0 20px rgba(160, 190, 255, 0.4);   /* same glow as .sidebar-logo */
+}
+
+.research-landing__tagline {
+  margin-bottom: var(--space-xl);
+  font-size: var(--font-size-base);
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.research-landing__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-xs) var(--space-xs) var(--space-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: 999px;
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+}
+
+.research-landing__search:focus-within {
+  background: var(--bg-input-focus);
+  border-color: var(--border-input-focus);
+  box-shadow: 0 0 0 3px var(--accent-glow-input);
+}
+
+/* the wrapper shows the focus ring; the bare input inside it shouldn't repeat it */
+.research-landing__input,
+.research-landing__input:focus {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.research-landing__submit {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.research-landing__error {
+  margin-top: var(--space-sm);
+  color: rgba(255, 170, 180, 0.98);
+}
+
+.research-landing__presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: var(--space-sm);
+  margin-top: var(--space-xl);
+}
+
+.research-landing__preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-sm);
+  font-size: var(--font-size-sm);
+  border-radius: var(--radius-panel);
+}
+
+.research-landing__preset svg {
+  width: 24px;
+  height: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .research-main,
+  .research-pane-wrap {
+    transition: none;
+  }
+}
+/* ---------- Research homepage header (inside the pane, above the iframe) ---------- */
+.research-home {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.research-home__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.research-home__search {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+.research-home__search:focus-within {
+  border-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+.research-home__search[data-invalid="true"] {
+  border-color: var(--danger, #d64545);
+}
+
+.research-home__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 8px 0;
+}
+
+.research-home__submit {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.research-home__error {
+  font-size: 0.85rem;
+  color: var(--danger, #d64545);
+}
+
+.research-home__shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 6px;
+}
+
+.research-home__shortcut {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.research-home__shortcut:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.research-home__shortcut:active {
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  transform: scale(0.97);
+}
+
+.research-home__shortcut:focus-visible {
+  outline: 2px solid color-mix(in srgb, currentColor 55%, transparent);
+  outline-offset: 2px;
+}
+/* ---------- Research on mobile: one side at a time, both stay mounted ---------- */
+.research-workspace[data-layout="mobile"] .research-main,
+.research-workspace[data-layout="mobile"] .research-pane-wrap {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.research-workspace[data-layout="mobile"][data-focus="research"] .research-main {
+  display: none;
+}
+
+.research-workspace[data-layout="mobile"][data-focus="app"] .research-pane-wrap {
+  display: none;
+}
+
+/* Research full-screen: hide the sidebar so it gets the whole width. */
+.app-shell:has(.research-workspace[data-layout="mobile"][data-focus="research"]) .sidebar-wrap {
+  display: none;
+}
+
+/* Floating button that brings the Research side back while the app side is in front. */
+.research-switch {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+/* ════ Research additions (was Research.css) ════ */
+
+/* =========================================================
+   Research.css                 (added 2026-12-04)
+   ---------------------------------------------------------
+   Research additions, kept out of App.css. The Research
+   panel's original styles are still in App.css.
+   ========================================================= */
+
+/* ── 2026-12-04: reveal strip ─────────────────────────────────────────── */
+/* While the shortcuts are hidden, this invisible strip lies over the top
+   of the page. Pointing at it brings the shortcuts back, so they return
+   as the pointer moves up toward them. It takes no space (the negative
+   margin), and it's gone once the shortcuts are showing. */
+.research-reveal {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  height: 48px;
+  margin-bottom: -48px;
+}
+
+/* ════ Hover preview (was HoverPreview.css) ════ */
+
+/* =========================================================
+   HoverPreview.css             (added 2026-11-30)
+   ---------------------------------------------------------
+   The hover preview card (HoverPreview.tsx). Kept out of
+   App.css.
+   ========================================================= */
+
+/* ── 2026-11-30: Hover preview (HoverPreview.tsx) ────────────────────────── */
+.hover-preview-anchor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Touch screens: the small button after the link. */
+.hover-preview-touch {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+}
+
+.hover-preview-card {
+  position: fixed;
+  z-index: 280;
+  display: flex;
+  flex-direction: column;
+  background: rgb(12, 8, 32);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-panel);
+  overflow: hidden;
+  animation: popover-in 0.12s ease;
+}
+
+.hover-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.hover-preview-bar strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hover-preview-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px;
+  overscroll-behavior: contain;
+}
+
+/* The letter-size sheet, scaled to fit the card. */
+.hover-preview-body .doc-sheets {
+  /* 2026-12-09: set by HoverPreview from the card's width (was 0.42). */
+  zoom: var(--preview-zoom, 0.42);
+}
+
+/* ── 2026-12-03: arrows when a node is used by several pages ── */
+.hover-preview-steps {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: var(--font-size-xs);
+  opacity: 0.85;
+}
+
+.hover-preview-steps button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+/* ── 2026-12-03: an invoice in the card (InvoiceSidebar) ── */
+/* The full-size invoice, scaled to fit the card like the
+   document sheets above. */
+.hover-preview-body .invoice-preview {
+  zoom: var(--preview-zoom, 0.42);
+  min-height: 0;
+  /* The theme names one font; these are the fallbacks. */
+  font-family: var(--invoice-body-font), Inter, sans-serif;
+}
+
+/* The app's heading colour is light; on paper it follows the ink. */
+.hover-preview-body .invoice-preview h1 {
+  color: var(--invoice-ink);
+  font-family: var(--invoice-display-font), Inter, sans-serif;
+}
+
+/* ════ Document preview (was DocumentPreview.css) ════ */
+
+/* =========================================================
+   DocumentPreview.css          (added 2026-11-30)
+   ---------------------------------------------------------
+   The document preview. The sheet itself is the invoice's
+   .invoice-preview (invoice.css); this only lays out what
+   goes on it. Sizes on the items come from documentModel,
+   so these rules set spacing, not fonts.
+   2026-11-30: also the preview pane beside the editor and
+   printing (moved here from App.css).
+   ========================================================= */
+
+.doc-sheets {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+}
+
+.doc-preview {
+    /* 2026-11-30: same margins the PDF uses (0.65in). */
+    padding: 0.65in;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+/* The app's own h1 / h2 / p colours and spacing are for its dark
+   screens; on the sheet everything uses the paper's ink. */
+.doc-preview :is(h1, h2, p) {
+    color: inherit;
+    font-size: inherit;
+    letter-spacing: normal;
+    line-height: inherit;
+}
+
+.doc-title {
+    margin: 0 0 16px;
+}
+
+.doc-heading {
+    margin: 14px 0 6px;
+    line-height: 1.25;
+}
+
+.doc-paragraph {
+    margin: 0 0 6px;
+    white-space: pre-wrap;
+}
+
+.doc-space {
+    height: 11pt;
+}
+
+.doc-list {
+    margin: 0 0 6px;
+    padding-left: 22px;
+}
+
+.doc-checklist {
+    margin: 0 0 6px;
+    padding: 0;
+    list-style: none;
+}
+
+.doc-checklist li {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+/* Drawn boxes, so they match the PDF in every font. */
+.doc-box {
+    flex: none;
+    width: 0.7em;
+    height: 0.7em;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    transform: translateY(0.05em);
+}
+
+.doc-box--checked {
+    background: currentColor;
+}
+
+.doc-divider {
+    width: 100%;
+    margin: 10px 0;
+    border: none;
+    border-top: 1px solid var(--invoice-ink-mute);
+}
+
+.doc-task {
+    margin: 6px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--invoice-ink-mute);
+    border-radius: 4px;
+    font-size: 10pt;
+}
+
+.doc-task-title {
+    font-weight: 700;
+    font-size: 11pt;
+}
+
+.doc-task-meta {
+    color: var(--invoice-ink-mute);
+}
+
+.doc-task-notes {
+    margin: 4px 0 0;
+    white-space: pre-wrap;
+}
+
+/* The small hover preview: natural height. */
+.doc-sheets--compact .doc-preview {
+    min-height: 0;
+    box-shadow: none;
+}
+
+/* ── 2026-11-30: Document preview beside the editor ──────────────────────── */
+.document-pane {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-panel);
+}
+
+.document-pane-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-panel);
+}
+
+.document-pane-message {
+  margin: 8px 16px 0;
+}
+
+.document-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 24px;
+}
+
+/* Phones: the preview covers the editor; Close returns to it. */
+@media (max-width: 768px) {
+  .document-pane {
+    position: fixed;
+    inset: 0;
+    z-index: 250;
+    background: var(--bg-sidebar);
+  }
+
+  .document-pane-body {
+    padding: 12px;
+  }
+}
+
+/* ── 2026-11-30: Document printing ───────────────────────────────────────── */
+/* Print in the preview puts a copy of the document straight under <body>
+   (.doc-print-root) and adds .printing-document to <body> while the print
+   dialog is open, so only the document prints, one sheet per page. */
+.doc-print-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: letter;
+    margin: 0;
+  }
+
+  body.printing-document {
+    background: #fff;
+  }
+
+  body.printing-document > :not(.doc-print-root) {
+    display: none !important;
+  }
+
+  body.printing-document > .doc-print-root {
+    display: block;
+  }
+
+  .doc-print-root .doc-sheets {
+    gap: 0;
+  }
+
+  .doc-print-root .doc-preview {
+    margin: 0;
+    box-shadow: none;
+    break-after: page;
+  }
+}
+
+/* ── 2026-12-09: pages under each node section on a node page ── */
+.node-section-pages { margin: 10px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--border-panel); }
+.node-section-pages__label { margin: 0 0 2px; font-size: var(--font-size-sm); color: var(--text-muted); }

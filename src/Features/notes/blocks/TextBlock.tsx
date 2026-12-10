@@ -2,8 +2,6 @@ import { useEffect, useState } from "react";
 import type { Block, BlockType, FormatSpan } from "../types";
 // 2026-12-04: the + button and menu.
 import BlockMenu from "../slash/BlockMenu";
-// 2026-12-04: Enter picks the typed "/" command.
-import { matchingSlashCommands } from "../slash/SlashMenu";
 // 2026-12-04: the rich-text editor replaces this block's text
 // box and its separate formatted view. The block is saved exactly as
 // before (text + formatted parts).
@@ -110,6 +108,10 @@ export default function TextBlock(
                 case "checklist":
                 onConvertBlock?.(block.id, "checklist", []);
                 break;
+
+                case "task":
+                onConvertBlock?.(block.id, "task", null);
+                break;
         }
 
     }
@@ -140,15 +142,6 @@ export default function TextBlock(
             focused={focused}
             onChange={handleChange}
             onFormatSpans={(spans) => onFormatSpans?.(block.id, spans)}
-            // 2026-12-04: with the block menu open from typing "/", Enter
-            // picks the first matching command (e.g. "/head" + Enter).
-            onEnterFirst={() => {
-                if (!showSlashMenu || !value.startsWith("/")) return false;
-                const choice = matchingSlashCommands(slashQuery)[0];
-                if (!choice) return false;
-                handleSlashCommand(choice.command);
-                return true;
-            }}
             onShiftEnter={() => onCreateBlockAfter?.(block.id)}
             onBackspaceEmpty={() => onDeleteBlock?.(block.id)}
         />

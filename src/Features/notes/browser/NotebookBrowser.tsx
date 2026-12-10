@@ -11,6 +11,9 @@ import type { NotebookFolder, Notebook, Page } from "../types";
 import { NotebookTabs, PanelLeft } from "lucide-react";
 import { useConfirmDelete } from "../../../Components/ConfirmDialog";
 import Tooltip from "../../../Components/Tooltip";
+import SortControl from "../../../Components/SortControl";
+import type { SortDirection } from "../../../Components/SortControl";
+import { useState } from "react";
 // 2026-11-10: shared notebook browser state (rename / add-existing / page lookup)
 import {
     useNotebookBrowserState,
@@ -126,7 +129,24 @@ const {
 
 const { requestDelete, confirmDialog } = useConfirmDelete();
 
-const looseNotebooks = notebooks.filter(
+// 2026-12-09 (Shaq): notebooks get the same Sort as journeys.
+const [sortField, setSortField] = useState("created");
+const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+const sortFieldOptions = [
+    { value: "title", label: "Title" },
+    { value: "created", label: "Created" },
+    { value: "updated", label: "Recent Activity" },
+];
+const sortedNotebooks = [...notebooks].sort((a, b) => {
+    const order = sortField === "title"
+        ? (a.title || "").localeCompare(b.title || "")
+        : sortField === "updated"
+            ? (a.updatedAt || "").localeCompare(b.updatedAt || "")
+            : (a.createdAt || "").localeCompare(b.createdAt || "");
+    return sortDirection === "asc" ? order : -order;
+});
+
+const looseNotebooks = sortedNotebooks.filter(
                     (notebook) => !notebook.folderId
                 );
 
@@ -156,7 +176,7 @@ const looseNotebooks = notebooks.filter(
                         gap: "8px",
                     }}
                 >
-                    <button
+                    <button className="browser-row__main"
                         onClick={() => onSelectedNotebook(notebook.id)}
                         onDoubleClick={() => startEditingNotebook(notebook)}
                         style={{
@@ -204,7 +224,7 @@ const looseNotebooks = notebooks.filter(
                           {/* Remove From Folder */}
                     {notebook.folderId && (
 
-                        <button
+                        <button className="browser-row__x browser-row__x--remove" aria-label="Remove from folder"
                             onClick={() =>
                                 onRemoveNotebookFromFolder(notebook.id)
                             }
@@ -217,12 +237,12 @@ const looseNotebooks = notebooks.filter(
                             }}
                             title="Remove from folder"
                         >
-                            ↩ Remove
+                            ↩
                         </button>
                     )}
 
                     <Tooltip text="Delete this notebook and everything in it">
-                        <button
+                        <button className="browser-row__x"
                             onClick={() =>
                                 requestDelete(
                                     `Delete "${notebook.title || "Untitled Notebook"}" and all of its pages? This can't be undone.`,
@@ -386,69 +406,38 @@ const looseNotebooks = notebooks.filter(
             {!collapsed && (
             <div className="browser-panel-body">
             
-            <div
-                style={{
-                    display: "grid",
-                    gridTemplateColumns: "1fr 1fr",
-                    gap: "10px",
-                    marginTop: "20px",
-                    marginBottom: "20px",
-                }}
-            >
+            <div className="browser-actions">
                 
                 <Tooltip text="Group notebooks together under a folder">
-                    <button
-                        onClick={onCreateFolder}
-                        style={{
-                            padding: "10px",
-                            borderRadius: "6px",
-                            cursor: "pointer",
-                            fontWeight: "bold",
-                            width: "100%",
-                        }}
-                    >
+                    <button className="browser-actions__button" onClick={onCreateFolder}>
                         + New Folder
                     </button>
                 </Tooltip>
 
                 <Tooltip text="Start a new notebook for a separate set of pages">
-                    <button
-                        onClick={onCreateNotebook}
-                        style={{
-                            padding: "10px",
-                            borderRadius: "6px",
-                            cursor: "pointer",
-                            fontWeight: "bold",
-                            width: "100%",
-                        }}
-                    >
+                    <button className="browser-actions__button" onClick={onCreateNotebook}>
                         + New Notebook
                     </button>
                 </Tooltip>
 
-                        {/* only for rename button */}
-                      <div
-                    style={{
-                        gridColumn: "1 / -1",
-                        display: "grid",
-                        gridTemplateColumns: "1fr",
-                    }}
-                >
+                {/* 2026-12-09 (Shaq): Rename and Sort share the second line. */}
                 <Tooltip text="Rename whatever's currently selected on the left">
                     <button
+                        className="browser-actions__button"
                         onClick={handleRenameButtonClick}
-                        style={{
-                            padding: "10px",
-                            borderRadius: "6px",
-                            cursor: "pointer",
-                            fontWeight: "bold",
-                            width: '100%'
-                        }}
                     >
                         Rename
                     </button>
                 </Tooltip>
-                </div>
+                <SortControl
+                    fields={sortFieldOptions}
+                    currentField={sortField}
+                    currentDirection={sortDirection}
+                    onChange={(field, direction) => {
+                        setSortField(field);
+                        setSortDirection(direction);
+                    }}
+                />
             </div>
 
             {folders.length === 0 && notebooks.length === 0 && (
@@ -471,7 +460,7 @@ const looseNotebooks = notebooks.filter(
             {folders.map((folder) => {
                 const isFolderSelected = selectedFolderId === folder.id;
 
-                const notebooksInFolder = notebooks.filter(
+                const notebooksInFolder = sortedNotebooks.filter(
                     (notebook) => notebook.folderId === folder.id
                 );
 
@@ -488,7 +477,7 @@ const looseNotebooks = notebooks.filter(
                                 gap: "8px",
                             }}
                         >
-                            <button
+                            <button className="browser-row__main browser-row__main--folder"
                                 onClick={() => onSelectedFolder(folder.id)}
                                 onDoubleClick={() => startEditingFolder(folder)}
                                 style={{
@@ -535,7 +524,7 @@ const looseNotebooks = notebooks.filter(
                             </button>
 
                             <Tooltip text="Delete this folder (notebooks inside stay, just unfiled)">
-                                <button
+                                <button className="browser-row__x"
                                     onClick={() =>
                                         requestDelete(
                                             `Delete "${folder.title || "Untitled Folder"}"? Notebooks inside it will become loose, not deleted.`,
@@ -556,7 +545,7 @@ const looseNotebooks = notebooks.filter(
 
                         {/* ================= Folder Contents ================= */}
                         {isFolderSelected && (
-                            <div
+                            <div className="browser-folder-contents"
                                 style={{
                                     marginTop: "12px",
                                     marginLeft: "18px",

@@ -4,6 +4,10 @@
 // Central location for reading and writing the user's
 // profile (name, titles, bio, photo).
 //
+// 2026-12-08: also which businesses the person belongs to,
+// and their tier in each. Business mode reads this, so a
+// person is one account in Personal and Business alike.
+//
 // Unlike most of the app's settings (which live in
 // localStorage), the profile is persisted to disk via the
 // Electron main process — see electron/main.js
@@ -20,6 +24,13 @@
 // fall back to localStorage just so the page still works.
 // ======================================================
 
+// 2026-12-08: one business this person is part of, and their tier in
+// it (Features/business/roles.ts).
+export interface ProfileBusiness {
+    businessId: string;
+    tierId: string;
+}
+
 export interface ProfileData {
 
     uid: string  | null;
@@ -28,6 +39,13 @@ export interface ProfileData {
     titles: string[];
     bio: string;
     photo: string;
+    // 2026-12-08
+    businesses: ProfileBusiness[];
+    // 2026-12-09: the sign-in email (set from Firebase) and a username
+    // people can search for. With uid, these are the one person everywhere:
+    // a business's Employee points back here through uid.
+    email: string;
+    username: string;
 }
 
 export const DEFAULT_PROFILE: ProfileData = {
@@ -37,6 +55,9 @@ export const DEFAULT_PROFILE: ProfileData = {
     titles:       [],
     bio:          "",
     photo:        "",
+    businesses:   [],
+    email:        "",
+    username:     "",
 };
 
 {/* Used only as a fallback when window.electron isn't available (browser dev preview) */}
@@ -83,6 +104,9 @@ export function normalizeProfile(
         titles: Array.isArray(profile?.titles)
             ? profile.titles
             : [],
+        businesses: Array.isArray(profile?.businesses)
+            ? profile.businesses
+            : [],
     };
 }
 
@@ -101,6 +125,9 @@ export async function getProfile(): Promise<ProfileData> {
                     ...saved,
                     titles: Array.isArray(saved.titles)
                         ? saved.titles
+                        : [],
+                    businesses: Array.isArray(saved.businesses)
+                        ? saved.businesses
                         : [],
                 }
                 : DEFAULT_PROFILE;
@@ -126,6 +153,9 @@ export async function getProfile(): Promise<ProfileData> {
             titles: Array.isArray(parsed.titles)
                 ? parsed.titles
                 : [],
+            businesses: Array.isArray(parsed.businesses)
+                ? parsed.businesses
+                : [],
         };
     } catch {
         return DEFAULT_PROFILE;
@@ -143,6 +173,9 @@ export async function saveProfile(
         ...profile,
         titles: Array.isArray(profile.titles)
             ? profile.titles
+            : [],
+        businesses: Array.isArray(profile.businesses)
+            ? profile.businesses
             : [],
     };
 

@@ -7,7 +7,8 @@ import Tooltip from "./Tooltip";
 import { openTimer } from "./Timer/openTimer";
 import { sync } from "../Services/Snapshot/syncManager";
 import type { User } from "firebase/auth";
-import { PanelLeft } from "lucide-react";
+import { Moon, PanelLeft, Sun } from "lucide-react";
+import { homeForMode, useTheme, useWorkspaceMode } from "../Data/workspaceMode";
 
 // ── Default person icon shown when no profile photo has been set ─────────
 function DefaultAvatarIcon() {
@@ -89,6 +90,10 @@ export default function Toolbar({
     {
 
   const navigate = useNavigate();
+  // 2026-12-08: the Dashboard button goes to this mode's home.
+  const [mode] = useWorkspaceMode();
+  // 2026-12-08: light or dark, in either mode.
+  const [theme, setTheme] = useTheme();
   
   // Run Continuity synchronization and reconciliation.
 async function handleSync() {
@@ -150,9 +155,22 @@ async function handleSync() {
 
       {/* Dashboard Button */}
       <Tooltip text="Jump to your dashboard">
-        <Link to="/">
+        {/* 2026-12-08: our Dashboard (Business Hub in Business mode).
+            It was "/", the website, which left the app. */}
+        <Link to={homeForMode(mode)}>
           <button>Dashboard</button>
         </Link>
+      </Tooltip>
+
+      {/* 2026-12-08: light / dark switch. */}
+      <Tooltip text={theme === "dark" ? "Switch to light" : "Switch to dark"}>
+        <button
+          className="toolbar-icon-btn theme-toggle"
+          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          aria-label="Switch light or dark"
+        >
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+        </button>
       </Tooltip>
 
       {/* Timer button — now sits next to Dashboard */}

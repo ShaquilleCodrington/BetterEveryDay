@@ -40,7 +40,14 @@ export function saveInvoice(invoice: InvoiceData): void {
     }
 
     saveInvoices(invoices);
+    // 2026-12-09: lets the business copy in the cloud follow along
+    // (Features/business/businessStorage.ts), without this file
+    // knowing about businesses.
+    window.dispatchEvent(new CustomEvent(INVOICE_SAVED, { detail: stamped }));
 }
+
+export const INVOICE_SAVED = "bettereveryday:invoiceSaved";
+export const INVOICE_DELETED = "bettereveryday:invoiceDeleted";
 
 export function deleteInvoice(invoiceId: string): void {
     const invoices = getInvoices().filter(
@@ -48,4 +55,5 @@ export function deleteInvoice(invoiceId: string): void {
     );
 
     saveInvoices(invoices);
+    window.dispatchEvent(new CustomEvent(INVOICE_DELETED, { detail: invoiceId }));
 }

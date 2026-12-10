@@ -58,15 +58,25 @@ import {
 } from "react-router-dom";
 
 import Sidebar from "./Components/Sidebar";
+// 2026-12-08: Student/Personal or Business, picked after sign-in.
+import ModeChooser from "./Components/ModeChooser";
+import { hasChosenModeThisVisit, useWorkspaceMode } from "./Data/workspaceMode";
+import type { ReactNode } from "react";
 // 2026-11-30
 import ResizeDivider from "./Components/ResizeDivider";
 import { useStoredSize } from "./Data/useStoredSize";
 import { useResearchMobile } from "./Features/research/researchStorage";
+import { appEnv } from "./Services/firebase/config";
 import Toolbar from "./Components/Toolbar";
+// 2026-12-08: folder tabs stand in for the hidden Sidebar.
+import FocusTabs from "./Components/Dashboard/FocusTabs";
 
 // InvoicePage is loaded at startup because it has its own stylesheet.
 // Loading it later would change the order of the app's styles.
 import InvoicePage from "./pages/InvoicePage.tsx";
+// 2026-12-08: invoice styles load here, where InvoicePage used to
+// bring them in, so they keep their place before the app's styles.
+import "./Css/invoice.css";
 
 // Research
 import { ResearchWorkspace } from "./Features/research/ResearchWorkspace.tsx";
@@ -90,7 +100,14 @@ import {
   refreshTaskLifecycle,
 } from "./Data/tasks";
 
-import "./Css/App.css";
+// 2026-12-08: the app's styles, grouped by feature (was App.css plus
+// 15 small files). Later files win ties, so keep this order.
+import "./Css/layout.css";
+import "./Css/tasks-calendar.css";
+import "./Css/notebook-journey.css";
+import "./Css/help-settings.css";
+import "./Css/research-documents.css";
+import "./Css/business.css";
 import { initializeDefaults } from "./Data/defaultContent.ts";
 
 // Pages are loaded the first time they are opened (code splitting).
@@ -116,6 +133,11 @@ const ResearchPage = lazy(() => import("./pages/ResearchPage"));
 // 2026-11-29
 const CommunityPage = lazy(() => import("./pages/CommunityPage"));
 const NodesPage = lazy(() => import("./pages/NodesPage.tsx"));
+// 2026-12-08: Business hub (Business mode).
+const BusinessPage = lazy(() => import("./pages/BusinessPage.tsx"));
+// 2026-12-09: where business invite links land.
+const TeamsPage = lazy(() => import("./pages/TeamsPage.tsx"));
+const DashboardPage = lazy(() => import("./pages/DashboardPage.tsx"));
 
 // 2026-11-14 — The landing page is JavaScript maintained in the website submodule.
 const LandingPage = lazy(
@@ -148,6 +170,10 @@ function AuthGate() {
   const currentUser: User | null = useAuthConnector();
 
   const [guestMode, setGuestMode] = useState(false);
+
+  // 2026-12-08: the Student/Personal or Business chooser shows once
+  // per visit, after sign-in (or after continuing as a guest).
+  const [modeChosen, setModeChosen] = useState(hasChosenModeThisVisit);
 
   // 2026-12-04: the timer (its own window, or in the Research panel)
   // uses no account data, so it opens without the sign-in screen.
@@ -195,6 +221,11 @@ function AuthGate() {
         }}
       />
     );
+  }
+
+  // 2026-12-08: pick a side before the app loads.
+  if (!modeChosen && !isTimer) {
+    return <ModeChooser onChosen={() => setModeChosen(true)} />;
   }
 
   // Either Firebase authenticated the user or the user
@@ -246,7 +277,14 @@ function MainApplication({
         <Route path="/planning" element={<PlanningPage />} />
         <Route path="/recharge" element={<RechargePage />} />
         <Route path="/congruence" element={<CongruencePage />} />
-        <Route path="/invoice" element={<InvoicePage />} />
+        {/* 2026-12-08: invoices and the Business hub are Business features. */}
+        <Route path="/invoice" element={<BusinessOnly><InvoicePage /></BusinessOnly>} />
+        <Route path="/business/:section?" element={<BusinessOnly><BusinessPage /></BusinessOnly>} />
+        {/* 2026-12-09: Teams (your teams and invites); invite emails still land on /join. */}
+        <Route path="/teams" element={<TeamsPage />} />
+        <Route path="/join" element={<TeamsPage />} />
+        {/* 2026-12-08: our Dashboard page (Toolbar's Dashboard button). */}
+        <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/calendar" element={<CalendarRoute />} />
 
         {/* 2026-11-29: the Feedback Board is now the first Community page. */}
@@ -485,6 +523,10 @@ function MainLayout({
             height: "100%",
           }}
         >
+          {/* 2026-12-09: the test site says so, so nobody mistakes it for the real app. */}
+          {appEnv !== "production" && (
+            <div className="env-banner" role="note">Test site ({appEnv}): separate accounts and data from the live app.</div>
+          )}
           <Toolbar
             currentUser={currentUser}
             onLogin={onLogin}
@@ -492,6 +534,10 @@ function MainLayout({
             onToggleSidebar={handleSidebarToggle}
             sidebarState={sidebarState}
           />
+
+          {/* The Dashboard shows its own tabs. */}
+          {/* 2026-12-09: so do the business pages. */}
+          {sidebarState === "closed" && !location.pathname.startsWith("/dashboard") && !location.pathname.startsWith("/business") && <FocusTabs />}
 
           <div className="page-container">
             {/* Keeps the sidebar and toolbar on screen while a page loads. */}
@@ -555,3 +601,26 @@ function CalendarRoute() {
 
 
 export default App;
+
+// 2026-12-08: a Business page opened from Student/Personal (an old
+// link or bookmark) offers to switch instead of showing the page.
+function BusinessOnly({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useWorkspaceMode();
+
+  if (mode === "business") {
+    return <>{children}</>;
+  }
+
+  return (
+    <div className="glass-panel" style={{ padding: "24px", maxWidth: "460px" }}>
+      <h2>This is part of Business</h2>
+      <p style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>
+        Invoices, payroll, bills and the budget are in Business mode. Your
+        notebooks, tasks and calendar stay the same.
+      </p>
+      <button className="btn-primary" onClick={() => setMode("business")}>
+        Switch to Business
+      </button>
+    </div>
+  );
+}

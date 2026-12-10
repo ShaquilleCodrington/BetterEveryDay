@@ -1,0 +1,160 @@
+// ======================================================
+// HomePage.tsx                  (added 2026-12-09)
+// ------------------------------------------------------
+// The Personal Dashboard's home, under the folder tabs.
+//
+// What it's for (the same job the Business Hub does for a
+// business): open the app and see, in one look, what needs
+// you today, what's coming this week, and where you left
+// off, with every item a click away. It reads the same
+// data the rest of the app keeps (tasks, notebook pages,
+// journeys); nothing here is stored separately.
+//   - Today: tasks due today or overdue, not done yet.
+//   - This week: tasks due in the next 7 days, by day.
+//   - Pick up where you left off: the pages you edited last.
+//   - Journeys: the ones you worked on most recently.
+//   - This week so far: tasks finished in the last 7 days.
+// ======================================================
+
+import { useNavigate, useOutletContext } from "react-router-dom";
+import { CalendarDays, CheckCircle2, ListTodo, NotebookTabs } from "lucide-react";
+import type { TaskOutletContext } from "../../Data/tasks";
+import { isTaskDone } from "../../Data/tasks";
+import { createCalendarDate, parseCalendarDate } from "../../Features/Calendar/calendar";
+import { loadNotebooks, loadPages } from "../../Features/notes/storage/notebookStorage";
+import { loadJourneys } from "../../Features/journey/Storage/journeyStorage";
+import { getProfile } from "../../Data/profileStorage";
+import { useEffect, useMemo, useState } from "react";
+
+function dayLabel(date: string): string {
+    return parseCalendarDate(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+function greeting(): string {
+    const hour = new Date().getHours();
+    return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+export default function HomePage() {
+    const { tasks } = useOutletContext<TaskOutletContext>();
+    const navigate = useNavigate();
+    const [name, setName] = useState("");
+
+    useEffect(() => {
+        void getProfile().then((profile) => setName(profile.name));
+    }, []);
+
+    // Read the clock once per visit, not on every render.
+    const [{ today, weekEnd, weekStart }] = useState(() => {
+        const now = Date.now();
+        return {
+            today: createCalendarDate(new Date(now)),
+            weekEnd: createCalendarDate(new Date(now + 7 * 86_400_000)),
+            weekStart: createCalendarDate(new Date(now - 7 * 86_400_000)),
+        };
+    });
+
+    const open = tasks.filter((task) => !isTaskDone(task));
+    const dueNow = open
+        .filter((task) => task.dueDate && task.dueDate <= today)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const thisWeek = open
+        .filter((task) => task.dueDate > today && task.dueDate <= weekEnd)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const byDay = new Map<string, typeof thisWeek>();
+    for (const task of thisWeek) byDay.set(task.dueDate, [...(byDay.get(task.dueDate) ?? []), task]);
+    const finished = tasks.filter((task) => isTaskDone(task) && (task.completedAt ?? "").slice(0, 10) >= weekStart).length;
+
+    const { recentPages, recentJourneys } = useMemo(() => {
+        const notebooks = new Map(loadNotebooks().map((notebook) => [notebook.id, notebook]));
+        const journeys = loadJourneys();
+        const journeyByNotebook = new Map(journeys.map((journey) => [journey.notebookId, journey]));
+        const pages = loadPages()
+            .filter((page) => !journeyByNotebook.has(page.notebookId))
+            .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+            .slice(0, 5)
+            .map((page) => ({ page, notebook: notebooks.get(page.notebookId) }));
+        const recent = journeys
+            .slice()
+            .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
+            .slice(0, 4)
+            .map((journey) => ({ journey, title: notebooks.get(journey.notebookId)?.title || "Untitled Journey" }));
+        return { recentPages: pages, recentJourneys: recent };
+    }, []);
+
+    return (
+        <div className="home-page">
+            <header className="home-page__header">
+                <h1>{greeting()}{name ? `, ${name}` : ""}</h1>
+                <p className="home-muted">
+                    {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                    {" · "}
+                    {dueNow.length === 0 ? "nothing due today" : `${dueNow.length} task${dueNow.length === 1 ? "" : "s"} need you today`}
+                    {finished > 0 && ` · ${finished} finished this week`}
+                </p>
+            </header>
+
+            <div className="home-grid">
+                <section className="glass-panel home-card home-card--wide">
+                    <h2><ListTodo size={16} aria-hidden="true" /> Today</h2>
+                    {dueNow.length === 0 && <p className="home-muted">You're clear for today.</p>}
+                    <ul className="home-list">
+                        {dueNow.slice(0, 6).map((task) => (
+                            <li key={task.id}>
+                                <button className="home-item" onClick={() => navigate("/task")}>
+                                    <span className="home-item__title">{task.title || "Untitled task"}</span>
+                                    <span className={`home-item__meta${task.dueDate < today ? " home-item__meta--late" : ""}`}>
+                                        {task.dueDate < today ? `Overdue · ${dayLabel(task.dueDate)}` : "Due today"}
+                                    </span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <button className="home-link" onClick={() => navigate("/task")}>Open Task List</button>
+                </section>
+
+                <section className="glass-panel home-card">
+                    <h2><CalendarDays size={16} aria-hidden="true" /> This week</h2>
+                    {byDay.size === 0 && <p className="home-muted">Nothing due in the next 7 days.</p>}
+                    {[...byDay.entries()].slice(0, 5).map(([date, list]) => (
+                        <div key={date} className="home-day">
+                            <span className="home-day__date">{dayLabel(date)}</span>
+                            <span className="home-day__tasks">{list.map((task) => task.title || "Untitled task").join(", ")}</span>
+                        </div>
+                    ))}
+                    <button className="home-link" onClick={() => navigate("/calendar")}>Open Calendar</button>
+                </section>
+
+                <section className="glass-panel home-card">
+                    <h2><NotebookTabs size={16} aria-hidden="true" /> Pick up where you left off</h2>
+                    {recentPages.length === 0 && <p className="home-muted">Pages you write show up here.</p>}
+                    <ul className="home-list">
+                        {recentPages.map(({ page, notebook }) => (
+                            <li key={page.id}>
+                                <button className="home-item" onClick={() => navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`)}>
+                                    <span className="home-item__title">{page.title || "Untitled Page"}</span>
+                                    <span className="home-item__meta">{notebook?.title || "Notebook"}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+
+                <section className="glass-panel home-card">
+                    <h2><CheckCircle2 size={16} aria-hidden="true" /> Journeys</h2>
+                    {recentJourneys.length === 0 && <p className="home-muted">Start a journey for a long project.</p>}
+                    <ul className="home-list">
+                        {recentJourneys.map(({ journey, title }) => (
+                            <li key={journey.journeyId}>
+                                <button className="home-item" onClick={() => navigate(`/journey?journeyId=${encodeURIComponent(journey.journeyId)}`)}>
+                                    <span className="home-item__title">{title}</span>
+                                    <span className="home-item__meta">Updated {dayLabel((journey.updatedAt || journey.createdAt).slice(0, 10))}</span>
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            </div>
+        </div>
+    );
+}

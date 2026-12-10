@@ -8,7 +8,8 @@ import { firebaseUI } from "./Services/firebase/config";
 // 2026-12-03: one Google Analytics page view per route.
 import GooglePageViews from "./Services/analytics/googleAnalytics";
 
-import "./Css/index.css";
+// 2026-12-08: tokens, reset and shared pieces (was index.css).
+import "./Css/base.css";
 import "@firebase-oss/ui-styles/dist.min.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(

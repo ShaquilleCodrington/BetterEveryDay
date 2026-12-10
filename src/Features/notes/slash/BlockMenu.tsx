@@ -16,12 +16,17 @@
 //
 // Typing "/" in a block still opens it too (the block
 // passes `open` and `query`).
+//
+// 2026-12-09 (Shaq): while it is open, Enter turns the
+// block you are in into the highlighted type, so "/task"
+// then Enter makes a task without touching the mouse.
+// Up and down arrows move the highlight.
 // ======================================================
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Tooltip from "../../../Components/Tooltip";
 import SlashMenu from "./SlashMenu";
-import "../../../Css/BlockMenu.css";
+import { matchSlashCommands } from "./SlashCommands";
 
 interface BlockMenuProps {
     open: boolean;
@@ -40,6 +45,16 @@ export default function BlockMenu({
     buttonClassName,
 }: BlockMenuProps) {
     const anchor = useRef<HTMLSpanElement>(null);
+    const [active, setActive] = useState(0);
+    const [shownFor, setShownFor] = useState(query);
+
+    // A new search starts back at the top row.
+    if (shownFor !== query) {
+        setShownFor(query);
+        setActive(0);
+    }
+
+    const matches = matchSlashCommands(query);
 
     useEffect(() => {
         if (!open) return;
@@ -48,18 +63,38 @@ export default function BlockMenu({
             if (!anchor.current?.contains(event.target as Node)) onOpenChange(false);
         }
 
-        function closeOnEscape(event: KeyboardEvent) {
-            if (event.key === "Escape") onOpenChange(false);
+        // Runs before the editor sees the key (capture), so Enter
+        // picks a type here instead of starting a new line.
+        function handleKeys(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                onOpenChange(false);
+                return;
+            }
+
+            if (matches.length === 0 || event.isComposing) return;
+            // A focused button (like +) keeps its own Enter.
+            if ((event.target as HTMLElement | null)?.tagName === "BUTTON") return;
+
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                event.stopPropagation();
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActive((row) => (row + step + matches.length) % matches.length);
+            } else if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                event.stopPropagation();
+                onSelect(matches[Math.min(active, matches.length - 1)].command);
+            }
         }
 
         document.addEventListener("pointerdown", closeOutside, true);
-        document.addEventListener("keydown", closeOnEscape);
+        document.addEventListener("keydown", handleKeys, true);
 
         return () => {
             document.removeEventListener("pointerdown", closeOutside, true);
-            document.removeEventListener("keydown", closeOnEscape);
+            document.removeEventListener("keydown", handleKeys, true);
         };
-    }, [open, onOpenChange]);
+    }, [open, onOpenChange, onSelect, matches, active]);
 
     return (
         <span ref={anchor} className="block-menu-anchor">
@@ -78,6 +113,7 @@ export default function BlockMenu({
             {open && (
                 <SlashMenu
                     query={query}
+                    active={active}
                     onSelect={onSelect}
                 />
             )}
