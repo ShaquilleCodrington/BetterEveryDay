@@ -309,7 +309,8 @@
 
 .browser-panel {
   position: absolute;
-  top: 0;
+  /* 2026-12-10: starts under the page tabs (FocusTabs sets the height). */
+  top: var(--focus-tabs-height, 0px);
   left: 0;
   bottom: 0;
   z-index: 50;

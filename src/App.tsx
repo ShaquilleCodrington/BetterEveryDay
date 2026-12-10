@@ -60,7 +60,7 @@ import {
 import Sidebar from "./Components/Sidebar";
 // 2026-12-08: Student/Personal or Business, picked after sign-in.
 import ModeChooser from "./Components/ModeChooser";
-import { hasChosenModeThisVisit, useWorkspaceMode } from "./Data/workspaceMode";
+import { hasChosenModeThisVisit, tabsForMode, useWorkspaceMode } from "./Data/workspaceMode";
 import type { ReactNode } from "react";
 // 2026-11-30
 import ResizeDivider from "./Components/ResizeDivider";
@@ -147,12 +147,14 @@ const LandingPage = lazy(
 
 // 2026-12-10: keeps website links to the live app on the current site.
 const LIVE_APP = "https://bettereveryday.study/";
+// 2026-12-10 (Shaq): they also open the Dashboard (they pointed at Congruence).
 function stayOnThisSite(event: React.MouseEvent<HTMLElement>) {
   const link = (event.target as HTMLElement).closest("a");
   const href = link?.getAttribute("href") ?? "";
-  if (!href.startsWith(LIVE_APP) || window.location.origin + "/" === LIVE_APP) return;
+  if (!href.startsWith(LIVE_APP)) return;
   event.preventDefault();
-  window.location.assign(window.location.origin + "/" + href.slice(LIVE_APP.length));
+  const rest = href.slice(LIVE_APP.length).replace(/^#\/congruence\b/, "#/dashboard");
+  window.location.assign(window.location.origin + "/" + rest);
 }
 
 type AuthStatus = "loading" | "login";
@@ -323,7 +325,11 @@ function MainApplication({
             currentUser ? (
               <CommunityPage userId={currentUser.uid} />
             ) : (
-              <div>Sign in to access the Community.</div>
+              // 2026-12-10 (Shaq): says why the Community matters.
+              <div className="community-signin">
+                <p>The Community is the most important part of Better Every Day: the people in it shape what we build next.</p>
+                <p>Create an account to become a part of it.</p>
+              </div>
             )
           }
         />
@@ -378,6 +384,14 @@ function MainLayout({
   onLogout: () => Promise<void>;
 }) {
   type SidebarState = "closed" | "collapsed" | "open";
+
+  // 2026-12-10 (Shaq): every page that has a tab keeps the tabs on top, so
+  // clicking a tab never takes them away. Dashboard and Business draw their
+  // own (they run into the page under them).
+  const [workspaceMode] = useWorkspaceMode();
+  const layoutPath = useLocation().pathname.toLowerCase();
+  const ownTabs = layoutPath.startsWith("/dashboard") || layoutPath.startsWith("/business");
+  const onTabPage = !ownTabs && tabsForMode(workspaceMode).some((tab) => tab.path && layoutPath.startsWith(tab.path));
 
   const [sidebarState, setSidebarState] =
     useState<SidebarState>("open");
@@ -552,9 +566,12 @@ function MainLayout({
 
           {/* The Dashboard shows its own tabs. */}
           {/* 2026-12-09: so do the business pages. */}
-          {sidebarState === "closed" && !location.pathname.startsWith("/dashboard") && !location.pathname.startsWith("/business") && <FocusTabs />}
+          {/* 2026-12-10: other pages (Settings, Help...) keep the tabs tucked
+              under the top edge while the Sidebar is closed. */}
+          {sidebarState === "closed" && !ownTabs && !onTabPage && <FocusTabs />}
 
           <div className="page-container">
+            {onTabPage && <FocusTabs variant="inline" />}
             {/* Keeps the sidebar and toolbar on screen while a page loads. */}
             <Suspense fallback={null}>
               <Outlet

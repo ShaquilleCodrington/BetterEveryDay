@@ -19,7 +19,7 @@
 // Dashboard, where the open tab runs into the page.
 // ======================================================
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // True on phone-width screens, kept up to date as the window changes.
 function useNarrow(query = "(max-width: 600px)"): boolean {
@@ -72,6 +72,91 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const path = location.pathname.toLowerCase();
     const narrow = useNarrow();
 
+    // 2026-12-10 (Shaq): on any screen, tabs that don't fit on one line
+    // stack into two rows instead of running off the edge. `needed` is the
+    // width one row took the last time it overflowed; the tabs go back to one
+    // row once there is that much room again.
+    const [needed, setNeeded] = useState(0);
+    const [width, setWidth] = useState(0);
+    useEffect(() => {
+        const node = tabsRef.current;
+        if (!node) return;
+        const observer = new ResizeObserver(() => setWidth(node.clientWidth));
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+    // 2026-12-10: pages with a side drawer (the Notebook and Journey browser)
+    // start it under the tabs, so the tabs are never covered. The page reads
+    // the tabs' height from --focus-tabs-height (0 while they're folded away).
+    useEffect(() => {
+        const node = tabsRef.current;
+        const page = node?.parentElement;
+        if (!node || !page || !inline) return;
+        const apply = () => page.style.setProperty("--focus-tabs-height", `${node.offsetHeight}px`);
+        apply();
+        const observer = new ResizeObserver(apply);
+        observer.observe(node);
+        return () => {
+            observer.disconnect();
+            page.style.removeProperty("--focus-tabs-height");
+        };
+    }, [inline]);
+
+    // A new set of tabs (the other mode) is measured afresh.
+    const tabKey = tabs.map((tab) => tab.id).join();
+    useEffect(() => setNeeded(0), [tabKey]);
+    const tooWide = needed > 0 && width < needed;
+
+    // 2026-12-10 (Shaq): the tabs get out of the way while you read. Scrolling
+    // down a page hides them; scrolling up, reaching the top, or moving the
+    // pointer up to the top edge brings them back.
+    const [hidden, setHidden] = useState(false);
+    const hiddenRef = useRef(false);
+    hiddenRef.current = hidden;
+    useEffect(() => {
+        if (!inline) return;
+        const last = new WeakMap<EventTarget, number>();
+        let lockedUntil = 0;
+        let travel = 0;
+        const set = (next: boolean) => {
+            if (hiddenRef.current === next) return;
+            // The page shifts when the tabs fold away; ignore the scroll that causes.
+            lockedUntil = performance.now() + 350;
+            travel = 0;
+            setHidden(next);
+        };
+        const onScroll = (event: Event) => {
+            const target = event.target;
+            const element = target instanceof Document ? target.scrollingElement : target instanceof Element ? target : null;
+            if (!element || tabsRef.current?.contains(element)) return;
+            // Sideways scrollers (a tab row, a table) don't count.
+            const top = element.scrollTop;
+            const before = last.get(element) ?? 0;
+            last.set(element, top);
+            if (performance.now() < lockedUntil) return;
+            // Smooth scrolling arrives in small steps: add them up per direction.
+            const step = top - before;
+            travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
+            if (top <= 4) set(false);
+            else if (travel > 24 && top > 48) set(true);
+            else if (travel < -24) set(false);
+        };
+        const onPointerMove = (event: PointerEvent) => {
+            if (!hiddenRef.current) return;
+            const area = tabsRef.current?.parentElement?.getBoundingClientRect();
+            if (area && event.clientY >= area.top - 4 && event.clientY <= area.top + 28 &&
+                event.clientX >= area.left && event.clientX <= area.right) set(false);
+        };
+        document.addEventListener("scroll", onScroll, true);
+        document.addEventListener("pointermove", onPointerMove);
+        return () => {
+            document.removeEventListener("scroll", onScroll, true);
+            document.removeEventListener("pointermove", onPointerMove);
+        };
+    }, [inline]);
+    // A new page starts with the tabs on show.
+    useEffect(() => setHidden(false), [path]);
+
     // Business Hub is only "open" on /business itself.
     const isActiveTab = (tab: (typeof tabs)[number]) => tab.path !== undefined &&
         (tab.id === "business" ? path === tab.path : path.startsWith(tab.path));
@@ -82,9 +167,18 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     // page; the other row sits behind, slightly higher. Each tab gets an equal
     // share of the width, so every one has a clear place to tap.
     const half = Math.ceil(tabs.length / 2);
-    const rows = narrow && tabs.length > 4 ? [tabs.slice(0, half), tabs.slice(half)] : [tabs];
+    const stacked = (narrow || tooWide) && tabs.length > 4;
+    const rows = stacked ? [tabs.slice(0, half), tabs.slice(half)] : [tabs];
     const frontIndex = Math.max(0, rows.findIndex((row) => row.some(isActiveTab)));
     const ordered = rows.length === 1 ? rows : [rows[1 - frontIndex], rows[frontIndex]];
+
+    // One row that runs past the edge: note how wide it needs to be and stack.
+    const rowRef = useRef<HTMLElement>(null);
+    useLayoutEffect(() => {
+        const row = rowRef.current;
+        if (stacked || !row) return;
+        if (row.scrollWidth > row.clientWidth + 1) setNeeded(row.scrollWidth);
+    });
 
     const renderTab = (tab: (typeof tabs)[number], index: number, count: number) => {
         const isActive = isActiveTab(tab);
@@ -112,7 +206,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     return (
         <div
             ref={tabsRef}
-            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}`}
+            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}${hidden ? " focus-tabs--hidden" : ""}`}
             onPointerEnter={inline ? undefined : () => setRevealed(true)}
         >
             {ordered.map((row, rowIndex) => {
@@ -120,6 +214,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
                 return (
                     <nav
                         key={back ? "back" : "front"}
+                        ref={ordered.length === 1 ? rowRef : undefined}
                         className={`focus-tabs__row${back ? " focus-tabs__row--back" : ""}`}
                         aria-label={back ? "More pages" : "Pages"}
                     >

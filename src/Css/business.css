@@ -62,56 +62,58 @@
 :root[data-mode="business"][data-theme="light"] {
   /* 2026-12-09 round 8 (Shaq): silver instead of pure white, same as
      Personal light. */
-  --bg-sidebar:       rgba(226, 226, 230, 0.92);
-  --bg-toolbar:       rgba(230, 230, 234, 0.86);
-  --bg-panel:         rgba(237, 237, 240, 0.94);
-  --bg-panel-hover:   rgba(225, 225, 229, 0.95);
-  --bg-input:         rgba(0, 0, 0, 0.04);
-  --bg-input-focus:   rgba(0, 0, 0, 0.07);
-  --bg-btn:           rgba(0, 0, 0, 0.05);
-  --bg-btn-hover:     rgba(0, 0, 0, 0.10);
-  --bg-btn-active:    rgba(0, 0, 0, 0.16);
-  --bg-btn-primary:   rgba(0, 0, 0, 0.12);
+  /* 2026-12-10 (Shaq): the website's warm white ("What is Better Every
+     Day?"), same as Personal light: page #f6f5f1, cards #faf7ee. */
+  --bg-sidebar:       rgba(238, 235, 226, 0.96);
+  --bg-toolbar:       rgba(242, 240, 233, 0.92);
+  --bg-panel:         rgba(250, 247, 238, 0.94);
+  --bg-panel-hover:   rgba(244, 240, 229, 0.97);
+  --bg-input:         rgba(41, 40, 35, 0.04);
+  --bg-input-focus:   rgba(41, 40, 35, 0.07);
+  --bg-btn:           rgba(41, 40, 35, 0.05);
+  --bg-btn-hover:     rgba(41, 40, 35, 0.10);
+  --bg-btn-active:    rgba(41, 40, 35, 0.16);
+  --bg-btn-primary:   rgba(41, 40, 35, 0.12);
 
-  --text-base:        rgba(0, 0, 0, 0.88);
-  --text-muted:       rgba(0, 0, 0, 0.62);
-  --text-faint:       rgba(0, 0, 0, 0.44);
-  --text-label:       rgba(0, 0, 0, 0.55);
-  --text-heading:     rgba(0, 0, 0, 0.96);
-  --text-h2:          rgba(0, 0, 0, 0.90);
-  --text-h3:          rgba(0, 0, 0, 0.92);
-  --text-logo:        rgba(0, 0, 0, 0.85);
+  --text-base:        rgba(41, 40, 35, 0.88);
+  --text-muted:       rgba(41, 40, 35, 0.62);
+  --text-faint:       rgba(41, 40, 35, 0.44);
+  --text-label:       rgba(41, 40, 35, 0.55);
+  --text-heading:     rgba(41, 40, 35, 0.96);
+  --text-h2:          rgba(41, 40, 35, 0.90);
+  --text-h3:          rgba(41, 40, 35, 0.92);
+  --text-logo:        rgba(41, 40, 35, 0.85);
 
-  --border-panel:     rgba(0, 0, 0, 0.12);
-  --border-panel-hover: rgba(0, 0, 0, 0.28);
-  --border-sidebar:   rgba(0, 0, 0, 0.10);
-  --border-toolbar:   rgba(0, 0, 0, 0.10);
-  --border-input:     rgba(0, 0, 0, 0.18);
-  --border-input-focus: rgba(0, 0, 0, 0.50);
-  --border-btn:       rgba(0, 0, 0, 0.28);
-  --border-btn-hover: rgba(0, 0, 0, 0.55);
-  --border-btn-primary: rgba(0, 0, 0, 0.45);
-  --border-hr:        rgba(0, 0, 0, 0.10);
+  --border-panel:     rgba(41, 40, 35, 0.12);
+  --border-panel-hover: rgba(41, 40, 35, 0.28);
+  --border-sidebar:   rgba(41, 40, 35, 0.10);
+  --border-toolbar:   rgba(41, 40, 35, 0.10);
+  --border-input:     rgba(41, 40, 35, 0.18);
+  --border-input-focus: rgba(41, 40, 35, 0.50);
+  --border-btn:       rgba(41, 40, 35, 0.28);
+  --border-btn-hover: rgba(41, 40, 35, 0.55);
+  --border-btn-primary: rgba(41, 40, 35, 0.45);
+  --border-hr:        rgba(41, 40, 35, 0.10);
 
-  --accent-glow-btn:       rgba(0, 0, 0, 0.04);
-  --accent-glow-btn-hover: rgba(0, 0, 0, 0.10);
-  --accent-glow-input:     rgba(0, 0, 0, 0.08);
-  --accent-glow-panel:     rgba(0, 0, 0, 0.06);
-  --accent-glow-primary:   rgba(0, 0, 0, 0.10);
-  --accent-text-btn:       rgba(0, 0, 0, 0.88);
-  --accent-sidebar-btn-hover-bg:     rgba(0, 0, 0, 0.06);
-  --accent-sidebar-btn-hover-border: rgba(0, 0, 0, 0.18);
-  --accent-sidebar-btn-hover-glow:   rgba(0, 0, 0, 0.05);
+  --accent-glow-btn:       rgba(41, 40, 35, 0.04);
+  --accent-glow-btn-hover: rgba(41, 40, 35, 0.10);
+  --accent-glow-input:     rgba(41, 40, 35, 0.08);
+  --accent-glow-panel:     rgba(41, 40, 35, 0.06);
+  --accent-glow-primary:   rgba(41, 40, 35, 0.10);
+  --accent-text-btn:       rgba(41, 40, 35, 0.88);
+  --accent-sidebar-btn-hover-bg:     rgba(41, 40, 35, 0.06);
+  --accent-sidebar-btn-hover-border: rgba(41, 40, 35, 0.18);
+  --accent-sidebar-btn-hover-glow:   rgba(41, 40, 35, 0.05);
 
-  --shadow-panel:       0 8px 28px rgba(0, 0, 0, 0.08);
-  --shadow-panel-hover: 0 8px 28px rgba(0, 0, 0, 0.12);
-  --shadow-btn-primary: 0 0 12px rgba(0, 0, 0, 0.10);
-  --shadow-btn-primary-hover: 0 0 20px rgba(0, 0, 0, 0.16);
+  --shadow-panel:       0 8px 28px rgba(41, 40, 35, 0.08);
+  --shadow-panel-hover: 0 8px 28px rgba(41, 40, 35, 0.12);
+  --shadow-btn-primary: 0 0 12px rgba(41, 40, 35, 0.10);
+  --shadow-btn-primary-hover: 0 0 20px rgba(41, 40, 35, 0.16);
 
   /* The dark gradient turned inside out: black corner becomes off-white,
      the light grey corner becomes mid grey. */
-  --business-gradient: linear-gradient(150deg, #d0d0d4 0%, #bdbdc2 70%, #a0a0a6 100%);
-  --bg-solid:         #e6e6ea;
+  --business-gradient: linear-gradient(150deg, #f6f5f1 0%, #eeebe3 70%, #e4e0d5 100%);
+  --bg-solid:         #f6f5f1;
 }
 
 /* Covers the starfield in Business, behind the app. It's a layer that

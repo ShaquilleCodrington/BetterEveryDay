@@ -241,6 +241,9 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(160,190,255,0.15) transparent;
   z-index: 1;
+  /* 2026-12-10: when the tabs fold away the page moves up; don't let the
+     browser scroll to make up for it (that would bring the tabs back). */
+  overflow-anchor: none;
 }
 
 .page-container::-webkit-scrollbar { width: 5px; }
@@ -1184,6 +1187,40 @@
   z-index: 1;
   isolation: isolate;
 }
+
+/* 2026-12-10 (Shaq): the tabs fold away while you scroll down and come back
+   when you scroll up, reach the top, or move the pointer to the top edge. */
+.focus-tabs--inline {
+  max-height: 160px;
+  transition: max-height 0.25s ease, opacity 0.2s ease, padding-top 0.25s ease, margin 0.25s ease;
+}
+.focus-tabs--inline.focus-tabs--hidden {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  margin-top: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus-tabs--inline { transition: none; }
+}
+/* Tabs on top of any page that has one (not only the Dashboard). */
+.page-container > .focus-tabs--inline { margin-bottom: var(--space-md); }
+.page-container > .focus-tabs--inline.focus-tabs--hidden { margin-bottom: 0; }
+
+/* Community, signed out (2026-12-10). */
+.community-signin {
+  max-width: 560px;
+  margin: var(--space-xl) auto;
+  padding: var(--space-lg);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: 14px;
+  text-align: center;
+}
+.community-signin p { margin: 0 0 8px; color: var(--text-base); font-size: var(--font-size-base, 15px); }
+.community-signin p:last-child { margin: 0; color: var(--text-muted); }
 
 /* Test-site banner (2026-12-09): only when VITE_APP_ENV isn't "production". */
 .env-banner {
