@@ -26,6 +26,9 @@ import type {
 import { useWorkspaceMode } from "../Data/workspaceMode";
 import { useBusiness } from "../Features/business/businessStorage";
 import { canSeePayment } from "../Features/business/roles";
+import { clockTime, meetingEnd, meetingsFor, myTeamIdsIn } from "../Features/business/features";
+import type { Meeting } from "../Features/business/types";
+import { auth } from "../Services/firebase/config";
 import {
   DEFAULT_BUSINESS_COLOR,
   formatMoney,
@@ -128,6 +131,28 @@ export default function CalendarPage({
     );
   }, [mode, business, tier, calendarDays]);
 
+  // 2026-12-10: meetings in the business or group (yours and your teams').
+  const meetingsByDate = useMemo(() => {
+    const map = new Map<CalendarDate, Meeting[]>();
+    if (mode !== "business" || !business || calendarDays.length === 0) return map;
+    const from = calendarDays[0].date;
+    const to = calendarDays[calendarDays.length - 1].date;
+    // 2026-12-11: tier-only meetings show to that tier and above.
+    const calendarUid = auth.currentUser?.uid ?? null;
+    const calendarRank = business.solo || !calendarUid || business.ownerUid === calendarUid
+        ? null
+        : business.tiers.find((t) => t.id === business.employees.find((e) => e.uid === calendarUid)?.tierId)?.rank ?? 99;
+    for (const meeting of meetingsFor(business, myTeamIdsIn(business, calendarUid), calendarRank)) {
+      if (meeting.date < from || meeting.date > to) continue;
+      map.set(meeting.date as CalendarDate, [...(map.get(meeting.date as CalendarDate) ?? []), meeting]);
+    }
+    return map;
+  }, [mode, business, calendarDays]);
+
+  const selectedMeetings = selectedDate
+    ? meetingsByDate.get(selectedDate) ?? []
+    : [];
+
   const selectedPayments = selectedDate
     ? paymentsByDate.get(selectedDate) ?? []
     : [];
@@ -184,21 +209,25 @@ export default function CalendarPage({
             eventsByDate.get(calendarDay.date) ?? [];
 
           // 2026-12-08: payments come first, then tasks fill the rest.
+          const dateMeetings =
+            meetingsByDate.get(calendarDay.date) ?? [];
+          const visibleMeetings = dateMeetings.slice(0, MAX_VISIBLE_EVENTS);
           const datePayments =
             paymentsByDate.get(calendarDay.date) ?? [];
           const visiblePayments = datePayments.slice(
             0,
-            MAX_VISIBLE_EVENTS
+            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length)
           );
 
           const visibleEvents = dateEvents.slice(
             0,
-            Math.max(0, MAX_VISIBLE_EVENTS - visiblePayments.length)
+            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length - visiblePayments.length)
           );
 
           const hiddenEventCount =
             dateEvents.length - visibleEvents.length +
-            datePayments.length - visiblePayments.length;
+            datePayments.length - visiblePayments.length +
+            dateMeetings.length - visibleMeetings.length;
 
           const isSelected =
             calendarDay.date === selectedDate;
@@ -273,16 +302,25 @@ export default function CalendarPage({
               )}
 
               {/* 2026-12-08: one business-colour circle in the narrow view. */}
-              {datePayments.length > 0 && (
+              {datePayments.length + dateMeetings.length > 0 && (
                 <span className="calendar-page__day-counts">
                   <span className="calendar-page__day-count calendar-page__day-count--business">
-                    {datePayments.length}
+                    {datePayments.length + dateMeetings.length}
                   </span>
                 </span>
               )}
 
-              {(dateEvents.length > 0 || datePayments.length > 0) && (
+              {(dateEvents.length > 0 || datePayments.length > 0 || dateMeetings.length > 0) && (
                 <div className="calendar-page__day-events">
+                  {visibleMeetings.map((meeting) => (
+                    <span
+                      key={meeting.id}
+                      className="calendar-page__event calendar-page__event--business calendar-page__event--meeting"
+                      title={`${clockTime(meeting.start)} ${meeting.title}`}
+                    >
+                      {clockTime(meeting.start)} {meeting.title}
+                    </span>
+                  ))}
                   {visiblePayments.map((item) => (
                     <span
                       key={item.id}
@@ -353,6 +391,22 @@ export default function CalendarPage({
           </h2>
 
           {/* 2026-12-08: money due or coming in on this day. */}
+          {selectedMeetings.length > 0 && (
+            <ul className="calendar-page__payments">
+              {selectedMeetings.map((meeting) => (
+                <li key={meeting.id} className="calendar-page__payment calendar-page__meeting">
+                  <span>
+                    <b>{meeting.title}</b>
+                    {meeting.where && <> · {/^https?:\/\//.test(meeting.where)
+                      ? <a href={meeting.where} target="_blank" rel="noreferrer">Join link</a>
+                      : meeting.where}</>}
+                  </span>
+                  <span>{clockTime(meeting.start)} to {clockTime(meetingEnd(meeting))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+
           {selectedPayments.length > 0 && (
             <ul className="calendar-page__payments">
               {selectedPayments.map((item) => (

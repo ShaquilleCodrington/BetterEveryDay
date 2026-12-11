@@ -34,6 +34,7 @@ function useNarrow(query = "(max-width: 600px)"): boolean {
 }
 import { useLocation, useNavigate } from "react-router-dom";
 import { tabsForMode, useWorkspaceMode } from "../../Data/workspaceMode";
+import { useBusiness } from "../../Features/business/businessStorage";
 import { toggleResearch } from "../../Features/research/researchStorage";
 
 interface FocusTabsProps {
@@ -45,6 +46,7 @@ interface FocusTabsProps {
 // Shorter tab names for phones, where two rows of four share the width.
 const SHORT_LABELS: Record<string, string> = {
     "Business Hub": "Hub",
+    "Group Hub": "Hub",
     "Task List": "Tasks",
     "My Nodes": "Nodes",
 };
@@ -53,6 +55,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const navigate = useNavigate();
     const location = useLocation();
     const [mode] = useWorkspaceMode();
+    const { business } = useBusiness();
     const [revealed, setRevealed] = useState(false);
     const inline = variant === "inline";
     const open = inline || revealed;
@@ -68,7 +71,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         return () => document.removeEventListener("pointerdown", onPointerDown);
     }, [revealed]);
 
-    const tabs = tabsForMode(mode);
+    const tabs = tabsForMode(mode, business);
     const path = location.pathname.toLowerCase();
     const narrow = useNarrow();
 
@@ -143,15 +146,20 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             // Smooth scrolling arrives in small steps: add them up per direction.
             const step = top - before;
             travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
-            if (dismissedRef.current) return;
+            // On a touch screen there's no pointer to bring them back, so after
+            // the X, scrolling up brings them back there.
+            if (dismissedRef.current && window.matchMedia("(hover: hover)").matches) return;
             if (top <= 4) set(false);
             else if (travel > 24 && top > 48) set(true);
             else if (travel < -24) set(false);
         };
         const onPointerMove = (event: PointerEvent) => {
             if (!hiddenRef.current) return;
-            const area = tabsRef.current?.parentElement?.getBoundingClientRect();
-            if (area && event.clientY >= area.top - 4 && event.clientY <= area.top + 28 &&
+            // The strip along the top of the page (under the toolbar), a
+            // little deeper than the page's own padding so it's easy to hit.
+            const page = tabsRef.current?.closest(".page-container") ?? tabsRef.current?.parentElement;
+            const area = page?.getBoundingClientRect();
+            if (area && event.clientY >= area.top - 4 && event.clientY <= area.top + 44 &&
                 event.clientX >= area.left && event.clientX <= area.right) {
                 setDismissed(false);
                 set(false);
@@ -159,9 +167,12 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         };
         document.addEventListener("scroll", onScroll, true);
         document.addEventListener("pointermove", onPointerMove);
+        // A tap on the strip at the top of the page works too (phones).
+        document.addEventListener("pointerdown", onPointerMove);
         return () => {
             document.removeEventListener("scroll", onScroll, true);
             document.removeEventListener("pointermove", onPointerMove);
+            document.removeEventListener("pointerdown", onPointerMove);
         };
     }, [inline]);
     // A new page starts with the tabs on show.

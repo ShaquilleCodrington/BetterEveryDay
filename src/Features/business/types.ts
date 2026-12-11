@@ -7,6 +7,7 @@
 // ======================================================
 
 import type { BusinessTier } from "./roles";
+import type { FormatSpan } from "../notes/types";
 
 export type PayFrequency = "weekly" | "biweekly" | "semimonthly" | "monthly";
 
@@ -23,6 +24,9 @@ export interface Employee {
     uid: string | null;
     // 2026-12-09: the username they were invited by, if not by email.
     username?: string;
+    // 2026-12-10: the smaller teams inside the business or group they're in
+    // (BusinessData.teams). Missing = none.
+    teamIds?: string[];
     tierId: string;
     onPayroll: boolean;
     // Pay per pay date, in cents.
@@ -96,6 +100,79 @@ export interface BusinessData {
     // in the shared business database, until you make it a team
     // (makeTeamBusiness), which puts it in the cloud so you can invite people.
     solo?: boolean;
+    // 2026-12-10 (Shaq, after a user interview): a business can be a group
+    // instead, like a WhatsApp group of people looking for work. A group is
+    // about people, teams and meetings; the money pages are off unless
+    // switched on (features). Missing = "company".
+    kind?: SpaceKind;
+    // Which money pages are on. Missing = on for a company, off for a group.
+    features?: Partial<Record<MoneyFeature, boolean>>;
+    // Smaller teams inside it; people join them through Employee.teamIds.
+    teams?: SmallTeam[];
+    // Meetings on the shared calendar.
+    meetings?: Meeting[];
+    // 2026-12-11 (Shaq): the group's public page in the Open groups
+    // directory. Only the owner sees and changes it. Missing = no page.
+    publicProfile?: PublicProfile;
+    // People the owner removed from an open group, so they can't join
+    // again by themselves. The owner can let them back in.
+    blocked?: BlockedPerson[];
+}
+
+// 2026-12-11: what anyone can see about an open group, README-style.
+export interface PublicProfile {
+    // Listed in the directory, and anyone signed in can join.
+    open: boolean;
+    field: string;       // e.g. "Job seekers", "Music production"
+    tagline: string;     // one line under the name
+    about: string;       // the About page's text
+    // 2026-12-11 (Shaq): formatted like a notebook page (highlight and
+    // right-click: bold, size, underline...), no Markdown needed.
+    aboutSpans?: FormatSpan[];
+    // A small picture shrunk on the device (a data: URL, ~10 KB), kept in
+    // the group's public page itself, so no file storage is needed.
+    logo: string | null;
+    links: PublicLink[];
+    // New people join at this tier (the lowest one by default).
+    joinTierId: string;
+}
+
+export interface PublicLink {
+    label: string;  // the name they want shown, e.g. "Our WhatsApp"
+    url: string;
+}
+
+export interface BlockedPerson {
+    uid: string;
+    name: string;
+}
+
+export type SpaceKind = "company" | "group";
+export type MoneyFeature = "payroll" | "bills" | "budget" | "invoices";
+
+export interface SmallTeam {
+    id: string;
+    name: string;
+}
+
+// 2026-12-10: a meeting everyone in the business or group sees on the
+// Calendar (or only one team, when teamId is set).
+export interface Meeting {
+    id: string;
+    title: string;
+    date: string;          // YYYY-MM-DD
+    start: string;         // HH:MM, 24-hour
+    minutes: number;       // how long
+    teamId: string | null; // null = everyone
+    where: string;         // a room, an address or a video-call link
+    notes: string;
+    createdBy: string | null; // uid; null for a guest's own space
+    // 2026-12-11 (Shaq): "Who sees this" by tier. Only tiers ranked this
+    // high or higher see it (1 = the top tier). Missing = everyone.
+    seenBy?: number | null;
+    // 2026-12-11: shown on the group's public page as an upcoming meeting
+    // (title, day and time only; where it is shows after joining).
+    onPublicPage?: boolean;
 }
 
 // One dated money item for the calendar: a pay date, a bill or an invoice.

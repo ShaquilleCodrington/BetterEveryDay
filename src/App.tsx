@@ -55,6 +55,9 @@ import {
   Outlet,
   useLocation,
   useOutletContext,
+  // 2026-12-10
+  Link,
+  useParams,
 } from "react-router-dom";
 
 import Sidebar from "./Components/Sidebar";
@@ -90,7 +93,7 @@ import {
   loadCalendarEvents,
   saveCalendarEvents,
 } from "./Features/Calendar/calendarStorage";
-import { loadTasks, saveTasks } from "./Data/taskStorage";
+import { loadTasks, saveTasks, TASKS_CHANGED_EVENT, TASKS_STORAGE_KEY } from "./Data/taskStorage";
 import type { ChecklistItem } from "./Components/Checklist";
 
 // 2026-10-18 — Task lifecycle helpers and shared context type
@@ -109,6 +112,10 @@ import "./Css/help-settings.css";
 import "./Css/research-documents.css";
 import "./Css/business.css";
 import { initializeDefaults } from "./Data/defaultContent.ts";
+// 2026-12-10
+import ShowcaseSection from "./Features/community/ShowcaseSection";
+import OpenGroupsSection from "./Features/community/OpenGroups";
+import Walkthrough from "./Components/Walkthrough";
 
 // Pages are loaded the first time they are opened (code splitting).
 const FocusPage = lazy(() => import("./pages/FocusPage"));
@@ -158,6 +165,17 @@ function stayOnThisSite(event: React.MouseEvent<HTMLElement>) {
 }
 
 type AuthStatus = "loading" | "login";
+
+// 2026-12-10: the tour for visitors who are not signed in.
+function ShowcaseRoute() {
+  const { slug } = useParams();
+  return <ShowcaseSection slug={slug} userId="" />;
+}
+
+function OpenGroupsRoute() {
+  const { groupId } = useParams();
+  return <OpenGroupsSection groupId={groupId} />;
+}
 
 function App() {
   const location = useLocation();
@@ -318,6 +336,30 @@ function MainApplication({
           element={<NodesPage userId={currentUser?.uid ?? null} details />}
         />
 
+        {/* 2026-12-10: the BetterEveryDay tour is open to everyone, signed in or not. */}
+        <Route
+          path="/community/bettereveryday/:slug?"
+          element={
+            currentUser ? (
+              <CommunityPage userId={currentUser.uid} />
+            ) : (
+              <ShowcaseRoute />
+            )
+          }
+        />
+
+        {/* 2026-12-11: Open groups, also open to everyone (joining needs an account). */}
+        <Route
+          path="/community/groups/:groupId?"
+          element={
+            currentUser ? (
+              <CommunityPage userId={currentUser.uid} />
+            ) : (
+              <OpenGroupsRoute />
+            )
+          }
+        />
+
         {/* 2026-11-29: also matches /community/nodes/<node>... */}
         <Route
           path="/community/*"
@@ -329,6 +371,7 @@ function MainApplication({
               <div className="community-signin">
                 <p>The Community is the most important part of Better Every Day: the people in it shape what we build next.</p>
                 <p>Create an account to become a part of it.</p>
+                <p><Link to="/community/bettereveryday">Take the BetterEveryDay tour</Link> or <Link to="/community/groups">browse open groups</Link> while you're here.</p>
               </div>
             )
           }
@@ -436,6 +479,16 @@ function MainLayout({
   useEffect(() => {
     saveTasks(tasks);
   }, [tasks]);
+
+  // 2026-12-11: a page (notebook, journey) saved tasks of its own.
+  // Pick them up, so they show everywhere and aren't saved over.
+  useEffect(() => {
+    const reload = () =>
+      setTasks((current) =>
+        JSON.stringify(current) === localStorage.getItem(TASKS_STORAGE_KEY) ? current : loadTasks());
+    window.addEventListener(TASKS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(TASKS_CHANGED_EVENT, reload);
+  }, []);
 
   function handleCreateTask(newTask: Task) {
     setTasks((prevTasks) => [newTask, ...prevTasks]);
@@ -556,6 +609,8 @@ function MainLayout({
           {appEnv !== "production" && (
             <div className="env-banner" role="note">Test site ({appEnv}): separate accounts and data from the live app.</div>
           )}
+          {/* 2026-12-11: first-time walkthrough (skippable). */}
+          <Walkthrough />
           <Toolbar
             currentUser={currentUser}
             onLogin={onLogin}
@@ -632,7 +687,8 @@ function CalendarRoute() {
 }
 
 
-export default App;
+export default App;
+
 
 // 2026-12-08: a Business page opened from Student/Personal (an old
 // link or bookmark) offers to switch instead of showing the page.

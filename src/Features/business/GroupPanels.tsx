@@ -1,0 +1,609 @@
+// ======================================================
+// GroupPanels.tsx                (added 2026-12-10)
+// ------------------------------------------------------
+// The people side of a business or group (Shaq, after a
+// user interview: a WhatsApp-style group of job seekers
+// wants teams and meetings, not payroll):
+//   SpaceSettings   company or group, and which money
+//                   pages are on
+//   MeetingsPanel   meetings on the shared calendar
+//   SmallTeams      teams inside the group, and who's in
+//                   each
+//   PublicPagePanel the group's public page in Open groups
+//                   (2026-12-11)
+// ======================================================
+
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { auth } from "../../Services/firebase/config";
+import { createCalendarDate, parseCalendarDate } from "../Calendar/calendar";
+import { can } from "./roles";
+import type { BusinessTier } from "./roles";
+import type { BusinessData, Meeting, MoneyFeature, PublicProfile, SmallTeam, SpaceKind } from "./types";
+import { blankProfile, linkKind, safeJoinTier, shrinkLogo } from "./openGroups";
+import { GroupLogo } from "../community/OpenGroups";
+import BrandIcon from "../community/BrandIcon";
+import { AboutEditor, AboutView, aboutExample } from "../community/AboutEditor";
+import { MONEY_FEATURES, clockTime, featureOn, meetingEnd, meetingsFor, myTeamIdsIn, spaceKind } from "./features";
+
+interface Props {
+    business: BusinessData;
+    tier: BusinessTier | null;
+    update: (change: (current: BusinessData) => BusinessData) => void;
+}
+
+const myUid = () => auth.currentUser?.uid ?? null;
+
+const myTeamIds = (business: BusinessData) => myTeamIdsIn(business, myUid());
+
+function longDate(date: string): string {
+    return parseCalendarDate(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+// ── Company or group ─────────────────────────────────────────────────────
+export function SpaceSettings({ business, tier, update }: Props) {
+    // 2026-12-11: "Turn this group into a business" asks once, inline.
+    const [asking, setAsking] = useState(false);
+    const canChange = business.ownerUid === myUid() || business.solo || tier?.rank === 1;
+    if (!canChange) return null;
+    const kind = spaceKind(business);
+
+    function setKind(next: SpaceKind) {
+        update((current) => ({
+            ...current,
+            kind: next,
+            // A fresh choice starts from that kind's own defaults.
+            features: {},
+            // 2026-12-10: in a group everyone can see who's in it.
+            tiers: next === "group"
+                ? current.tiers.map((t) => (t.access.team ? t : { ...t, access: { ...t.access, team: "view" } }))
+                : current.tiers,
+        }));
+    }
+
+    function setFeature(feature: MoneyFeature, on: boolean) {
+        update((current) => ({ ...current, features: { ...(current.features ?? {}), [feature]: on } }));
+    }
+
+    return (
+        <section className="glass-panel business-panel">
+            <h2>What this is for</h2>
+            <p className="business-muted">
+                A group gives you the people side: members, small teams and meetings on a shared calendar.
+                A business adds Payroll, Bills, Budget and Invoices. You can also turn single pages on or off below.
+            </p>
+            <div className="space-features">
+                {MONEY_FEATURES.map((feature) => (
+                    <label key={feature.id} className="business-check">
+                        <input
+                            type="checkbox"
+                            checked={featureOn(business, feature.id)}
+                            onChange={(event) => setFeature(feature.id, event.target.checked)}
+                        />
+                        {feature.label}
+                    </label>
+                ))}
+            </div>
+            {/* 2026-12-11 (Shaq): a group can become a business and back.
+                Not one click: it says what will happen and asks first. */}
+            <div className="space-grow">
+                <p className="business-muted" style={{ margin: 0 }}>
+                    This is {kind === "group" ? "a group" : "a business"}.
+                </p>
+                {asking ? (
+                    <div className="space-grow__ask" role="alertdialog" aria-label="Are you sure?">
+                        <strong>Are you sure?</strong>
+                        {kind === "group" ? (
+                            <p>
+                                Turning this group into a business turns on Payroll, Bills, Budget and Invoices.
+                                Members, small teams, meetings and tiers all stay as they are.
+                                You can turn it back into a group any time.
+                            </p>
+                        ) : (
+                            <p>
+                                Turning this business into a group hides Payroll, Bills, Budget and Invoices.
+                                Nothing is deleted: every pay record, bill, budget line and invoice is kept for the owner,
+                                and comes back if you turn it into a business again. Members, small teams, meetings and
+                                tiers stay, and everyone can see who is in the group.
+                            </p>
+                        )}
+                        <div className="space-grow__buttons">
+                            <button
+                                type="button"
+                                className="btn-primary"
+                                onClick={() => { setKind(kind === "group" ? "company" : "group"); setAsking(false); }}
+                            >
+                                Yes, turn it into a {kind === "group" ? "business" : "group"}
+                            </button>
+                            <button type="button" onClick={() => setAsking(false)}>Cancel</button>
+                        </div>
+                    </div>
+                ) : (
+                    <button type="button" onClick={() => setAsking(true)}>
+                        {kind === "group" ? "Turn this group into a business" : "Turn this business into a group"}
+                    </button>
+                )}
+            </div>
+        </section>
+    );
+}
+
+// ── Meetings ─────────────────────────────────────────────────────────────
+const BLANK = (): Omit<Meeting, "id" | "createdBy"> => ({
+    title: "",
+    date: createCalendarDate(new Date()),
+    start: "18:00",
+    minutes: 60,
+    teamId: null,
+    where: "",
+    notes: "",
+});
+
+export function MeetingsPanel({ business, tier, update }: Props) {
+    const [draft, setDraft] = useState<ReturnType<typeof BLANK> | null>(null);
+    const [editing, setEditing] = useState<string | null>(null);
+    const uid = myUid();
+    const today = createCalendarDate(new Date());
+    const teams = business.teams ?? [];
+    const teamName = (id: string | null) => (id ? teams.find((t) => t.id === id)?.name ?? "A team" : "Everyone");
+    // 2026-12-11: owner, solo and guest see everything; others by tier rank.
+    const seesAll = business.solo || !uid || business.ownerUid === uid;
+    const myRank = seesAll ? null : tier?.rank ?? 99;
+    const upcoming = meetingsFor(business, myTeamIds(business), myRank).filter((m) => m.date >= today);
+    // "Who sees this": everyone, one team, or a tier and the tiers above it.
+    // You can't pick a tier above your own (you'd lose sight of it).
+    const tierChoices = business.tiers.filter((t) => myRank === null || t.rank >= myRank);
+    const whoLabel = (m: Meeting) => {
+        if (m.teamId) return teamName(m.teamId);
+        if (m.seenBy != null) {
+            const cut = business.tiers.find((t) => t.rank === m.seenBy);
+            const top = business.tiers.every((t) => t.rank >= (m.seenBy ?? 0));
+            return cut ? (top ? `${cut.name} only` : `${cut.name} and above`) : "Some tiers";
+        }
+        return "Everyone";
+    };
+    const whoValue = (d: ReturnType<typeof BLANK>) =>
+        d.teamId ? `team:${d.teamId}` : d.seenBy != null ? `rank:${d.seenBy}` : "all";
+    const setWho = (d: ReturnType<typeof BLANK>, value: string): ReturnType<typeof BLANK> =>
+        value.startsWith("team:") ? { ...d, teamId: value.slice(5), seenBy: null }
+            : value.startsWith("rank:") ? { ...d, teamId: null, seenBy: Number(value.slice(5)) }
+            : { ...d, teamId: null, seenBy: null };
+    // (A meeting for one team or some tiers never goes on the public page.)
+    const mayChange = (m: Meeting) =>
+        business.solo || !uid || m.createdBy === uid || business.ownerUid === uid || can(tier, "team", "edit");
+
+    function save() {
+        if (!draft || !draft.title.trim()) return;
+        if (whoValue(draft) !== "all") draft.onPublicPage = false;
+        if (editing) {
+            update((current) => ({
+                ...current,
+                meetings: (current.meetings ?? []).map((m) => (m.id === editing ? { ...m, ...draft, title: draft.title.trim() } : m)),
+            }));
+        } else {
+            const meeting: Meeting = { ...draft, title: draft.title.trim(), id: crypto.randomUUID(), createdBy: uid };
+            update((current) => ({ ...current, meetings: [...(current.meetings ?? []), meeting] }));
+        }
+        setDraft(null);
+        setEditing(null);
+    }
+
+    function cancelMeeting(id: string) {
+        update((current) => ({ ...current, meetings: (current.meetings ?? []).filter((m) => m.id !== id) }));
+    }
+
+    return (
+        <section className="glass-panel business-panel">
+            <h2>Meetings</h2>
+            <p className="business-muted">
+                Plan a meeting and everyone it's for sees it on their Calendar.
+            </p>
+
+            {upcoming.length === 0 && !draft && <p className="business-muted">No meetings coming up.</p>}
+            <ul className="business-list">
+                {upcoming.map((meeting) => (
+                    <li key={meeting.id} className="business-row meeting-row">
+                        <span className="business-row__date">{longDate(meeting.date)}</span>
+                        <span className="business-row__label">
+                            <b>{meeting.title}</b>
+                            <span className="meeting-row__meta">
+                                {clockTime(meeting.start)} to {clockTime(meetingEnd(meeting))} · {whoLabel(meeting)}
+                                {meeting.onPublicPage && business.publicProfile?.open && <> · On the public page</>}
+                                {meeting.where && <> · {/^https?:\/\//.test(meeting.where)
+                                    ? <a href={meeting.where} target="_blank" rel="noreferrer">Join link</a>
+                                    : meeting.where}</>}
+                            </span>
+                            {meeting.notes && <span className="meeting-row__notes">{meeting.notes}</span>}
+                        </span>
+                        {mayChange(meeting) && (
+                            <span className="meeting-row__actions">
+                                <button onClick={() => { setEditing(meeting.id); setDraft({ ...meeting }); }}>Change</button>
+                                <button onClick={() => cancelMeeting(meeting.id)}>Cancel it</button>
+                            </span>
+                        )}
+                    </li>
+                ))}
+            </ul>
+
+            {draft ? (
+                <div className="meeting-form">
+                    <input
+                        autoFocus
+                        placeholder="What's the meeting? (e.g. Weekly job-search check-in)"
+                        value={draft.title}
+                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+                    />
+                    <div className="meeting-form__row">
+                        <label className="business-field">Day
+                            <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
+                        </label>
+                        <label className="business-field">Starts
+                            <input type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
+                        </label>
+                        <label className="business-field">Length
+                            <select value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })}>
+                                {[15, 30, 45, 60, 90, 120].map((m) => (
+                                    <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="business-field">Who sees this
+                            <select value={whoValue(draft)} onChange={(e) => setDraft(setWho(draft, e.target.value))}>
+                                <option value="all">Everyone</option>
+                                {teams.length > 0 && (
+                                    <optgroup label="One team">
+                                        {teams.map((t) => <option key={t.id} value={`team:${t.id}`}>{t.name || "Unnamed team"}</option>)}
+                                    </optgroup>
+                                )}
+                                {tierChoices.length > 1 && (
+                                    <optgroup label="By tier">
+                                        {tierChoices.map((t, i) => (
+                                            <option key={t.id} value={`rank:${t.rank}`}>
+                                                {i === 0 && business.tiers[0]?.id === t.id ? `${t.name} only` : `${t.name} and above`}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                )}
+                            </select>
+                        </label>
+                    </div>
+                    <input
+                        placeholder="Where: a room, an address or a video-call link"
+                        value={draft.where}
+                        onChange={(e) => setDraft({ ...draft, where: e.target.value })}
+                    />
+                    {/* 2026-12-11: an open group can show a meeting on its public page. */}
+                    {business.publicProfile?.open && business.ownerUid === uid && whoValue(draft) === "all" && (
+                        <label className="business-check">
+                            <input
+                                type="checkbox"
+                                checked={!!draft.onPublicPage}
+                                onChange={(e) => setDraft({ ...draft, onPublicPage: e.target.checked })}
+                            />
+                            Show it on the public page (the title, day and time; where it is stays for members)
+                        </label>
+                    )}
+                    <textarea
+                        placeholder="Notes (agenda, what to bring)"
+                        value={draft.notes}
+                        onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                    />
+                    <div className="meeting-form__actions">
+                        <button onClick={() => { setDraft(null); setEditing(null); }}>Cancel</button>
+                        <button className="btn-primary" disabled={!draft.title.trim()} onClick={save}>
+                            {editing ? "Save meeting" : "Add meeting"}
+                        </button>
+                    </div>
+                </div>
+            ) : (
+                <button className="business-link" onClick={() => setDraft(BLANK())}>+ Plan a meeting</button>
+            )}
+        </section>
+    );
+}
+
+// ── Teams inside the group ───────────────────────────────────────────────
+export function SmallTeams({ business, tier, update }: Props) {
+    const canName = business.solo || business.ownerUid === myUid() || tier?.rank === 1;
+    const canAssign = canName || can(tier, "team", "edit");
+    const teams = business.teams ?? [];
+    const people = business.employees;
+    if (teams.length === 0 && !canName) return null;
+
+    function rename(id: string, name: string) {
+        update((current) => ({ ...current, teams: (current.teams ?? []).map((t) => (t.id === id ? { ...t, name } : t)) }));
+    }
+    function addTeam() {
+        const team: SmallTeam = { id: crypto.randomUUID(), name: "" };
+        update((current) => ({ ...current, teams: [...(current.teams ?? []), team] }));
+    }
+    function removeTeam(id: string) {
+        update((current) => ({
+            ...current,
+            teams: (current.teams ?? []).filter((t) => t.id !== id),
+            employees: current.employees.map((e) => (e.teamIds?.includes(id) ? { ...e, teamIds: e.teamIds.filter((x) => x !== id) } : e)),
+            meetings: (current.meetings ?? []).map((m) => (m.teamId === id ? { ...m, teamId: null } : m)),
+        }));
+    }
+    function setIn(teamId: string, personId: string, inTeam: boolean) {
+        update((current) => ({
+            ...current,
+            employees: current.employees.map((e) => {
+                if (e.id !== personId) return e;
+                const now = new Set(e.teamIds ?? []);
+                if (inTeam) now.add(teamId); else now.delete(teamId);
+                return { ...e, teamIds: [...now] };
+            }),
+        }));
+    }
+
+    return (
+        <section className="glass-panel business-panel">
+            <h2>Teams</h2>
+            <p className="business-muted">
+                Smaller teams inside this {spaceKind(business) === "group" ? "group" : "business"}, for example
+                "Interview practice" or "Resume reviews". A meeting can be for everyone or for one team.
+            </p>
+            <div className="small-teams">
+                {teams.map((team) => {
+                    const members = people.filter((p) => p.teamIds?.includes(team.id));
+                    const others = people.filter((p) => !p.teamIds?.includes(team.id));
+                    return (
+                        <div key={team.id} className="small-team">
+                            <div className="small-team__head">
+                                {canName ? (
+                                    <input
+                                        className="small-team__name"
+                                        placeholder="Team name"
+                                        value={team.name}
+                                        onChange={(e) => rename(team.id, e.target.value)}
+                                    />
+                                ) : (
+                                    <b>{team.name || "Unnamed team"}</b>
+                                )}
+                                <span className="business-muted">{members.length} {members.length === 1 ? "person" : "people"}</span>
+                                {canName && <button onClick={() => removeTeam(team.id)}>Remove team</button>}
+                            </div>
+                            <div className="small-team__people">
+                                {members.map((person) => (
+                                    <span key={person.id} className="business-chip">
+                                        {person.name || person.email || "Unnamed"}
+                                        {canAssign && (
+                                            <button
+                                                type="button"
+                                                className="small-team__out"
+                                                aria-label={`Take ${person.name || "them"} out of ${team.name || "this team"}`}
+                                                onClick={() => setIn(team.id, person.id, false)}
+                                            >×</button>
+                                        )}
+                                    </span>
+                                ))}
+                                {canAssign && others.length > 0 && (
+                                    <select
+                                        value=""
+                                        aria-label="Add someone to this team"
+                                        onChange={(e) => e.target.value && setIn(team.id, e.target.value, true)}
+                                    >
+                                        <option value="">+ Add someone</option>
+                                        {others.map((p) => <option key={p.id} value={p.id}>{p.name || p.email || "Unnamed"}</option>)}
+                                    </select>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+            {canName && <button className="business-link" onClick={addTeam}>+ New team</button>}
+        </section>
+    );
+}
+
+// ── The public page (2026-12-11, Shaq) ───────────────────────────────────
+// Open groups: a page anyone can find in Community > Open groups, and
+// join from, at the lowest tier. Only the owner sets it up. Edits are
+// kept in a draft until Save, so the public page doesn't change on every
+// keystroke; opening and closing ask first.
+export function PublicPagePanel({ business, update }: Props) {
+    const uid = myUid();
+    const saved = business.publicProfile ?? null;
+    const [draft, setDraft] = useState<PublicProfile | null>(null);
+    const [asking, setAsking] = useState(false);
+    const [preview, setPreview] = useState(false);
+    const [logoError, setLogoError] = useState("");
+    const fileInput = useRef<HTMLInputElement>(null);
+    if (!uid || business.ownerUid !== uid) {
+        // Solo (not online yet) or a guest: explain, owner only.
+        if (business.solo) {
+            return (
+                <section className="glass-panel business-panel">
+                    <h2>Public page</h2>
+                    <p className="business-muted">
+                        An open group has a public page anyone can find and join from. It needs the group online first:
+                        on the Team page, make it a team, then come back here.
+                    </p>
+                </section>
+            );
+        }
+        return null;
+    }
+    const kindWord = spaceKind(business) === "group" ? "group" : "business";
+    const safeTiers = business.tiers.filter(safeJoinTier).sort((a, b) => b.rank - a.rank);
+    const editing = draft ?? saved;
+    const dirty = !!draft && JSON.stringify(draft) !== JSON.stringify(saved);
+
+    function start(): PublicProfile {
+        const base = draft ?? saved ?? blankProfile(business);
+        // The join tier must still be one that can't see money.
+        return safeTiers.some((t) => t.id === base.joinTierId) ? base : { ...base, joinTierId: safeTiers[0]?.id ?? base.joinTierId };
+    }
+    const change = (patch: Partial<PublicProfile>) => setDraft({ ...start(), ...patch });
+
+    function save(next: PublicProfile) {
+        update((current) => ({ ...current, publicProfile: next }));
+        setDraft(null);
+    }
+
+    async function pickLogo(file: File | undefined) {
+        if (!file) return;
+        setLogoError("");
+        try {
+            change({ logo: await shrinkLogo(file) });
+        } catch (err) {
+            setLogoError(err instanceof Error ? err.message : "Couldn't use that picture.");
+        }
+    }
+
+    function unblock(personUid: string) {
+        update((current) => ({ ...current, blocked: (current.blocked ?? []).filter((p) => p.uid !== personUid) }));
+    }
+
+    if (!editing) {
+        return (
+            <section className="glass-panel business-panel">
+                <h2>Public page</h2>
+                <p className="business-muted">
+                    Give this {kindWord} a public page in Community › Open groups: a logo, what it's about and a few links.
+                    You choose when it's open for anyone to join.
+                </p>
+                <button type="button" onClick={() => setDraft(start())}>Set up a public page</button>
+            </section>
+        );
+    }
+
+    const isOpen = saved?.open ?? false;
+    const joinTier = business.tiers.find((t) => t.id === editing.joinTierId);
+
+    return (
+        <section className="glass-panel business-panel public-page">
+            <h2>Public page</h2>
+            <p className="business-muted">
+                {isOpen
+                    ? <>Open: anyone can find this {kindWord} in <Link to={`/community/groups/${business.id}`}>Open groups</Link> and join as {joinTier?.name ?? "the lowest tier"}.</>
+                    : <>Closed: nobody can see or join it yet. Fill it in, save, then open it.</>}
+            </p>
+
+            <div className="public-page__logo">
+                <GroupLogo name={business.name} logo={editing.logo} color={business.color} size={120} />
+                <div>
+                    <button type="button" className="business-link public-page__file" onClick={() => fileInput.current?.click()}>
+                        {editing.logo ? "Change the logo" : "Add a logo"}
+                    </button>
+                    <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => { void pickLogo(e.target.files?.[0]); e.target.value = ""; }} />
+                    {editing.logo && <button type="button" className="business-link" onClick={() => change({ logo: null })}>Remove it</button>}
+                    <p className="business-muted">Any picture works (PNG, JPG, WebP). It's made smaller on your device so the page loads fast.</p>
+                    {logoError && <p className="business-sync--error">{logoError}</p>}
+                </div>
+            </div>
+
+            <div className="meeting-form__row">
+                <label className="business-field">Field
+                    <input value={editing.field} maxLength={40} placeholder="e.g. Job seekers" onChange={(e) => change({ field: e.target.value })} />
+                </label>
+                <label className="business-field" style={{ flex: 2 }}>Tagline
+                    <input value={editing.tagline} maxLength={120} placeholder="One line about what you do together" onChange={(e) => change({ tagline: e.target.value })} />
+                </label>
+            </div>
+
+            <div className="public-page__about">
+                <div className="public-page__about-head">
+                    <b>About</b>
+                    <button type="button" className="business-link" onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</button>
+                </div>
+                {preview
+                    ? <div className="about-preview"><AboutView text={editing.about} spans={editing.aboutSpans} /></div>
+                    : <AboutEditor text={editing.about} spans={editing.aboutSpans} onChange={(about, aboutSpans) => change({ about, aboutSpans })} />}
+                <p className="business-muted">
+                    Write it like a notebook page: highlight words and right-click to make them bold, bigger or underlined.
+                    Tell people who it's for, what you do together, when you meet and how to take part.
+                </p>
+                {!editing.about.trim() && !preview && (
+                    <button type="button" className="business-link" onClick={() => { const ex = aboutExample(); change({ about: ex.text, aboutSpans: ex.spans }); }}>
+                        Start from an example
+                    </button>
+                )}
+            </div>
+
+            <div>
+                <b>Links</b>
+                <ul className="business-list">
+                    {editing.links.map((link, i) => (
+                        <li key={i} className="public-page__link">
+                            <BrandIcon kind={linkKind(link.url)} size={22} />
+                            <input value={link.label} maxLength={40} placeholder="Name shown (e.g. Our WhatsApp)"
+                                onChange={(e) => change({ links: editing.links.map((l, j) => (j === i ? { ...l, label: e.target.value } : l)) })} />
+                            <input value={link.url} placeholder="https://…"
+                                onChange={(e) => change({ links: editing.links.map((l, j) => (j === i ? { ...l, url: e.target.value } : l)) })} />
+                            <button type="button" aria-label="Remove link" onClick={() => change({ links: editing.links.filter((_, j) => j !== i) })}>×</button>
+                        </li>
+                    ))}
+                </ul>
+                {editing.links.length < 6 && (
+                    <button type="button" className="business-link" onClick={() => change({ links: [...editing.links, { label: "", url: "" }] })}>+ Add a link</button>
+                )}
+            </div>
+
+            <label className="business-field">New people join as
+                <select value={editing.joinTierId} onChange={(e) => change({ joinTierId: e.target.value })}>
+                    {safeTiers.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+            </label>
+            <p className="business-muted" style={{ marginTop: -6 }}>Only tiers that can't see money or change the team are listed.</p>
+
+            <div className="meeting-form__actions">
+                {dirty && <button type="button" onClick={() => setDraft(null)}>Undo changes</button>}
+                <button type="button" className="btn-primary" disabled={!dirty || safeTiers.length === 0} onClick={() => save(start())}>
+                    Save the public page
+                </button>
+            </div>
+
+            {/* Open / close: says what it does and asks first. */}
+            <div className="space-grow">
+                {asking ? (
+                    <div className="space-grow__ask" role="alertdialog" aria-label="Are you sure?">
+                        <strong>Are you sure?</strong>
+                        {isOpen ? (
+                            <p>
+                                Closing takes the page out of Open groups and stops new people joining.
+                                Everyone already in stays in. You can open it again any time.
+                            </p>
+                        ) : (
+                            <p>
+                                Opening lists this {kindWord} in Open groups: anyone can read the public page, even without an account,
+                                and anyone signed in can join right away as {joinTier?.name ?? "the lowest tier"}. They see the members,
+                                small teams and meetings for everyone, never the money pages. You can remove anyone, and close it again any time.
+                            </p>
+                        )}
+                        <div className="space-grow__buttons">
+                            <button type="button" className="btn-primary" onClick={() => { save({ ...start(), open: !isOpen }); setAsking(false); }}>
+                                {isOpen ? "Yes, close it" : "Yes, open it"}
+                            </button>
+                            <button type="button" onClick={() => setAsking(false)}>Cancel</button>
+                        </div>
+                    </div>
+                ) : (
+                    <button type="button" disabled={safeTiers.length === 0} onClick={() => setAsking(true)}>
+                        {isOpen ? "Close the public page" : `Open this ${kindWord} to everyone`}
+                    </button>
+                )}
+                {safeTiers.length === 0 && (
+                    <p className="business-muted">Every tier can see money. Add a tier without money access on the Team page first.</p>
+                )}
+            </div>
+
+            {(business.blocked ?? []).length > 0 && (
+                <div>
+                    <b>Removed people</b>
+                    <p className="business-muted">They can't join again by themselves.</p>
+                    <ul className="business-list">
+                        {(business.blocked ?? []).map((p) => (
+                            <li key={p.uid} className="business-row public-page__removed">
+                                <span className="business-row__label">{p.name || "Someone"}</span>
+                                <button type="button" onClick={() => unblock(p.uid)}>Let back in</button>
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
+        </section>
+    );
+}

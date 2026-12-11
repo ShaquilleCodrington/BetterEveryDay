@@ -924,3 +924,34 @@
 .business-solo { border-style: dashed; }
 .business-solo__row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .business-solo__row input { flex: 1 1 220px; width: auto; }
+
+/* ── Groups: company or group, meetings, teams inside (2026-12-10) ───── */
+.space-kind { align-self: flex-start; }
+.space-features { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-lg); }
+
+.meeting-row { grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) auto; align-items: start; }
+.meeting-row__meta, .meeting-row__notes { display: block; flex-basis: 100%; font-size: var(--font-size-sm); color: var(--text-muted); }
+.meeting-row__notes { white-space: pre-wrap; }
+.meeting-row__actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); justify-content: flex-end; }
+.meeting-form { display: flex; flex-direction: column; gap: var(--space-sm); }
+.meeting-form__row { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.meeting-form__row .business-field { flex: 1 1 130px; min-width: 0; }
+.meeting-form textarea { min-height: 70px; resize: vertical; }
+.meeting-form__actions { display: flex; justify-content: flex-end; gap: var(--space-sm); flex-wrap: wrap; }
+
+.small-teams { display: flex; flex-direction: column; gap: var(--space-sm); }
+.small-team { padding: var(--space-sm); border: 1px solid var(--border-panel); border-radius: 10px; display: flex; flex-direction: column; gap: var(--space-xs); }
+.small-team__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.small-team__name { flex: 1 1 200px; min-width: 0; font-weight: 600; }
+.small-team__people { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.small-team__out { padding: 0 6px; margin-left: 4px; border: none; background: transparent; line-height: 1; }
+.calendar-page__event--meeting { font-weight: 600; }
+.space-features .business-check { white-space: nowrap; }
+.space-features .business-check input { width: auto; flex: none; margin: 0; }
+.small-team__people select { width: auto; max-width: 100%; flex: 0 1 auto; }
+/* 2026-12-11: turn a group into a business. */
+.space-grow { margin-top: 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.space-grow p { margin: 0; }
+.space-grow__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.space-grow__ask { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border-panel-hover); border-radius: 10px; max-width: 70ch; }
+.space-grow__ask p { margin: 0; }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { getPageHelp } from "../Data/pageHelpContent";
@@ -14,6 +14,8 @@ import Tooltip from "./Tooltip";
 export default function ContextHelpButton() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  // 2026-12-11: a new page closes the old page's help.
+  useEffect(() => setOpen(false), [location.pathname]);
 
   const entry = getPageHelp(location.pathname);
   const onHelpPage = location.pathname.toLowerCase().replace(/\/+$/, "") === "/help";

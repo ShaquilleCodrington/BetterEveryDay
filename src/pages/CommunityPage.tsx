@@ -18,9 +18,12 @@
 
 // 2026-11-30: lazy, Suspense and useSearchParams for the graph view.
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, NavLink, Navigate, useLocation, useSearchParams } from "react-router-dom";
 
 import FeedbackPage from "./FeedbackPage";
+// 2026-12-10
+import ShowcaseSection from "../Features/community/ShowcaseSection";
+import OpenGroupsSection from "../Features/community/OpenGroups";
 // 2026-11-29
 import PageReader from "../Features/notes/editor/PageReader";
 import NodeMark, { ColorDot } from "../Features/notes/editor/NodeMark";
@@ -309,6 +312,10 @@ function CommunityReader({ pageId, userId }: { pageId: string; userId: string })
 // 2026-11-29
 // The Community sections, in the order they're shown.
 const SECTIONS = [
+    // 2026-12-10: the BetterEveryDay tour (Features/community/showcase.ts).
+    { label: "BetterEveryDay", path: "/community/bettereveryday" },
+    // 2026-12-11: groups anyone can join (Features/community/OpenGroups.tsx).
+    { label: "Open groups", path: "/community/groups" },
     { label: "Feedback Board", path: "/community" },
     { label: "Knowledge Nodes", path: "/community/nodes" },
 ];
@@ -386,10 +393,12 @@ function NodeSection({ section, trail, userId }: {
 
 // 2026-11-29
 export default function CommunityPage({ userId }: CommunityPageProps) {
+    // 2026-12-10: read from the address, because the tour has its
+    // own route (open to visitors) that has no "*" part.
     const [section = "", ...trail] =
-        (useParams()["*"] ?? "").split("/").filter(Boolean);
+        useLocation().pathname.replace(/^\/community\/?/, "").split("/").filter(Boolean);
 
-    if (section !== "" && section !== "nodes" && section !== "pages") {
+    if (section !== "" && section !== "nodes" && section !== "pages" && section !== "bettereveryday" && section !== "groups") {
         return <Navigate to="/community" replace />;
     }
 
@@ -412,7 +421,11 @@ export default function CommunityPage({ userId }: CommunityPageProps) {
             </nav>
 
             <div style={{ flex: 1, minHeight: 0 }}>
-                {section !== ""
+                {section === "bettereveryday"
+                    ? <ShowcaseSection slug={trail[0]} userId={userId} />
+                    : section === "groups"
+                    ? <OpenGroupsSection groupId={trail[0]} />
+                    : section !== ""
                     ? <NodeSection section={section} trail={trail} userId={userId} />
                     : <FeedbackPage userId={userId} />}
             </div>

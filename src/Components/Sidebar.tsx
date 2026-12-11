@@ -10,6 +10,7 @@ import { useLayoutEffect } from "react";
 // 2026-12-03: icons-only Sidebar button sizing.
 // 2026-12-08: Personal / Student / Business.
 import { homeForMode, pagesForMode, useWorkspaceMode, WORKSPACE_MODES } from "../Data/workspaceMode";
+import { useBusiness } from "../Features/business/businessStorage";
 // CHANGED: added props so the parent (MainLayout) can control collapsed state
 
 type SidebarState = "closed" | "collapsed" | "open";
@@ -23,6 +24,8 @@ interface SidebarProps {
 export default function Sidebar({ state, onToggle }: SidebarProps) {
   // 2026-12-08: which side of your life you're working in.
   const [mode, setMode] = useWorkspaceMode();
+  // 2026-12-10: a group hides the money pages it doesn't use.
+  const { business } = useBusiness();
 
   // 2026-12-04: the toolbar's height, as --toolbar-height, so the line
   // under the logo sits level with the toolbar's line (Css/layout.css).
@@ -87,7 +90,7 @@ export default function Sidebar({ state, onToggle }: SidebarProps) {
           swaps Dashboard and Task List for its own pages and has no
           Research; Personal never shows invoices. */}
       <nav className="sidebar-nav">
-        {pagesForMode(mode).map((page) => {
+        {pagesForMode(mode, business).map((page) => {
           const Icon = page.icon;
           const content = (
             <>

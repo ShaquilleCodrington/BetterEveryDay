@@ -12,6 +12,7 @@ import type { Task } from "./tasks";
 
 {/* Storage Key */}
 const STORAGE_KEY = "tasks";
+export const TASKS_STORAGE_KEY = STORAGE_KEY;
 
 //Repairs older Tasks so every Task has an explicit
 //userId field.
@@ -99,9 +100,23 @@ export function loadTasks(): Task[] {
 
 {/* Saves task */}
 
+// 2026-12-11: notebook and journey pages keep their own copy of the
+// tasks. When anything saves a different list, this tells the rest of
+// the app (App.tsx re-reads), so a task made on a page shows on the
+// Calendar and Task List straight away and is never saved over.
+export const TASKS_CHANGED_EVENT = "bettereveryday:tasks-changed";
+
 export function saveTasks(tasks: Task[]): void 
 {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    const text = JSON.stringify(tasks);
+
+    if (localStorage.getItem(STORAGE_KEY) === text)
+    {
+        return;
+    }
+
+    localStorage.setItem(STORAGE_KEY, text);
+    window.dispatchEvent(new Event(TASKS_CHANGED_EVENT));
 }
 
 

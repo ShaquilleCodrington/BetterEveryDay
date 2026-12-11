@@ -37,6 +37,20 @@ service cloud.firestore {
       return ('email' in request.auth.token) && request.auth.token.email_verified == true
         ? request.auth.token.email.lower() : '';
     }
+    // 2026-12-11: open groups. The public page names the tier people join at.
+    function publicPath(b) { return /databases/$(database)/documents/publicGroups/$(b); }
+    function openToJoin(b, tierId) {
+      return exists(publicPath(b)) && get(publicPath(b)).data.open == true
+        && get(publicPath(b)).data.joinTierId == tierId
+        && joinTierIsSafe(biz(b).tiers[tierId])
+        && !exists(/databases/$(database)/documents/businesses/$(b)/blocked/$(request.auth.uid));
+    }
+    // A tier anyone may join at by themselves can't see money or change the team.
+    function joinTierIsSafe(t) {
+      return level(t.access.get('payroll', 'none')) < 2 && level(t.access.get('bills', 'none')) < 2
+        && level(t.access.get('budget', 'none')) < 2 && level(t.access.get('invoices', 'none')) < 2
+        && level(t.access.get('team', 'none')) < 3;
+    }
     function inviteIsMine(inv) {
       return signedIn() && (inv.uid == request.auth.uid || (inv.email != null && inv.email == myEmail()));
     }
@@ -61,6 +75,11 @@ service cloud.firestore {
               && exists(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey))
               && inviteIsMine(get(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey)).data)
               && get(/databases/$(database)/documents/businesses/$(b)/invites/$(request.resource.data.inviteKey)).data.tierId == request.resource.data.tierId)
+          // 2026-12-11: or joining an open group, at its join tier, with
+          // their own team record (employee id = their uid).
+          || (request.resource.data.openJoin == true
+              && request.resource.data.employeeId == uid
+              && openToJoin(b, request.resource.data.tierId))
         );
         // Moving or removing someone: team edit, and only people in tiers below yours.
         allow update: if isOwner(b) || (allows(b, 'team', 'edit')
@@ -72,7 +91,18 @@ service cloud.firestore {
 
       match /employees/{e} {
         allow read: if allows(b, 'team', 'view') || allows(b, 'payroll', 'view');
-        allow create, delete: if allows(b, 'team', 'edit');
+        allow create: if allows(b, 'team', 'edit')
+          // 2026-12-11: joining an open group: your own record, made in the
+          // same write as your membership, at the same tier, off payroll.
+          || (signedIn() && e == request.auth.uid
+              && !exists(memberPath(b, request.auth.uid))
+              && getAfter(memberPath(b, request.auth.uid)).data.openJoin == true
+              && request.resource.data.keys().hasOnly(['name', 'email', 'uid', 'tierId', 'onPayroll', 'teamIds'])
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.onPayroll == false
+              && request.resource.data.teamIds == []
+              && request.resource.data.tierId == getAfter(memberPath(b, request.auth.uid)).data.tierId);
+        allow delete: if allows(b, 'team', 'edit');
         allow update: if allows(b, 'team', 'edit')
           // Joining: the invitee puts their own uid on their employee record, nothing else.
           || (signedIn()
@@ -111,6 +141,29 @@ service cloud.firestore {
         allow read, delete: if allows(b, 'budget', 'edit');
       }
 
+      // 2026-12-10: meetings on the shared calendar. Everyone in the business
+      // or group reads them and may plan one as themselves; whoever planned
+      // it, the owner and team editors may change or cancel it.
+      match /meetings/{m} {
+        // 2026-12-11: maxRank = the lowest tier that sees it (999 = everyone).
+        // You read a meeting only if your tier's rank is at or above it; the
+        // owner reads all. You can't plan one your own tier couldn't see.
+        allow read: if isOwner(b) || (isMember(b) && resource.data.maxRank >= myTier(b).rank);
+        allow create: if (isMember(b) || isOwner(b)) && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.maxRank is int
+          && (isOwner(b) || request.resource.data.maxRank >= myTier(b).rank);
+        allow update: if request.resource.data.maxRank is int
+          && (isOwner(b) || request.resource.data.maxRank >= myTier(b).rank)
+          && (allows(b, 'team', 'edit') || (isMember(b) && resource.data.createdBy == request.auth.uid && request.resource.data.createdBy == request.auth.uid));
+        allow delete: if allows(b, 'team', 'edit') || (isMember(b) && resource.data.createdBy == request.auth.uid);
+      }
+
+      // 2026-12-11: people removed from an open group; they can't join
+      // again by themselves until the owner lets them back in.
+      match /blocked/{uid} {
+        allow read, write: if isOwner(b);
+      }
+
       match /invites/{k} {
         allow read: if allows(b, 'team', 'view') || inviteIsMine(resource.data);
         allow create, update: if allows(b, 'team', 'edit');
@@ -121,6 +174,27 @@ service cloud.firestore {
 
     // "Which invites are waiting for me?" across all businesses.
     // Your own member documents across businesses, so a new device can find your business.
+    // 2026-12-11: an open group's public page (Community > Open groups).
+    // Anyone can read an open one, even signed out; only the group's owner
+    // writes it. The logo is a small picture kept in the page itself.
+    match /publicGroups/{b} {
+      allow read: if resource == null || resource.data.open == true
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create, update: if isOwner(b)
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.open is bool
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.about is string && request.resource.data.about.size() <= 20000
+        && request.resource.data.get('aboutSpans', []) is list && request.resource.data.get('aboutSpans', []).size() <= 500
+        && (request.resource.data.logo == null
+            || (request.resource.data.logo is string && request.resource.data.logo.size() <= 100000
+                && request.resource.data.logo.matches('data:image/(webp|jpeg|png);base64,.*')))
+        && request.resource.data.links is list && request.resource.data.links.size() <= 6
+        && request.resource.data.joinTierId in biz(b).tiers
+        && joinTierIsSafe(biz(b).tiers[request.resource.data.joinTierId]);
+      allow delete: if isOwner(b);
+    }
+
     match /{path=**}/members/{m} {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }

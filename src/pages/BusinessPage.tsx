@@ -56,6 +56,9 @@ import { useSyncState } from "../Features/business/businessStorage";
 import { loadLogo } from "../Features/invoice/invoiceLogo";
 import { downloadInvoicePdf } from "../Features/document/exportPdf";
 import { createCalendarDate, parseCalendarDate } from "../Features/Calendar/calendar";
+import { MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings } from "../Features/business/GroupPanels";
+import { featureOn, spaceKind } from "../Features/business/features";
+import type { MoneyFeature } from "../Features/business/types";
 
 type Section = "payroll" | "bills" | "budget" | "team";
 
@@ -124,7 +127,7 @@ export default function BusinessPage() {
                     <input
                         className="business-page__name"
                         value={business.name}
-                        placeholder="Your business name"
+                        placeholder={spaceKind(business) === "group" ? "Your group's name" : "Your business name"}
                         disabled={!can(tier, "team", "edit")}
                         onChange={(event) =>
                             update((current) => ({ ...current, name: event.target.value }))
@@ -151,22 +154,49 @@ export default function BusinessPage() {
 
             {!section && (
                 <>
-                    {can(tier, "budget", "view") && (
+                    {/* 2026-12-10: a group leads with its meetings. */}
+                    {spaceKind(business) === "group" && <MeetingsPanel {...props} />}
+                    {can(tier, "budget", "view") && featureOn(business, "budget") && (
                         <section className="glass-panel business-panel">
                             <h2>This month</h2>
                             <MonthSummary business={business} invoices={getInvoices()} />
                         </section>
                     )}
                     <ComingUp {...props} />
-                    <InvoicesTab {...props} />
+                    {featureOn(business, "invoices") && <InvoicesTab {...props} />}
+                    {spaceKind(business) !== "group" && <MeetingsPanel {...props} />}
+                    <SpaceSettings {...props} />
+                    <PublicPagePanel {...props} />
                 </>
             )}
-            {section === "payroll" && <PayrollTab {...props} />}
-            {section === "bills" && <BillsTab {...props} />}
-            {section === "budget" && <BudgetTab {...props} />}
-            {section === "team" && <TeamTab {...props} />}
+            {section === "payroll" && (featureOn(business, "payroll") ? <PayrollTab {...props} /> : <SwitchedOff feature="payroll" {...props} />)}
+            {section === "bills" && (featureOn(business, "bills") ? <BillsTab {...props} /> : <SwitchedOff feature="bills" {...props} />)}
+            {section === "budget" && (featureOn(business, "budget") ? <BudgetTab {...props} /> : <SwitchedOff feature="budget" {...props} />)}
+            {section === "team" && <><TeamTab {...props} /><SmallTeams {...props} /></>}
         </div>
         </div>
+    );
+}
+
+// ── A money page that's switched off (2026-12-10) ───────────────────────────
+function SwitchedOff({ feature, business, tier, update }: TabProps & { feature: MoneyFeature }) {
+    const label = feature[0].toUpperCase() + feature.slice(1);
+    const canChange = business.solo || business.ownerUid === auth.currentUser?.uid || tier?.rank === 1;
+    return (
+        <section className="glass-panel business-panel">
+            <h2>{label} is switched off</h2>
+            <p className="business-muted">
+                This {spaceKind(business) === "group" ? "group" : "business"} doesn't use {label.toLowerCase()}.
+            </p>
+            {canChange && (
+                <button
+                    className="business-link"
+                    onClick={() => update((current) => ({ ...current, features: { ...(current.features ?? {}), [feature]: true } }))}
+                >
+                    Switch {label.toLowerCase()} on
+                </button>
+            )}
+        </section>
     );
 }
 
@@ -185,13 +215,13 @@ function MakeTeam({ business }: { business: BusinessData }) {
         <section className="glass-panel business-panel business-solo">
             <h2>Just you for now</h2>
             <p className="business-muted">
-                This business is yours alone. It's saved with your own notes and tasks and syncs between
-                your devices like they do. Everything works: bills, payroll, budget, invoices. When you
-                want other people in it, make it a team. Everything you've entered comes with it.
+                {spaceKind(business) === "group"
+                    ? "This group is just you so far. It's saved with your own notes and tasks. When you want people in it, make it a team, then invite them by @username or email. Everything you've set up comes with it."
+                    : "This business is yours alone. It's saved with your own notes and tasks and syncs between your devices like they do. Everything works: bills, payroll, budget, invoices. When you want other people in it, make it a team. Everything you've entered comes with it."}
             </p>
             {signedIn ? (
                 <div className="business-solo__row">
-                    <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Business name" aria-label="Business name" />
+                    <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Name" aria-label="Name" />
                     <button
                         className="btn-primary"
                         disabled={state === "working"}
@@ -215,9 +245,12 @@ function MakeTeam({ business }: { business: BusinessData }) {
 function ComingUp({ business, tier }: TabProps) {
     const invoices = useState(getInvoices)[0];
     // Only what your tier may see: no pay dates without payroll access.
+    // 2026-12-10: and only from the money pages that are switched on.
+    const FEATURE_OF = { payroll: "payroll", bill: "bills", invoice: "invoices", income: "budget" } as const;
     const items = paymentsBetween(business, invoices, today(), daysFromToday(30)).filter((item) =>
-        canSeePayment(tier, item.kind)
+        canSeePayment(tier, item.kind) && featureOn(business, FEATURE_OF[item.kind])
     );
+    if (!featureOn(business, "payroll") && !featureOn(business, "bills") && !featureOn(business, "invoices")) return null;
     if (!canSeePayment(tier, "payroll") && !canSeePayment(tier, "bill") && !canSeePayment(tier, "invoice")) {
         return null;
     }
@@ -1207,10 +1240,18 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
     }
 
     function removePerson(id: string) {
-        updateBusiness((current) => ({
-            ...current,
-            employees: current.employees.filter((employee) => employee.id !== id),
-        }));
+        updateBusiness((current) => {
+            const gone = current.employees.find((employee) => employee.id === id);
+            // 2026-12-11: removed from an open group = can't join again by
+            // themselves (the owner can let them back in on the Hub).
+            const block = current.publicProfile?.open && gone?.uid && gone.uid !== current.ownerUid
+                && !(current.blocked ?? []).some((p) => p.uid === gone.uid);
+            return {
+                ...current,
+                employees: current.employees.filter((employee) => employee.id !== id),
+                ...(block && gone?.uid ? { blocked: [...(current.blocked ?? []), { uid: gone.uid, name: gone.name }] } : {}),
+            };
+        });
         setPersonOpen(null);
     }
 
@@ -1253,7 +1294,7 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
                                             onChange={(event) => changeTier(item.id, { name: event.target.value })}
                                         />
                                     )}
-                                    {BUSINESS_AREAS.map((area) => (
+                                    {BUSINESS_AREAS.filter((area) => area.id === "team" || featureOn(business, area.id)).map((area) => (
                                         <div key={area.id} className="team-tier-settings__row">
                                             <span>{area.label}</span>
                                             <div className="team-segment" role="radiogroup" aria-label={area.label}>

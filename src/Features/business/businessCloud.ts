@@ -45,8 +45,9 @@ import {
 import { auth, database } from "../../Services/firebase/config";
 import { can } from "./roles";
 import type { BusinessTier } from "./roles";
-import type { Bill, BusinessData, Employee } from "./types";
+import type { Bill, BusinessData, Employee, Meeting } from "./types";
 import type { InvoiceData } from "../invoice/types";
+import { readOwnPublicParts, writePublicParts } from "./openGroups";
 
 const businessRef = (id: string) => doc(database, "businesses", id);
 const part = (id: string, name: string) => collection(database, "businesses", id, name);
@@ -78,6 +79,29 @@ async function readPart<T>(load: () => Promise<T>, empty: T): Promise<T> {
     }
 }
 
+// ── Meetings by tier (2026-12-11) ───────────────────────────────────────
+// Stored with maxRank: the lowest tier (highest number) that sees it.
+// EVERYONE_RANK = everyone. The owner reads all of them.
+const EVERYONE_RANK = 999;
+
+async function myRankIn(id: string, data: { ownerUid?: string; tiers?: StoredTiers }): Promise<number | null> {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return EVERYONE_RANK;
+    if (data.ownerUid === uid) return null;
+    const member = await getDoc(doc(database, "businesses", id, "members", uid));
+    const tierId = member.exists() ? (member.data().tierId as string) : "";
+    return data.tiers?.[tierId]?.rank ?? EVERYONE_RANK;
+}
+
+function meetingsQuery(id: string, rank: number | null) {
+    return rank === null ? part(id, "meetings") : query(part(id, "meetings"), where("maxRank", ">=", rank));
+}
+
+function meetingFromStore(id: string, data: Record<string, unknown>): Meeting {
+    const { maxRank, ...rest } = data as { maxRank?: number } & Record<string, unknown>;
+    return { id, ...rest, seenBy: maxRank == null || maxRank >= EVERYONE_RANK ? null : maxRank } as Meeting;
+}
+
 // ── Reading ─────────────────────────────────────────────────────────────
 // Everything this person may see, put back together as one BusinessData.
 export async function pullBusiness(id: string): Promise<BusinessData | null> {
@@ -100,10 +124,30 @@ export async function pullBusiness(id: string): Promise<BusinessData | null> {
         return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Bill);
     }, []);
 
+    // 2026-12-10: meetings. 2026-12-11: only the ones your tier may see
+    // (the rules refuse a read that could include others).
+    const meetings = await readPart(async () => {
+        const rank = await myRankIn(id, data);
+        const snap = await getDocs(meetingsQuery(id, rank));
+        return snap.docs.map((d) => meetingFromStore(d.id, d.data()));
+    }, []);
+
     const plan = await readPart(async () => {
         const snap = await getDoc(doc(database, "businesses", id, "money", "plan"));
         return snap.exists() ? snap.data() : {};
     }, {} as Record<string, unknown>);
+
+    // 2026-12-11: the owner's public page and removed people (open groups).
+    const isMine = !!auth.currentUser && data.ownerUid === auth.currentUser.uid;
+    const open = isMine ? await readOwnPublicParts(id) : null;
+    if (open?.publicProfile) {
+        // New people join without the owner's app open, so the member
+        // count on the public page is brought up to date here.
+        const count = employees.filter((e) => e.uid).length;
+        if (open.memberCount !== count) {
+            void setDoc(doc(database, "publicGroups", id), { memberCount: count }, { merge: true }).catch(() => {});
+        }
+    }
 
     return {
         id,
@@ -111,6 +155,10 @@ export async function pullBusiness(id: string): Promise<BusinessData | null> {
         ownerUid: data.ownerUid ?? null,
         color: data.color,
         tiers: tiersFromStore(data.tiers),
+        kind: data.kind ?? undefined,
+        features: data.features ?? undefined,
+        teams: data.teams ?? [],
+        meetings,
         employees: employees.map((employee) => ({
             payCents: 0,
             frequency: "biweekly",
@@ -122,6 +170,7 @@ export async function pullBusiness(id: string): Promise<BusinessData | null> {
         budget: (plan.budget as BusinessData["budget"]) ?? [],
         cash: plan.cash as BusinessData["cash"],
         income: (plan.income as BusinessData["income"]) ?? [],
+        ...(open ? { publicProfile: open.publicProfile, blocked: open.blocked } : {}),
     };
 }
 
@@ -143,14 +192,17 @@ export async function pushBusiness(
     // The business itself: name, colour, tiers. Owner and top tier only.
     if (isOwner || tier?.rank === 1) {
         if (!before || changed(
-            [before.name, before.color, before.tiers],
-            [after.name, after.color, after.tiers]
+            [before.name, before.color, before.tiers, before.kind, before.features, before.teams],
+            [after.name, after.color, after.tiers, after.kind, after.features, after.teams]
         )) {
             batch.set(businessRef(id), {
                 name: after.name,
                 ownerUid: after.ownerUid,
                 color: after.color ?? null,
                 tiers: tiersToStore(after.tiers),
+                kind: after.kind ?? "company",
+                features: after.features ?? {},
+                teams: after.teams ?? [],
                 updatedAt: serverTimestamp(),
             }, { merge: true });
         }
@@ -204,6 +256,25 @@ export async function pushBusiness(
         for (const gone of oldBills.keys()) batch.delete(doc(part(id, "bills"), gone));
     }
 
+    // 2026-12-10: meetings. Anyone in it may plan one; the person who made
+    // it, the owner and team editors may change or cancel it (the rules
+    // check the same).
+    const canTeamEdit = isOwner || can(tier, "team", "edit");
+    const oldMeetings = new Map((before?.meetings ?? []).map((m) => [m.id, m]));
+    for (const meeting of after.meetings ?? []) {
+        const old = oldMeetings.get(meeting.id);
+        const { id: meetingId, seenBy, ...rest } = meeting;
+        const fields = { ...rest, maxRank: seenBy ?? EVERYONE_RANK };
+        const mine = meeting.createdBy === myUid;
+        if (!old ? mine : (mine || canTeamEdit) && changed(old, meeting)) {
+            batch.set(doc(part(id, "meetings"), meetingId), fields);
+        }
+        oldMeetings.delete(meeting.id);
+    }
+    for (const [gone, old] of oldMeetings) {
+        if (old.createdBy === myUid || canTeamEdit) batch.delete(doc(part(id, "meetings"), gone));
+    }
+
     // The money plan: budget lines, money on hand, monthly money in.
     // "Add only" adds budget lines through addBudgetLine below instead,
     // because the plan is one document they can't read.
@@ -219,6 +290,9 @@ export async function pushBusiness(
             });
         }
     }
+
+    // 2026-12-11: the public page of an open group, and removed people.
+    if (isOwner) writePublicParts(batch, before, after, myUid);
 
     await batch.commit();
 }
@@ -244,6 +318,9 @@ export async function createBusinessInCloud(business: BusinessData, myUid: strin
         ownerUid: myUid,
         color: owned.color ?? null,
         tiers: tiersToStore(owned.tiers),
+        kind: owned.kind ?? "company",
+        features: owned.features ?? {},
+        teams: owned.teams ?? [],
         updatedAt: serverTimestamp(),
     });
     batch.set(doc(part(business.id, "members"), myUid), {
@@ -385,7 +462,16 @@ export function watchBusiness(businessId: string, onRemoteChange: () => void): (
     listen(businessRef(businessId));
     listen(doc(database, "businesses", businessId, "money", "plan"));
     for (const name of ["employees", "payroll", "bills", "invoices", "members", "budgetRequests"]) listen(part(businessId, name));
-    return () => stops.forEach((stop) => stop());
+    // 2026-12-11: meetings by tier, so the listen matches what the rules allow.
+    let stopped = false;
+    void getDoc(businessRef(businessId)).then(async (core) => {
+        if (stopped || !core.exists()) return;
+        const rank = await myRankIn(businessId, core.data());
+        if (stopped) return;
+        const h = handle();
+        stops.push(onSnapshot(meetingsQuery(businessId, rank), h.next, h.error));
+    }).catch(() => { /* offline or not allowed */ });
+    return () => { stopped = true; stops.forEach((stop) => stop()); };
 }
 
 // Usernames and finding people moved to Data/personStorage.ts (2026-12-09).

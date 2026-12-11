@@ -688,3 +688,26 @@
   border-left: 3px solid var(--business-color);
   font-variant-numeric: tabular-nums;
 }
+
+/* 2026-12-11: task cards on a page can be filled in right on the card.
+   The fields look like the chip text until you point at them. */
+.task-chip--edit { gap: 6px; }
+.task-chip__field {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 1px 4px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.task-chip__field:hover { border-color: var(--border-input); }
+.task-chip__field:focus { border-color: var(--border-input); background: var(--bg-input, transparent); outline: none; }
+.task-chip__field--title { max-width: 40ch; }
+.task-chip__field::placeholder { color: var(--text-faint); }
+select.task-chip__field { cursor: pointer; }
+select.task-chip__field option { color: initial; }
+.task-chip__field { user-select: text; }

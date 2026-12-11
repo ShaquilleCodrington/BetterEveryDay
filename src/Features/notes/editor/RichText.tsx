@@ -19,8 +19,9 @@
 // - Ctrl/Cmd + Z undoes, Ctrl/Cmd + Y, Ctrl/Cmd + Shift + Z or
 //   Ctrl + Shift + C redo, and formatting (bold, size, ...) now
 //   undoes too; before, only typing did.
-// - Ctrl/Cmd + V pastes with bold, italic, underline, size and font
-//   kept; Ctrl/Cmd + Shift + V pastes plain text.
+// - Ctrl/Cmd + V pastes with bold, italic and underline kept (2026-12-10:
+//   not the source's font or size, so it matches the page);
+//   Ctrl/Cmd + Shift + V pastes plain text.
 //
 // Keys kept from the text box: Enter is a new line (a new
 // list line in lists; checklists split the item), Shift +
@@ -254,8 +255,11 @@ export default function RichText({
                 const rows = plain
                     ? (pasted ?? "").replace(/\r\n?/g, "\n").split("\n").map((row) => row ? [{ text: row, format: {} }] : [])
                     : parsePastedHtml(html!);
+                // 2026-12-10 (Shaq): Ctrl/Cmd + V keeps bold, italic and
+                // underline but not the source's font or size, so pasted
+                // text matches the page.
                 const pieces = (row: typeof rows[number]) => row.map((piece) => {
-                    const format = cleanFormat(piece.format);
+                    const format = cleanFormat({ ...piece.format, font: undefined, size: undefined });
                     return Object.keys(format).length > 0
                         ? schema.text(piece.text, [schema.marks[FORMAT_MARK].create(format)])
                         : schema.text(piece.text);

@@ -12,23 +12,29 @@
 // ======================================================
 import type { ReactNode } from "react";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
-import { pageHelpContent } from "../Data/pageHelpContent";
+import { HELP_ORDER, pageHelpContent } from "../Data/pageHelpContent";
+import { useNavigate } from "react-router-dom";
+import { replayWalkthrough } from "../Components/Walkthrough";
 
 // ── Benefits shown in the About section ────────────────────────────────────
+// 2026-12-11: brought up to date with what the app does now.
 const benefits: string[] = [
-  "One app instead of many. Tasks, notes, session tracking, and a focus timer all live together, so you're not juggling separate tools for each part of your workflow.",
-  "Mood-aware organisation. Tasks and workspaces are grouped by Focused, Planning, and Recharge, so you always see the work that matches your current headspace.",
-  "Visual feedback that matches your state. The animated background shifts with your chosen mood, so the app has some atmosphere instead of a static interface.",
-  "Long-term tracking with Journey. Sessions build into a history over time, so progress on longer goals doesn't get lost between sittings.",
-  "Built to be customised. Appearance, notification sounds, and general behaviour can all be adjusted from Settings.",
+  "Everything connects. A task on a page is the same task in your Task List and on your Calendar, and nodes tie pages together across notebooks and journeys.",
+  "Long goals don't get lost. A journey keeps the purpose, the weekly rhythm and every session page in one place.",
+  "Work with people. Business mode gives a company or a group members, tiers, small teams and meetings on a shared calendar.",
+  "Mood-aware. Congruence shows the work that fits the energy you have today.",
+  "Share what you learn. Publish a page or a node to Community, and tell us what to build on the Feedback Board.",
 ];
 
 // ── Quick-nav entries ───────────────────────────────────────────────────────
-const tocEntries = [
+// 2026-12-11: one entry per page with help, in HELP_ORDER, plus
+// the overview and tips.
+const tocEntries: { id: string; icon: ReactNode; label: string }[] = [
   { id: "overview", icon: "✨", label: "Overview" },
-  { id: "congruence", icon: "🧭", label: "Congruence" },
-  { id: "journey", icon: "🚀", label: "Journey" },
-  { id: "notebook", icon: "📓", label: "Notebook" },
+  ...HELP_ORDER.map((route) => {
+    const entry = pageHelpContent[route];
+    return { id: entry.anchorId, icon: entry.icon, label: entry.title };
+  }),
   { id: "tips", icon: "💡", label: "Tips & Shortcuts" },
 ];
 
@@ -39,7 +45,7 @@ function SectionHeader({
   title,
   subtitle,
 }: {
-  icon: string;
+  icon: ReactNode;
   title: string;
   subtitle: string;
 }) {
@@ -78,6 +84,7 @@ function Callout({
 // ── Page ─────────────────────────────────────────────────────────────────
 export default function HelpPage() {
   const smoothScroll = useSmoothScroll();
+  const navigate = useNavigate();
 
   // Quick-nav links keep their normal href (so middle-click / open-in-new-tab
   // still works), but on a regular click we intercept and scroll manually so
@@ -120,7 +127,7 @@ export default function HelpPage() {
       <section id="overview" className="glass-panel help-about">
         <div className="help-about-header">
           <h2 className="help-about-title">BetterEveryDay</h2>
-          <p className="help-about-tagline">A task builder that reacts to your mood.</p>
+          <p className="help-about-tagline">Plan, learn and work with people, in one place that connects.</p>
         </div>
 
         <div className="help-about-section">
@@ -132,9 +139,17 @@ export default function HelpPage() {
             how you're working, instead of one bloated app trying to do everything at once.
           </p>
           <p>
-            Tasks, notes, session tracking, and a focus timer all live under one roof, and
-            the app's look shifts with whichever mood you've chosen for the day.
+            Notes, tasks, journeys, nodes and the people you work with all live under one roof,
+            and they point at each other, so the small things you do each day add up to the
+            bigger things you're working toward.
           </p>
+        </div>
+
+        {/* 2026-12-11 */}
+        <div className="help-about-section">
+          <button type="button" onClick={() => { replayWalkthrough(); navigate("/dashboard"); }}>
+            Replay the walkthrough
+          </button>
         </div>
 
         <div className="help-about-section">
@@ -147,50 +162,17 @@ export default function HelpPage() {
         </div>
       </section>
 
-      {/* ══════════════════════════════════════════════════════════════
-          CONGRUENCE
-          ══════════════════════════════════════════════════════════════ */}
-      <section id="congruence" className="glass-panel help-section">
-        <SectionHeader
-          icon="🧭"
-          title="Congruence"
-          subtitle="Match your work to your current mindset"
-        />
-
-        <div className="help-section-body">
-          {pageHelpContent["/congruence"].body}
-        </div>
-      </section>
-
-      {/* ══════════════════════════════════════════════════════════════
-          JOURNEY
-          ══════════════════════════════════════════════════════════════ */}
-      <section id="journey" className="glass-panel help-section">
-        <SectionHeader
-          icon="🚀"
-          title="Journey"
-          subtitle="Track a project from planning through to completion"
-        />
-
-        <div className="help-section-body">
-          {pageHelpContent["/journey"].body}
-        </div>
-      </section>
-
-      {/* ══════════════════════════════════════════════════════════════
-          NOTEBOOK
-          ══════════════════════════════════════════════════════════════ */}
-      <section id="notebook" className="glass-panel help-section">
-        <SectionHeader
-          icon="📓"
-          title="Notebook"
-          subtitle="A block-based editor for notes, lists, and structure"
-        />
-
-        <div className="help-section-body">
-          {pageHelpContent["/notebook"].body}
-        </div>
-      </section>
+      {/* 2026-12-11: every page's help, from pageHelpContent (the same
+          text the ? button shows on that page). */}
+      {HELP_ORDER.map((route) => {
+        const entry = pageHelpContent[route];
+        return (
+          <section key={route} id={entry.anchorId} className="glass-panel help-section">
+            <SectionHeader icon={entry.icon} title={entry.title} subtitle={entry.subtitle} />
+            <div className="help-section-body">{entry.body}</div>
+          </section>
+        );
+      })}
 
       {/* ══════════════════════════════════════════════════════════════
           TIPS & BEST PRACTICES
@@ -219,10 +201,10 @@ export default function HelpPage() {
             </p>
           </Callout>
 
-          <Callout kind="note" title="Everything is local">
+          <Callout kind="note" title="Your work saves on this device first">
             <p>
-              Tasks, notebooks, sessions, and settings are all stored on this device. Nothing is
-              required to sync or sign in for the app's core features to work.
+              Everything saves on this device as you go, so the app works without signing in.
+              Sign in and it also syncs to your account whenever you change pages or close the app.
             </p>
           </Callout>
         </div>

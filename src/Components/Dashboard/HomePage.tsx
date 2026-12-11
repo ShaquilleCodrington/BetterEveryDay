@@ -17,7 +17,8 @@
 // ======================================================
 
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { CalendarDays, CheckCircle2, ListTodo, NotebookTabs } from "lucide-react";
+import { CalendarDays, CheckCircle2, ListTodo, NotebookTabs, Sparkles } from "lucide-react";
+import { LATEST_RELEASE } from "../../Features/community/showcase";
 import type { TaskOutletContext } from "../../Data/tasks";
 import { isTaskDone } from "../../Data/tasks";
 import { createCalendarDate, parseCalendarDate } from "../../Features/Calendar/calendar";
@@ -152,6 +153,22 @@ export default function HomePage() {
                                 </button>
                             </li>
                         ))}
+                    </ul>
+                </section>
+
+                {/* 2026-12-10: the tour and the latest changes (Features/community/showcase.ts). */}
+                <section className="glass-panel home-card home-card--wide">
+                    <h2><Sparkles size={16} aria-hidden="true" /> See what BetterEveryDay can do</h2>
+                    <p className="home-muted" style={{ margin: 0 }}>
+                        A short tour of how notebooks, tasks, journeys, nodes and groups connect, built from real pages.
+                    </p>
+                    <div className="home-tour__links">
+                        <button onClick={() => navigate("/community/bettereveryday")}>Take the tour</button>
+                        <button onClick={() => navigate("/community/bettereveryday?view=graph")}>See it as a graph</button>
+                        <button onClick={() => navigate("/community/bettereveryday/whats-new")}>What's new</button>
+                    </div>
+                    <ul className="home-tour__news">
+                        {LATEST_RELEASE.items.slice(0, 3).map((item) => <li key={item}>{item}</li>)}
                     </ul>
                 </section>
             </div>

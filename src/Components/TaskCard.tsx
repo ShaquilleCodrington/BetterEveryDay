@@ -131,7 +131,86 @@ type TaskCardProps = {
   // 2026-11-29: given on notebook and journey pages only. Takes the
   // card off the page and keeps the task.
   onRemove?: () => void;
+
+  // 2026-12-11 (Shaq): given on notebook and journey pages. The header
+  // fields become editable right on the card (title, due date, status,
+  // mood, priority), so a new blank card can be filled in as you go.
+  status?: string;
+  onFieldChange?: (patch: TaskFieldPatch) => void;
 };
+
+export type TaskFieldPatch = Partial<{
+  title: string;
+  dueDate: string;
+  status: string;
+  mood: string;
+  priority: string;
+  completed: boolean;
+  completedAt: string | null;
+}>;
+
+// Same choices as the Edit Task popup.
+const MOOD_OPTIONS = ["Focused", "Planning", "Recharge"];
+const PRIORITY_OPTIONS = ["High", "Medium", "Low"];
+const STATUS_OPTIONS = ["Not Started", "In Progress", "Past Due", "Completed"];
+
+// Keeps keys and clicks inside a field from reaching the page editor
+// (Enter making a new block, Backspace deleting one, a click opening
+// the card).
+const keepInside = {
+  onClick: (event: React.MouseEvent) => event.stopPropagation(),
+  onPointerDown: (event: React.PointerEvent) => event.stopPropagation(),
+  onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => {
+    event.stopPropagation();
+    if (event.key === "Enter" && event.currentTarget instanceof HTMLInputElement) {
+      event.currentTarget.blur();
+    }
+  },
+};
+
+// Text that saves when you leave the field (or press Enter), so the
+// task isn't rewritten on every key.
+function TitleField({ value, onSave }: { value: string; onSave: (value: string) => void }) {
+  const [draft, setDraft] = useState(value);
+  const [last, setLast] = useState(value);
+  if (value !== last) {
+    setLast(value);
+    setDraft(value);
+  }
+  return (
+    <input
+      className="task-chip__field task-chip__field--title"
+      value={draft}
+      placeholder="Name this task"
+      aria-label="Title"
+      size={Math.max(draft.length, 14)}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => { if (draft !== value) onSave(draft); }}
+      {...keepInside}
+    />
+  );
+}
+
+function SelectField({ label, value, options, onSave }: {
+  label: string;
+  value: string;
+  options: string[];
+  onSave: (value: string) => void;
+}) {
+  const list = options.includes(value) || !value ? options : [value, ...options];
+  return (
+    <select
+      className="task-chip__field"
+      aria-label={label}
+      value={value}
+      onChange={(event) => onSave(event.target.value)}
+      {...keepInside}
+    >
+      {!value && <option value="">Pick</option>}
+      {list.map((option) => <option key={option} value={option}>{option}</option>)}
+    </select>
+  );
+}
 
 export default function TaskCard({
   title,
@@ -147,6 +226,9 @@ export default function TaskCard({
   onEdit,
   // 2026-11-29
   onRemove,
+  // 2026-12-11
+  status,
+  onFieldChange,
 }: TaskCardProps) {
   const [isOpen, setIsOpen] = useState(false);
   const fieldOrder = useSyncExternalStore(subscribeToFieldOrder, getFieldOrderSnapshot);
@@ -154,7 +236,65 @@ export default function TaskCard({
 
   // Every header chip, keyed by field. The saved order decides which
   // one renders first.
-  const chips: Record<TaskCardField, ReactNode> = {
+  // 2026-12-11: editable chips for cards on a page.
+  const edit = onFieldChange;
+  const setStatus = (next: string) => {
+    const done = next === "Completed";
+    edit?.({
+      status: next,
+      completed: done,
+      completedAt: done ? new Date().toISOString() : null,
+    });
+  };
+  const editableChips: Record<TaskCardField, ReactNode> | null = edit ? {
+    dueDate: (
+      <span key="dueDate" className="task-chip task-chip--edit">
+        <strong>Due</strong>
+        <input
+          type="date"
+          className="task-chip__field"
+          aria-label="Due date"
+          value={dueDate}
+          onChange={(event) => edit({ dueDate: event.target.value })}
+          {...keepInside}
+        />
+      </span>
+    ),
+    title: (
+      <span key="title" className="task-chip task-chip--edit">
+        <strong>Title</strong>
+        <TitleField value={title} onSave={(next) => edit({ title: next })} />
+      </span>
+    ),
+    status: (
+      <span
+        key="status"
+        className={`task-chip task-chip--edit ${completed ? "task-status-done" : "task-status-active"}`}
+      >
+        <strong>Status</strong>
+        <SelectField
+          label="Status"
+          value={status ?? (completed ? "Completed" : "In Progress")}
+          options={STATUS_OPTIONS}
+          onSave={setStatus}
+        />
+      </span>
+    ),
+    mood: (
+      <span key="mood" className="task-chip task-chip--edit">
+        <strong>Mood</strong>
+        <SelectField label="Mood" value={mood} options={MOOD_OPTIONS} onSave={(next) => edit({ mood: next })} />
+      </span>
+    ),
+    priority: (
+      <span key="priority" className="task-chip task-chip--edit">
+        <strong>Priority</strong>
+        <SelectField label="Priority" value={priority} options={PRIORITY_OPTIONS} onSave={(next) => edit({ priority: next })} />
+      </span>
+    ),
+  } : null;
+
+  const chips: Record<TaskCardField, ReactNode> = editableChips ?? {
     dueDate: (
       <span key="dueDate" className="task-chip">
         <strong>Due</strong> {dueDate}

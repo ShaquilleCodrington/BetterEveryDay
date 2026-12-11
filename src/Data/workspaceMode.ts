@@ -19,6 +19,8 @@
 // ======================================================
 
 import { useEffect, useState } from "react";
+import type { BusinessData } from "../Features/business/types";
+import { hiddenPageIds, hubLabel } from "../Features/business/features";
 import type { LucideIcon } from "lucide-react";
 import {
     Briefcase, CalendarDays, FileText, ListTodo, Network, NotebookTabs,
@@ -160,13 +162,19 @@ const BUSINESS_PAGES: ModePage[] = [
     { id: "teams", label: "Teams", icon: Handshake, path: "/teams", tab: false },
 ];
 
-export function pagesForMode(mode: WorkspaceMode): ModePage[] {
-    return mode === "business" ? BUSINESS_PAGES : PERSONAL_PAGES;
+// 2026-12-10: pass the open business so money pages it has switched off
+// (a group, usually) drop out, and the hub gets the right name.
+export function pagesForMode(mode: WorkspaceMode, business?: BusinessData | null): ModePage[] {
+    if (mode !== "business") return PERSONAL_PAGES;
+    const hidden = hiddenPageIds(business);
+    return BUSINESS_PAGES
+        .filter((page) => !hidden.has(page.id))
+        .map((page) => (page.id === "business" ? { ...page, label: hubLabel(business) } : page));
 }
 
 // The folder tabs: the same pages, minus the Sidebar-only ones.
-export function tabsForMode(mode: WorkspaceMode): ModePage[] {
-    return pagesForMode(mode).filter((page) => page.tab !== false);
+export function tabsForMode(mode: WorkspaceMode, business?: BusinessData | null): ModePage[] {
+    return pagesForMode(mode, business).filter((page) => page.tab !== false);
 }
 
 // Where the toolbar's Dashboard button goes.

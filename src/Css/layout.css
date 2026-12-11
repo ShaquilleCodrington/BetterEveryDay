@@ -17,6 +17,9 @@
 .app-shell {
   display: flex;
   height: 100vh;
+  /* 2026-12-10: phones count the browser's address bar in 100vh, so the app
+     was taller than the screen and the page scrolled the toolbar away. */
+  height: 100dvh;
   width: 100vw;
   overflow: hidden;
   background: transparent;
@@ -37,6 +40,7 @@
   box-sizing: border-box;
   min-width: 0;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   transition: width 0.2s ease, padding 0.2s ease;
   position: relative;
@@ -873,6 +877,14 @@
     margin-top: calc(-1 * clamp(12px, 1.5vw, 20px));
     padding-top: 0;
     padding-bottom: 0;
+    /* 2026-12-10 (Shaq): the line runs the full width of the sidebar, edge
+       to edge, in the toolbar's colour, so it reads as one line with the
+       toolbar's. (Second value of --sidebar-padding.) */
+    margin-left: calc(-1 * clamp(8px, 1vw, 14px));
+    margin-right: calc(-1 * clamp(8px, 1vw, 14px));
+    padding-left: clamp(8px, 1vw, 14px);
+    padding-right: clamp(8px, 1vw, 14px);
+    border-bottom: 1px solid var(--border-toolbar);
 }
 
 /* ── 2026-12-08: Student/Personal or Business switch ──────────────────── */
@@ -1270,7 +1282,8 @@
   letter-spacing: 0;
   font-size: 13px;
 }
-.focus-tabs--two-rows .focus-tabs__label { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* 2026-12-10: no "Notebo..." cut-offs; the button-text fitter shrinks the words instead. */
+.focus-tabs--two-rows .focus-tabs__label { display: block; white-space: nowrap; }
 .focus-tabs__row--back {
   padding-top: 6px !important;
   padding-left: 18px !important;   /* set back a step, like a folder behind */
@@ -1328,6 +1341,89 @@
 }
 @media (max-width: 700px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
 
+/* ── BetterEveryDay tour (2026-12-10) ─────────────────────────────────────
+   Community > BetterEveryDay and its card on the Dashboard home page.
+   Existing colours only. */
+.showcase-intro { color: var(--text-muted); max-width: 70ch; margin: 12px 0 20px; }
+.showcase-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.showcase-item {
+  box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 4px;
+  padding: 12px 14px; border: 1px solid var(--border-panel); border-radius: 10px;
+  color: inherit; text-decoration: none; background: var(--bg-btn);
+}
+.showcase-item:hover { border-color: var(--border-panel-hover); background: var(--bg-btn-hover); }
+.showcase-item__title { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.showcase-item__blurb { font-size: var(--font-size-sm); color: var(--text-muted); }
+.showcase-graph { flex: 1; display: flex; flex-direction: column; min-height: 480px; }
+.showcase-crumb { color: var(--text-muted); }
+.home-tour__links { display: flex; flex-wrap: wrap; gap: 8px; }
+.home-tour__news { margin: 0; padding-left: 18px; color: var(--text-muted); font-size: var(--font-size-sm); }
+
+/* ── Open groups (2026-12-11) ─────────────────────────────────────────────
+   Community > Open groups, a group's public page, and the Public page
+   panel on the Business Hub. Existing colours only. */
+.open-search { width: 100%; max-width: 520px; box-sizing: border-box; margin-bottom: 16px; }
+.open-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.open-card {
+  position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px;
+  padding: 14px; border: 1px solid var(--border-panel); border-radius: 10px; background: var(--bg-btn); cursor: pointer;
+}
+.open-card:hover, .open-card:focus-visible { border-color: var(--border-panel-hover); background: var(--bg-btn-hover); }
+.open-card__head { display: flex; align-items: center; gap: 10px; }
+.open-card__name { font-weight: 700; color: var(--text-heading); overflow-wrap: anywhere; }
+.open-card__tagline { margin: 0; }
+.open-card__meta { margin: 0; color: var(--text-muted); font-size: var(--font-size-sm); }
+/* Hover or keyboard focus: the group's own About page, over the card. */
+.open-card__preview {
+  display: none; position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 6px);
+  max-height: 260px; overflow: hidden; padding: 12px 14px;
+  background: var(--bg-solid); border: 1px solid var(--border-panel-hover); border-radius: 10px;
+  box-shadow: var(--shadow-panel); font-size: var(--font-size-sm); pointer-events: none;
+}
+@media (hover: hover) {
+  .open-card:hover .open-card__preview, .open-card:focus-visible .open-card__preview { display: block; }
+}
+.open-chip {
+  display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--font-size-sm);
+  border: 1px solid var(--border-panel); color: var(--accent-text-btn);
+}
+.open-logo {
+  box-sizing: border-box; border-radius: 14px; object-fit: contain; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-input); border: 1px solid var(--border-panel);
+}
+.open-logo--letter { background: var(--bg-btn-primary); color: var(--text-heading); font-weight: 700; }
+.open-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: var(--font-size-sm); }
+.open-links a { color: var(--accent-text-btn); text-decoration: none; }
+.open-links a:hover { text-decoration: underline; }
+.open-about { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; color: var(--text-base); }
+.open-about a { color: var(--accent-text-btn); }
+.brand-icon { display: inline-block; vertical-align: -4px; flex-shrink: 0; color: var(--accent-text-btn); }
+.open-links a { display: inline-flex; align-items: center; gap: 5px; }
+.about-editor .rich-text-input, .about-preview {
+  box-sizing: border-box; min-height: 180px; max-height: 420px; overflow-y: auto; padding: 10px 12px;
+  border: 1px solid var(--border-input); border-radius: var(--radius-input); background: var(--bg-input);
+}
+.about-editor .rich-text-input:focus-within, .about-editor .rich-text-input:focus { border-color: var(--border-input-focus); outline: none; }
+.open-page { display: flex; flex-direction: column; gap: 14px; max-width: 860px; }
+.open-page__head { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.open-page__head h1 { margin: 0 0 4px; }
+.open-page__join { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 260px; text-align: right; }
+.open-meetings { margin: 0; padding-left: 18px; }
+.public-page { display: flex; flex-direction: column; gap: 12px; }
+.public-page__logo { display: flex; align-items: center; gap: 14px; }
+.public-page__logo p { margin: 4px 0 0; }
+.public-page__file { cursor: pointer; margin-right: 12px; }
+.public-page__about-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.public-page__removed { display: flex !important; justify-content: space-between; align-items: center; gap: 12px; }
+.public-page__removed button { width: auto; }
+.public-page__link { display: flex; align-items: center; gap: 8px; }
+.public-page__link input { flex: 1; min-width: 0; }
+@media (max-width: 600px) {
+  .open-page__join { margin-left: 0; align-items: flex-start; text-align: left; }
+  .public-page__link { flex-wrap: wrap; }
+}
+
+
 /* ── Page titles that fit (2026-12-09, Shaq) ──────────────────────────────
    FitTitle sets the font size itself (40px down to 20px); this keeps it
    inside its box and lets it wrap past the smallest size. */
@@ -1355,3 +1451,61 @@
 
 /* Static page headings: wrap instead of running out of their box. */
 h1 { overflow-wrap: anywhere; text-wrap: balance; }
+
+/* 2026-12-10 (Shaq): in light mode the Personal / Business switch lights up
+   blue in both modes, like it used to. */
+:root[data-theme="light"] .mode-switch::before {
+  background: rgba(0, 113, 227, 0.19);
+  border-color: rgba(0, 113, 227, 0.45);
+  box-shadow: 0 0 12px rgba(0, 113, 227, 0.18);
+}
+:root[data-theme="light"] .mode-switch__btn { color: rgba(0, 90, 190, 0.95); }
+:root[data-theme="light"] .mode-switch__btn--active { color: rgb(0, 60, 140); }
+
+/* 2026-12-10 (Shaq): pages that fill the screen (Notebook, Journey, My Nodes)
+   were a full screen tall *plus* the tabs, so their bottom was cut off.
+   With the tabs on top, the page is a column: the tabs take their height and
+   a full-height page gets the rest. Pages longer than the screen still grow
+   and scroll as before (a flex item never shrinks below its content). */
+.page-container:has(> .focus-tabs--inline) { display: flex; flex-direction: column; }
+.page-container > .focus-tabs--inline { flex: none; }
+.page-container > .focus-tabs--inline ~ * { flex: 1 1 auto; }
+/* Dashboard and Business pages keep their own tabs: the sheet under them
+   reaches the bottom of the screen (or further, with more content) and is
+   as wide as the tab row. */
+.dashboard-page:has(> .focus-tabs--inline) { display: flex; flex-direction: column; min-height: 100%; }
+.dashboard-page > .focus-tabs--inline { flex: none; }
+.dashboard-page > .dashboard-folder { flex: 1 0 auto; max-width: none; }
+/* 2026-12-10 (Shaq): the toolbar slides up out of sight while you scroll down
+   and comes back when you scroll up (Toolbar.tsx). It is always there to bring back. */
+.toolbar {
+  position: relative;
+  z-index: 20;
+  transition: margin-top 0.25s ease, opacity 0.2s ease;
+}
+.toolbar.toolbar--hidden {
+  margin-top: calc(-1 * var(--toolbar-height, 60px));
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) { .toolbar { transition: none; } }
+
+/* ── First-time walkthrough (2026-12-11) ───────────────────────────────────
+   A small card bottom-right and a ring around the button to press.
+   Existing colours only. Above popups, so it stays readable. */
+.walkthrough-card {
+  position: fixed; right: 20px; bottom: 20px; z-index: 10001;
+  width: min(340px, calc(100vw - 40px)); box-sizing: border-box;
+  padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: var(--shadow-panel);
+  background: var(--bg-solid);
+}
+.walkthrough-card h2 { margin: 0; font-size: 1.05rem; }
+.walkthrough-card p { margin: 0; color: var(--text-muted); font-size: var(--font-size-sm); }
+.walkthrough-card__count { font-size: var(--font-size-label); letter-spacing: 0.13em; text-transform: uppercase; color: var(--text-label); }
+.walkthrough-card__buttons { display: flex; gap: 8px; margin-top: 6px; }
+.walkthrough-ring {
+  position: fixed; z-index: 10000; pointer-events: none; box-sizing: border-box;
+  border: 2px solid var(--accent-text-btn, currentColor); border-radius: 12px;
+  transition: left .2s, top .2s, width .2s, height .2s;
+}

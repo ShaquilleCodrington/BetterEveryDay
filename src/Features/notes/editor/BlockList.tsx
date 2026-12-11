@@ -330,6 +330,8 @@ export default function BlockList({
                 return (
                     <div
                         key={block.id}
+                        // 2026-12-11: lets a new block be scrolled into view.
+                        data-block-id={block.id}
                         {...(formattable ? formatAttributes(block.format) : {})}
                         onContextMenu={formattable ? (event) => {
                             if (event.shiftKey) return;

@@ -56,7 +56,15 @@ export default function TextBlock(
     input: string
     )
     {
-        if (!input.startsWith("/"))
+        // 2026-12-11 (Shaq): "/" also works at the start of the last
+        // line, not only at the start of the block. Before, Enter then
+        // "/task" just kept writing into the block.
+        const lastLine = input.split("\n").pop() ?? "";
+        const command = input.startsWith("/") && !input.includes("\n")
+            ? input
+            : lastLine;
+
+        if (!command.startsWith("/") || /\s/.test(command))
         {
             setShowSlashMenu(false);
             setSlashQuery("");
@@ -66,7 +74,7 @@ export default function TextBlock(
         setShowSlashMenu(true);
 
         setSlashQuery(
-            input.substring(1).toLowerCase()
+            command.substring(1).toLowerCase()
         );
     }
 
@@ -88,6 +96,16 @@ export default function TextBlock(
 
         setShowSlashMenu(false);
         setSlashQuery("");
+
+        // 2026-12-11: "/command" on a later line. The text above stays
+        // in this block; the new block goes after it.
+        const lines = value.split("\n");
+        if (lines.length > 1 && (lines[lines.length - 1] ?? "").startsWith("/"))
+        {
+            const keep = lines.slice(0, -1).join("\n").replace(/\n+$/, "");
+            onConvertBlock(block.id, command === "text" ? "text" : command as BlockType, { splitKeep: keep });
+            return;
+        }
 
         switch (command) {
             case "divider":

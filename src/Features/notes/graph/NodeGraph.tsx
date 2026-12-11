@@ -28,6 +28,7 @@ import ForceGraph2D, {
 } from "react-force-graph-2d";
 
 import { ColorDot } from "../editor/NodeMark";
+import { SHOWCASE, showcasePagePath, showcaseSlug } from "../../community/showcase";
 import { hueColor, loadGenerationHues } from "../utils/nodeColors";
 import {
     buildNodeGraph,
@@ -84,11 +85,13 @@ function Legend() {
 }
 
 // version changes whenever the stored nodes may have changed.
-export default function NodeGraph({ userId, version, community = false }: {
+export default function NodeGraph({ userId, version, community = false, showcase = false }: {
     userId: string | null;
     version: number;
     // 2026-11-30: true = the public Community graph.
     community?: boolean;
+    // 2026-12-10: true = the BetterEveryDay tour (showcase.ts).
+    showcase?: boolean;
 }) {
     const navigate = useNavigate();
     const area = useRef<HTMLDivElement>(null);
@@ -104,8 +107,10 @@ export default function NodeGraph({ userId, version, community = false }: {
     // 2026-11-30: Community reads only the public copy.
     const dataText = useMemo(
         () => JSON.stringify(
-            community ? buildCommunityGraph(userId) : buildNodeGraph(userId)),
-        [userId, version, community]);
+            showcase
+                ? buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? ""))
+                : community ? buildCommunityGraph(userId) : buildNodeGraph(userId)),
+        [userId, version, community, showcase]);
 
     // Nodes keep their places when the data changes.
     const drawn = useRef(new Map<string, DrawnNode>());

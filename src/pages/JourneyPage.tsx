@@ -146,6 +146,8 @@ export default function JourneyPage()
     handleInsertNodeBlock,
 
     handleCreateTaskOnPage,
+    // 2026-12-11
+    handleNewTaskOnPage,
     handleCreatePage,
     handleDeletePage,
     handleRenamePage,
@@ -1034,9 +1036,8 @@ const editorResized =
 
                          <Tooltip text="Create a brand new task from scratch">
                             <button
-                                onClick={() =>
-                                    setShowCreateTaskPopup(true)
-                                }
+                                // 2026-12-11: the card goes on the page right away; its editor opens on top.
+                                onClick={handleNewTaskOnPage}
  className="page-actions__button"
 
                             >

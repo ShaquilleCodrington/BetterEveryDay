@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getProfile } from "../Data/profileStorage";
 import ContextHelpButton from "./ContextHelpButton";
 import Tooltip from "./Tooltip";
@@ -77,6 +77,59 @@ function ProfileButton() {
   );
 }
 // CHANGED: reverted — Toolbar no longer needs collapsed/onToggleSidebar props
+// 2026-12-10 (Shaq): the toolbar gets out of the way while you read.
+// Scrolling down a page slides it up; scrolling up, reaching the top, or
+// moving the pointer to the top edge of the window brings it back. There is
+// no way to close it for good. Same feel as the page tabs.
+function useToolbarHidden(): boolean {
+  const location = useLocation();
+  const [hidden, setHidden] = useState(false);
+  const hiddenRef = useRef(false);
+  hiddenRef.current = hidden;
+
+  useEffect(() => {
+    const last = new WeakMap<EventTarget, number>();
+    let lockedUntil = 0;
+    let travel = 0;
+    const set = (next: boolean) => {
+      if (hiddenRef.current === next) return;
+      // The page moves when the toolbar slides; ignore the scroll that causes.
+      lockedUntil = performance.now() + 350;
+      travel = 0;
+      setHidden(next);
+    };
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      const element = target instanceof Document ? target.scrollingElement : target instanceof Element ? target : null;
+      if (!element || element.closest(".toolbar, .sidebar, .focus-tabs")) return;
+      const top = element.scrollTop;
+      const before = last.get(element) ?? 0;
+      last.set(element, top);
+      if (performance.now() < lockedUntil) return;
+      // Smooth scrolling arrives in small steps: add them up per direction.
+      const step = top - before;
+      if (step === 0) return; // sideways scrolling doesn't count
+      travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
+      if (top <= 4) set(false);
+      else if (travel > 24 && top > 48) set(true);
+      else if (travel < -24) set(false);
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (hiddenRef.current && event.clientY <= 12) set(false);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("pointermove", onPointerMove);
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("pointermove", onPointerMove);
+    };
+  }, []);
+
+  // A new page starts with the toolbar on show.
+  useEffect(() => setHidden(false), [location.pathname]);
+  return hidden;
+}
+
 export default function Toolbar({
      currentUser, onLogin, onLogout, onToggleSidebar, sidebarState,
     }: {
@@ -120,12 +173,14 @@ async function handleSync() {
   }
 }
 
+  const toolbarHidden = useToolbarHidden();
+
    async function handleLogout() {
     await onLogout();
   }
 
   return (
-    <div className="toolbar">
+    <div className={`toolbar${toolbarHidden ? " toolbar--hidden" : ""}`}>
 
           {/* Sidebar toggle */}
       {/* 2026-12-04: says what the next click does, like the sidebar's own

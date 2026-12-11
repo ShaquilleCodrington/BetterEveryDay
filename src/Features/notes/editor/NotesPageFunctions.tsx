@@ -1237,6 +1237,15 @@ export function useNotesPageFunctions({
             return;
         }
 
+        // 2026-12-11 (Shaq): "/task" typed on a new line inside a text
+        // block. The text above stays where it is, and the chosen block
+        // goes right after it (a task opens its editor there).
+        if (content && typeof content.splitKeep === "string")
+        {
+            handleSplitToBlock(block, content.splitKeep, type);
+            return;
+        }
+
         if (
             block.type === type &&
             block.content === content
@@ -1355,6 +1364,89 @@ export function useNotesPageFunctions({
     }
 
 
+    // 2026-12-11: see handleConvertBlock. Keeps the text before the
+    // "/command" line in this block and adds the new block after it.
+    function handleSplitToBlock(
+        block: Block,
+        keep: string,
+        type: BlockType
+    )
+    {
+        const now = new Date().toISOString();
+        const newId = crypto.randomUUID();
+
+        let content: unknown = "";
+        if (type === "task")
+        {
+            const task = createBlankTask("");
+            handleCreateTask(task);
+            content = { taskId: task.id };
+        }
+        else if (type === "checklist")
+        {
+            content = [];
+        }
+        else if (type === "divider")
+        {
+            content = null;
+        }
+
+        const newBlock = {
+            id: newId,
+            pageId: block.pageId,
+            type,
+            content,
+            createdAt: now,
+            updatedAt: now,
+        } as Block;
+
+        const updatedBlocks = [
+            ...blocks.map((item) =>
+            {
+                if (item.id !== block.id)
+                {
+                    return item;
+                }
+
+                const spans = item.spans
+                    ?.filter((span) => span.start < keep.length)
+                    .map((span) => ({ ...span, end: Math.min(span.end, keep.length) }));
+
+                return { ...item, content: keep, spans, updatedAt: now } as Block;
+            }),
+            newBlock,
+        ];
+
+        setBlocks(updatedBlocks);
+        saveBlocks(updatedBlocks);
+
+        const updatedPages = pages.map((page) =>
+        {
+            if (page.id !== block.pageId)
+            {
+                return page;
+            }
+
+            const blockIds = [...page.blockIds];
+            blockIds.splice(blockIds.indexOf(block.id) + 1, 0, newId);
+
+            return { ...page, blockIds, updatedAt: now };
+        });
+
+        setPages(updatedPages);
+        savePages(updatedPages);
+
+        const notebookId = pages.find((page) => page.id === block.pageId)?.notebookId;
+        const updatedNotebooks = notebooks.map((notebook) =>
+            notebook.id === notebookId ? { ...notebook, updatedAt: now } : notebook);
+
+        setNotebooks(updatedNotebooks);
+        saveNotebooks(updatedNotebooks);
+
+        setFocusedBlockId(newId);
+    }
+
+
     function handleCreateBlockAtEnd()
     {
         if (!selectedPage)
@@ -1455,7 +1547,13 @@ export function useNotesPageFunctions({
         const target =
             event.target as HTMLElement;
 
+        // 2026-12-10 (Shaq): clicks inside a popup (the task editor that
+        // opens after "/task") reach here too, because React passes them up
+        // through the page even though the popup isn't on the page. They
+        // made a new block and took the cursor away from the popup. Only a
+        // click on the page itself, outside every block, adds a block.
         if (
+            !(event.currentTarget as HTMLElement).contains(target) ||
             target.closest("[data-block]")
         )
         {
@@ -1468,7 +1566,7 @@ export function useNotesPageFunctions({
 
     function handleInsertTaskBlock(
         taskId: string
-    )
+    ): string | undefined
     {
         if (!selectedPage)
         {
@@ -1562,6 +1660,9 @@ export function useNotesPageFunctions({
 
         // Close the picker.
         setShowTaskPicker(false);
+
+        // 2026-12-11
+        return taskBlock.id;
     }
 
 
@@ -1704,6 +1805,31 @@ export function useNotesPageFunctions({
     {
         handleCreateTask(task);
         handleInsertTaskBlock(task.id);
+    }
+
+    // 2026-12-11 (Shaq): "+ Create New Task" puts a blank task card on
+    // the page straight away, at the bottom, and scrolls to it. Its
+    // editor opens on top (TaskBlock does that for a blank, focused
+    // task); close it and the card stays, with fields you can fill in
+    // right on the card. You never leave the page.
+    function handleNewTaskOnPage()
+    {
+        if (!selectedPage)
+        {
+            return;
+        }
+
+        const task = createBlankTask("");
+
+        handleCreateTask(task);
+        const blockId = handleInsertTaskBlock(task.id);
+
+        window.setTimeout(() =>
+        {
+            document
+                .querySelector(`[data-block-id="${blockId}"]`)
+                ?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 60);
     }
 
 
@@ -1852,6 +1978,8 @@ export function useNotesPageFunctions({
         handleConvertBlock,
         handleCreateTask,
         handleCreateTaskOnPage,
+        // 2026-12-11
+        handleNewTaskOnPage,
 
         reloadData,
 

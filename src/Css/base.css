@@ -230,33 +230,30 @@ hr { border: none; border-top: 1px solid var(--border-hr); margin: var(--space-m
 
 p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
 
-/* ════ LIGHT MODE COLOUR DIALS (2026-12-10, Shaq) ════════════════════════
-   Every light-mode surface in Personal AND Business is worked out from these
-   numbers. Change them here and the whole light look follows.
-     --light-h / --light-s / --light-l : the background colour (hue, saturation,
-       lightness). Shaq's colour: hsl(45 40% 82%), a warm cream, not white.
-     --light-step : how much lighter the cards are than the page, and how much
-       darker the sidebar is.
-     --light-ink : the text colour (hue saturation lightness), from the dark end
-       of the same colour wheel, hsl(25 20% 11%).
-     --light-angle : the direction of the page's soft gradient. */
+/* ════ LIGHT MODE COLOURS (2026-12-11, Shaq) ═════════════════════════════
+   Every light-mode surface in Personal AND Business comes from these.
+     --light-main   : main content (page and cards)        #FCFCFD
+     --light-accent : accent white (sidebar, toolbar, tabs,
+                      hover)                               #F2F8FC
+     --light-extra  : another white when one is needed     #FDFDFC
+     --light-pages  : the page behind the cards (Shaq,
+                      Dec 11 evening)                      #FFFFF6
+     --light-ink    : the text colour (unchanged)
+   (Before Dec 11 these were worked out from hue/saturation/lightness dials.) */
 :root {
-  --light-h: 45;
-  --light-s: 11%;
-  --light-l: 72%;
-  --light-step: 3%;
+  --light-main:   #FCFCFD;
+  --light-accent: #F2F8FC;
+  --light-extra:  #FDFDFC;
+  --light-pages:  #FFFFF6;
   --light-ink: 25 20% 11%;
-  --light-angle: 158deg;
 
-  /* Worked out from the dials (no need to touch). */
-  --light-bg:      hsl(var(--light-h) var(--light-s) var(--light-l));
-  --light-card:    hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step)) / 0.94);
-  --light-card-hover: hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step) / 2) / 0.97);
-  --light-sidebar: hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step) / 2) );
-  --light-toolbar: hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step) / 4) / 0.92);
-  --light-gradient: linear-gradient(var(--light-angle),
-                      hsl(var(--light-h) var(--light-s) calc(var(--light-l) + var(--light-step) / 2)) 0%,
-                      hsl(var(--light-h) var(--light-s) calc(var(--light-l) - var(--light-step))) 100%);
+  /* What the rest of the CSS reads (no need to touch). */
+  --light-bg:      var(--light-main);
+  --light-card:    var(--light-extra);
+  --light-card-hover: var(--light-accent);
+  --light-sidebar: var(--light-accent);
+  --light-toolbar: var(--light-accent);
+  --light-gradient: var(--light-pages);
 }
 
 /* ════ Light theme (2026-12-08) ════ */
@@ -280,10 +277,10 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --bg-panel-hover:   var(--light-card-hover);
   --bg-input:         hsl(var(--light-ink) / 0.045);
   --bg-input-focus:   hsl(var(--light-ink) / 0.07);
-  --bg-btn:           hsl(var(--light-ink) / 0.05);
-  --bg-btn-hover:     hsl(var(--light-ink) / 0.09);
-  --bg-btn-active:    hsl(var(--light-ink) / 0.14);
-  --bg-btn-primary:   hsl(var(--light-ink) / 0.10);
+  --bg-btn:           rgba(0, 113, 227, 0.07);
+  --bg-btn-hover:     rgba(0, 113, 227, 0.13);
+  --bg-btn-active:    rgba(0, 113, 227, 0.19);
+  --bg-btn-primary:   rgba(0, 113, 227, 0.15);
 
   --text-base:        hsl(var(--light-ink) / 0.92);
   --text-muted:       hsl(var(--light-ink) / 0.80);
@@ -312,7 +309,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --accent-glow-input:     rgba(0, 113, 227, 0.10);
   --accent-glow-panel:     rgba(0, 0, 0, 0.04);
   --accent-glow-primary:   rgba(0, 113, 227, 0.12);
-  --accent-text-btn:       hsl(var(--light-ink) / 0.92);
+  --accent-text-btn:       rgba(0, 90, 190, 0.95);
   --light-link:            rgb(0, 70, 160);
   --accent-sidebar-btn-hover-bg:     hsl(var(--light-ink) / 0.06);
   --accent-sidebar-btn-hover-border: hsl(var(--light-ink) / 0.12);
@@ -393,8 +390,8 @@ html[data-theme="light"] { background: var(--light-bg); }
 :root[data-theme="light"] .state-card .open-btn { color: var(--accent-text-btn) !important; }
 /* Light mode edges are charcoal, not the dark theme's silver glass rim (Shaq, Dec 10). */
 :root[data-theme="light"] .glass-panel { box-shadow: var(--shadow-panel); }
-/* Blue stays only on the Home lists' item names (Shaq, Dec 10). */
-:root[data-theme="light"] .home-item__title { color: var(--light-link); }
+/* 2026-12-10 (Shaq): light mode keeps his blue buttons (blue text, blue tint),
+   as before round 2; only the page colour changed. */
 
 
 /* Primary buttons use white text in dark; dark text on light. */

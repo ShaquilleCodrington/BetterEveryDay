@@ -42,7 +42,8 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
 
         <div className="form-field">
           <label>Title</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} />
+          {/* 2026-12-10: the cursor starts in Title, so a new task can be named straight away. */}
+          <input value={title} autoFocus onChange={(e) => setTitle(e.target.value)} />
         </div>
 
         <div className="form-field">

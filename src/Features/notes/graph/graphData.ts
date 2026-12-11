@@ -36,6 +36,7 @@ import type { KnowledgeNode } from "../types";
 import {
     communityNodePath,
     loadCommunity,
+    type CommunityData,
 } from "../../community/storage/communityStorage";
 
 export type GraphLineKind = "child" | "related" | "backlink";
@@ -170,11 +171,16 @@ export function buildNodeGraph(userId: string | null): {
 // only from the shared community copy, so nothing private can
 // appear. Clicking a node opens its public page (see
 // communityNodePath). Your own public nodes are drawn solid.
-export function buildCommunityGraph(userId: string | null): {
+// 2026-12-10: also draws the BetterEveryDay tour (showcase.ts),
+// which passes its own data and where a click goes.
+export function buildCommunityGraph(
+    userId: string | null,
+    community: CommunityData = loadCommunity(),
+    pathFor: (nodeId: string) => string = nodeId => communityNodePath(nodeId, community),
+): {
     nodes: GraphNodeData[];
     links: GraphLineData[];
 } {
-    const community = loadCommunity();
     const graph = visibleGraph(
         { nodes: community.nodes, links: community.links }, null);
     const live = graph.nodes.filter(node => !node.deletedAt);
@@ -189,7 +195,7 @@ export function buildCommunityGraph(userId: string | null): {
 
     const nodes = toGraphNodes(
         graph, live, links, userId,
-        node => communityNodePath(node.id, community),
+        node => pathFor(node.id),
     );
 
     return { nodes, links };

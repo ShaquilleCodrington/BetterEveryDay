@@ -193,7 +193,7 @@ export default function FormatMenu({ x, y, blockType, format, onChange, onClose,
 
 // The CSS for a formatted part. Only the fields it sets are written;
 // everything else comes from the block (Css/notebook-journey.css).
-function spanStyle(format: BlockFormat): CSSProperties {
+export function spanStyle(format: BlockFormat): CSSProperties {
     return {
         ...(format.font ? { fontFamily: findFont(format.font).css } : {}),
         ...(format.size ? { fontSize: `${format.size}pt` } : {}),

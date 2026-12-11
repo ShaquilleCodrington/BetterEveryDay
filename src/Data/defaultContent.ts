@@ -45,6 +45,7 @@ import {
 } from "../Features/notes/storage/notebookStorage";
 import type {
     Block,
+    CheckBlock,
     DividerBlock,
     HeadingBlock,
     ListBlock,
@@ -69,12 +70,31 @@ import {
     setPlan,
 } from "../Features/journey/Plan/journeyPlan";
 import type { JourneyPlan } from "../Features/journey/Plan/journeyPlan";
+// 2026-12-10: starter nodes.
+import type {
+    KnowledgeLink,
+    KnowledgeMention,
+    KnowledgeNode,
+    KnowledgeNodePage,
+} from "../Features/notes/types";
+import {
+    bracketTitles,
+    loadLinks,
+    loadMentions,
+    loadNodePages,
+    loadNodes,
+    refreshNotebookNodes,
+    saveLinks,
+    saveMentions,
+    saveNodePages,
+    saveNodes,
+} from "../Features/notes/storage/knowledgeStorage";
 
 // ------------------------------------------------------
 // Values to confirm against the rest of the app.
 // ------------------------------------------------------
 const RECHARGE_MOOD = "Recharge";
-const FOCUS_MOOD = "Focus";
+const FOCUS_MOOD = "Focused";
 const NEW_TASK_STATUS = "Not Started";
 const DEFAULT_PRIORITY = "Medium";
 
@@ -336,6 +356,26 @@ export function createDefaultListBlock(
     };
 }
 
+// 2026-12-10: a checklist block, one unticked item per entry.
+export function createDefaultChecklistBlock(
+    id: string,
+    pageId: string,
+    items: string[]
+): CheckBlock {
+    return {
+        id,
+        pageId,
+        type: "checklist",
+        content: items.map((text, index) => ({
+            id: `${id}-item-${index + 1}`,
+            text,
+            checked: false,
+        })),
+        createdAt: new Date().toISOString(),
+        updatedAt: DEFAULT_UPDATED_AT,
+    };
+}
+
 export function createDefaultDividerBlock(
     id: string,
     pageId: string
@@ -551,13 +591,16 @@ export function initializeDefaultRecharge(
         "recharge",
         {
             id: getDefaultPianoDayOneTaskId(userId),
-            title: "Piano — Day 1: Getting Started",
-            notes: "Your first day learning the piano. Check each item off as you go.",
+            // 2026-12-10: concrete steps a beginner can do in 15 minutes.
+            title: "Piano — Day 1: Find your way around the keys",
+            notes: "15 minutes is enough. Tick each step as you go, then write one line on the page about how it felt.",
             mood: RECHARGE_MOOD,
             checklistItems: [
-                "Learn the keys on the keyboard",
-                "Practice your scales",
-                "Practice proper fingering",
+                "Find middle C (the white key just left of the two black keys, near the middle)",
+                "Name the white keys out loud: C D E F G A B",
+                "Right hand on C, fingers 1 to 5 on C D E F G. Play up and down 5 times, slowly",
+                "Play the C major scale with the right hand",
+                "Write one line under \"Practice log\" about how it felt",
             ],
         }
     );
@@ -577,14 +620,20 @@ function createPianoExperience(
         notebookId: `default-hobby-piano-notebook-${user}`,
         notebookTitle: "Piano",
         pageId,
-        pageTitle: "First Day — Piano Basics",
+        // 2026-12-10: a page that shows what a page can hold: a goal,
+        // the day's task, a practice log you tick, and a node link.
+        pageTitle: "Piano — Week 1",
         blocks: buildBlocks(pageId, [
             (id, page) =>
-                createDefaultHeadingBlock(
+                createDefaultHeadingBlock(id, page, "This week's goal"),
+            (id, page) =>
+                createDefaultTextBlock(
                     id,
                     page,
-                    "Day 1 — Getting Started"
+                    "Play a short tune with your right hand by Sunday. Fifteen minutes a day is plenty. This page is on the [[Piano]] node, so every Piano page you write later shows up together in My Nodes."
                 ),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Today"),
             (id, page) =>
                 createDefaultTaskBlock(
                     id,
@@ -592,28 +641,24 @@ function createPianoExperience(
                     getDefaultPianoDayOneTaskId(userId)
                 ),
             (id, page) =>
-                createDefaultHeadingBlock(
-                    id,
-                    page,
-                    "Notes & Practice"
-                ),
+                createDefaultDividerBlock(id, page),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Practice log"),
+            (id, page) =>
+                createDefaultChecklistBlock(id, page, [
+                    "Day 1: the keys and the C position",
+                    "Day 2: C major scale, right hand",
+                    "Day 3: first five notes of Ode to Joy",
+                    "Day 4: the whole tune, slowly",
+                    "Day 5: play it for someone",
+                ]),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "What I noticed"),
             (id, page) =>
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Write down what you learned, what felt difficult, what you enjoyed, and what you want to practice next."
-                ),
-            (id, page) =>
-                createDefaultHeadingBlock(
-                    id,
-                    page,
-                    "Thoughts Before Leaving"
-                ),
-            (id, page) =>
-                createDefaultTextBlock(
-                    id,
-                    page,
-                    "Reflect on today's session. How did it feel? What did you enjoy? What would you like to improve?"
+                    "What felt easy? What tripped you up? What will you try tomorrow?"
                 ),
         ]),
     };
@@ -690,7 +735,7 @@ function createFirstVideoExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Learn how to create and publish your first video using accessible, free tools.\n\nExplore content styles, research available software, and develop the skills necessary to produce your first piece of content."
+                    "Learn how to create and publish your first video using accessible, free tools.\n\nExplore content styles, research available software, and develop the skills necessary to produce your first piece of content.\n\nThis page is on the [[Content Creation]] node, together with the Learn Content Creation journey."
                 ),
             // 3
             (id, page) =>
@@ -835,7 +880,7 @@ function createContentJourneyExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Work on this journey twice each week. Use one session to learn and one to create, and let each session build on the last."
+                    "Work on this journey twice each week. Use one session to learn and one to create, and let each session build on the last. Add a page for each session in this journey's notebook and put [[Content Creation]] on it, so they all show on that node."
                 ),
             // 3
             (id, page) =>
@@ -1050,6 +1095,186 @@ export function initializeDefaultContentJourney(
 }
 
 // ======================================================
+// Default 4 — BetterEveryDay > Start Here   (2026-12-10)
+// ------------------------------------------------------
+// One page that shows how the parts connect, pointing at the
+// other defaults and at the tour in Community.
+// ======================================================
+
+function getStartHereIds(userId: string | null) {
+    const user = getIdKey(userId);
+    return {
+        folderId: `default-start-folder-${user}`,
+        notebookId: `default-start-notebook-${user}`,
+        pageId: `default-start-page-${user}`,
+    };
+}
+
+function createStartHereExperience(
+    userId: string | null
+): NotebookExperience {
+    const ids = getStartHereIds(userId);
+    return {
+        folder: { id: ids.folderId, title: "BetterEveryDay" },
+        notebookId: ids.notebookId,
+        notebookTitle: "Start Here",
+        pageId: ids.pageId,
+        pageTitle: "Start Here — how it all connects",
+        blocks: buildBlocks(ids.pageId, [
+            (id, page) =>
+                createDefaultTextBlock(
+                    id,
+                    page,
+                    "Welcome. Everything you see here is yours to change or delete. These starter pages are here to show how the pieces fit together."
+                ),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Pages hold tasks"),
+            (id, page) =>
+                createDefaultTextBlock(
+                    id,
+                    page,
+                    "Open Learning a Hobby > Piano. The task on that page is the same task you see in the Task List and on the Calendar. Tick a step in one place and it is ticked everywhere. Type /task on any page to add one."
+                ),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Nodes tie pages together"),
+            (id, page) =>
+                createDefaultTextBlock(
+                    id,
+                    page,
+                    "Type two square brackets and a name, like [[Piano]] or [[Content Creation]], and the page joins that topic. Both live under [[Learning]]. Open My Nodes and switch to the graph to see them connect."
+                ),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Journeys are for long goals"),
+            (id, page) =>
+                createDefaultTextBlock(
+                    id,
+                    page,
+                    "Learn Content Creation is a journey: a purpose, two sessions a week, and a roadmap. Each session gets its own page in the journey's notebook."
+                ),
+            (id, page) =>
+                createDefaultHeadingBlock(id, page, "Try it"),
+            (id, page) =>
+                createDefaultChecklistBlock(id, page, [
+                    "Tick the first step on the Piano task",
+                    "Open My Nodes and look at the graph",
+                    "Make a page and type [[ with a topic you care about",
+                    "Take the tour: Community > BetterEveryDay",
+                    "Working with others? Switch to Business and make a group",
+                ]),
+        ]),
+    };
+}
+
+export function initializeDefaultStartHere(
+    userId: string | null
+): void {
+    initializeNotebookExperience(
+        userId,
+        "start-here",
+        createStartHereExperience(userId)
+    );
+}
+
+// ======================================================
+// Default 5 — starter nodes   (2026-12-10)
+// ------------------------------------------------------
+// Learning > Piano and Learning > Content Creation, with the
+// default pages placed on them and the [[ ]] on those pages
+// recorded, so My Nodes and its graph have something to show
+// on day one. Private, like every node you make.
+// ======================================================
+
+function getStarterNodeIds(userId: string | null) {
+    const user = getIdKey(userId);
+    return {
+        learning: `default-node-learning-${user}`,
+        piano: `default-node-piano-${user}`,
+        content: `default-node-content-${user}`,
+    };
+}
+
+function starterRecord(id: string, userId: string | null) {
+    return {
+        id,
+        userId,
+        visibility: "private" as const,
+        createdAt: new Date().toISOString(),
+        updatedAt: DEFAULT_UPDATED_AT,
+    };
+}
+
+export function initializeDefaultNodes(
+    userId: string | null
+): void {
+    const flagKey = getFlagKey(userId, "starter-nodes");
+
+    if (localStorage.getItem(flagKey) === "true") {
+        return;
+    }
+
+    try {
+        const ids = getStarterNodeIds(userId);
+        const user = getIdKey(userId);
+        const node = (id: string, title: string): KnowledgeNode =>
+            ({ ...starterRecord(id, userId), title, aliases: [] });
+
+        saveMissing(loadNodes, saveNodes, [
+            node(ids.learning, "Learning"),
+            node(ids.piano, "Piano"),
+            node(ids.content, "Content Creation"),
+        ]);
+
+        saveMissing(loadLinks, saveLinks, [
+            { ...starterRecord(`default-link-piano-${user}`, userId), kind: "child-of", fromNodeId: ids.piano, toNodeId: ids.learning },
+            { ...starterRecord(`default-link-content-${user}`, userId), kind: "child-of", fromNodeId: ids.content, toNodeId: ids.learning },
+        ] as KnowledgeLink[]);
+
+        // Only pages that are really there get placed on a node.
+        const pageIds = new Set(loadPages().map(page => page.id));
+        const placed: [string, string][] = [
+            [ids.piano, `default-hobby-piano-day-one-page-${user}`],
+            [ids.content, `default-focus-first-video-page-${user}`],
+            [ids.content, getContentJourneyIds(userId).pageId],
+        ];
+        saveMissing(loadNodePages, saveNodePages, placed
+            .filter(([, pageId]) => pageIds.has(pageId))
+            .map(([nodeId, pageId]): KnowledgeNodePage =>
+                ({ ...starterRecord(`default-np-${nodeId}-${pageId}`, userId), nodeId, pageId })));
+
+        // Every [[ ]] written on the default pages becomes a mention.
+        const byTitle = new Map([
+            ["learning", ids.learning],
+            ["piano", ids.piano],
+            ["content creation", ids.content],
+        ]);
+        const mentions: KnowledgeMention[] = loadBlocks()
+            .filter(block => block.id.startsWith("default-") && pageIds.has(block.pageId))
+            .flatMap(block => bracketTitles(block).flatMap(title => {
+                const nodeId = byTitle.get(title.toLowerCase());
+                return nodeId
+                    ? [{ ...starterRecord(`default-m-${block.id}-${nodeId}`, userId), nodeId, pageId: block.pageId, blockId: block.id }]
+                    : [];
+            }));
+        saveMissing(loadMentions, saveMentions, mentions);
+
+        // Notebooks list the nodes on their pages.
+        for (const [, pageId] of placed) refreshNotebookNodes(pageId);
+        refreshNotebookNodes(getStartHereIds(userId).pageId);
+
+        if (!loadNodes().some(item => item.id === ids.piano)) {
+            throw new Error("Starter nodes were not found after saving.");
+        }
+
+        localStorage.setItem(flagKey, "true");
+    } catch (error) {
+        console.error(
+            "[defaults] Starter nodes failed, will retry on the next load:",
+            error
+        );
+    }
+}
+
+// ======================================================
 // Run every default. Call once, before the app reads its data.
 // ======================================================
 export function initializeDefaults(
@@ -1060,4 +1285,7 @@ export function initializeDefaults(
     initializeDefaultFocus(userId);
     initializeDefaultAssignmentNotebook(userId);
     initializeDefaultContentJourney(userId);
+    // 2026-12-10: after the pages above, because the nodes point at them.
+    initializeDefaultStartHere(userId);
+    initializeDefaultNodes(userId);
 }

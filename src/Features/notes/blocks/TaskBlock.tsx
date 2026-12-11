@@ -78,6 +78,12 @@ export default function TaskBlock(
             {...matchedTask}
 
             onChecklistChange={handleChecklistChange}
+            // 2026-12-11: fill in the card's fields right on the page.
+            onFieldChange={(patch) => onEditTask({
+                ...matchedTask,
+                ...patch,
+                updatedAt: new Date().toISOString(),
+            })}
             onEdit={() => setEditingTask(matchedTask)}
             // 2026-11-29: removes only the block. No confirm step,
             // because "+ Add Task" puts the card back. (2026-12-03: renamed)
