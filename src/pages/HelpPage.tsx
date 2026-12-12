@@ -209,6 +209,14 @@ export default function HelpPage() {
           </Callout>
         </div>
       </section>
+
+      {/* 2026-12-12: the AGPL asks that people using the app online can get its source. */}
+      <p className="help-page-intro help-license">
+        BetterEveryDay is open source under the{" "}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noreferrer">GNU AGPL-3.0</a>.
+        {" "}The full source code is on{" "}
+        <a href="https://github.com/ShaquilleCodrington/BetterEveryDay" target="_blank" rel="noreferrer">GitHub</a>.
+      </p>
     </div>
   );
 }

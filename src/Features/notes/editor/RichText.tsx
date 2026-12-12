@@ -43,7 +43,7 @@ import { Fragment, Slice } from "@tiptap/pm/model";
 
 import type { BlockFormat, FormatSpan } from "../types";
 import { findFont } from "../../document/documentFonts";
-import { formatAt, setSpanField } from "../utils/blockFormat";
+import { formatAt, setSpanField, shiftSpans } from "../utils/blockFormat";
 import {
     FORMAT_MARK, cleanFormat, fromDocument, parsePastedHtml, positionToText, sameSpans,
     textToPosition, toDocument,
@@ -284,7 +284,17 @@ export default function RichText({
             const result = fromDocument(editor.state.doc);
             const current = latest.current;
 
-            if (result.text !== current.text) current.onChange(result.text);
+            if (result.text !== current.text) {
+                // 2026-12-12: an undo or redo can change the text and its
+                // formatting in one step (typing, then Ctrl/Cmd + B right
+                // away, is one undo step). The text is saved first; then
+                // the formatting the editor shows is saved too (the same
+                // two-step save as a paste), so redo doesn't lose it.
+                if (!sameSpans(result.spans, shiftSpans(current.spans, current.text, result.text))) {
+                    pastedSpans.current = true;
+                }
+                current.onChange(result.text);
+            }
             // Undo/redo of formatting: the text is the same, the parts aren't.
             else if (!sameSpans(result.spans, current.spans)) current.onFormatSpans?.(result.spans);
         },

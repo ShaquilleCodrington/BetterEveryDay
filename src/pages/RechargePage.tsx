@@ -1,7 +1,7 @@
 //Imports
 import { useEffect, useState } from "react";
 import TaskCard from "../Components/TaskCard";
-import type { Task } from "../Data/tasks";
+import { applyChecklistChange, type Task } from "../Data/tasks";
 import EditTaskPopup from "../Components/EditTaskPopup";
 import type { ChecklistItem } from "../Components/Checklist";
 import { addTask,updateTask, deleteTask, getTasksByMood } from "../Data/taskStorage";
@@ -53,10 +53,9 @@ function handleChecklistChange(taskId: string, items: ChecklistItem[]) {
     return;
   }
 
-  const updatedTask: Task = {
-    ...targetTask,
-    checklist: items,
-  };
+  // 2026-12-12: all items ticked completes the task (same rule as the
+  // Task List), so it stops moving forward.
+  const updatedTask: Task = applyChecklistChange(targetTask, items);
 
   updateTask(updatedTask);
   refreshTasks();

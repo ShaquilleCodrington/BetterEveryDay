@@ -1,5 +1,5 @@
 import type { Block } from "../types";
-import type { Task } from "../../../Data/tasks";
+import { applyChecklistChange, reopenTask, type Task } from "../../../Data/tasks";
 import type { ChecklistItem } from "../../../Components/Checklist";
 import TaskCard from "../../../Components/TaskCard";
 import EditTaskPopup from "../../../Components/EditTaskPopup";
@@ -62,11 +62,10 @@ export default function TaskBlock(
 
      const handleChecklistChange = (items: ChecklistItem[]): void =>
           {
-        onEditTask({
-            ...matchedTask,
-            checklist: items,
-            updatedAt: new Date().toISOString(),
-        });
+        // 2026-12-12: same rule as the Task List. Ticking every item
+        // completes the task (it stops moving forward); unticking one
+        // reopens it.
+        onEditTask(applyChecklistChange(matchedTask, items));
     }
     
 
@@ -79,11 +78,13 @@ export default function TaskBlock(
 
             onChecklistChange={handleChecklistChange}
             // 2026-12-11: fill in the card's fields right on the page.
-            onFieldChange={(patch) => onEditTask({
-                ...matchedTask,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-            })}
+            onFieldChange={(patch) => onEditTask(
+                // 2026-12-12: a done task set back to another status is
+                // stamped as reopened (see pickTaskCopy).
+                matchedTask.completed && patch.status && patch.status !== "Completed"
+                    ? reopenTask({ ...matchedTask, ...patch }, patch.status)
+                    : { ...matchedTask, ...patch, updatedAt: new Date().toISOString() }
+            )}
             onEdit={() => setEditingTask(matchedTask)}
             // 2026-11-29: removes only the block. No confirm step,
             // because "+ Add Task" puts the card back. (2026-12-03: renamed)

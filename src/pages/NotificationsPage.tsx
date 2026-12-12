@@ -10,6 +10,8 @@
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { PRESET_LIST, PRESETS, playPreset } from "../Data/soundPresets";
+import CollapsibleSection from "../Components/CollapsibleSection";
+import RemindersPanel from "../Features/schedule/RemindersPanel";
 import type { NotificationSoundPreset } from "../Data/soundPresets";
 import { NOTIF_SOUND_KEYS, NOTIF_SOUND_DEFAULTS, NOTIF_BEHAVIOR_KEYS, NOTIF_BEHAVIOR_DEFAULTS } from "../Data/notificationSettings";
 import { playCustomFile } from "../Data/notificationSound";
@@ -34,8 +36,8 @@ function ToggleRow({ label, description, checked, onChange }: {
     return (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
-                <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
-                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>{description}</p>
+                <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
+                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>{description}</p>
             </div>
             <label style={{ cursor: "pointer", flexShrink: 0 }}>
                 <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ display: "none" }} />
@@ -100,7 +102,7 @@ export default function NotificationsPage() {
                 onClick={() => navigate("/settings")}
                 style={{
                     background: "transparent", border: "none",
-                    color: "rgba(160,190,255,0.7)", fontSize: "13px",
+                    color: "var(--text-faint)", fontSize: "13px",
                     cursor: "pointer", padding: "0 0 18px 0",
                     display: "flex", alignItems: "center", gap: "6px", boxShadow: "none",
                 }}
@@ -109,8 +111,14 @@ export default function NotificationsPage() {
             </button>
 
             <h1>Notifications</h1>
+            <div className="settings-sections">
+
+            {/* 2026-12-12: task reminders and Google Calendar. */}
+            <RemindersPanel />
 
             {/* ── On Timer Finish panel ───────────────────────────────── */}
+            {/* 2026-12-12 (Shaq): each panel folds away under its divider. */}
+            <CollapsibleSection label="On Timer Finish" storageKey="settings.timerFinish">
             <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
                 <h2>On Timer Finish</h2>
                 <hr />
@@ -130,11 +138,14 @@ export default function NotificationsPage() {
                 </div>
             </div>
 
+            </CollapsibleSection>
+
             {/* ── Sound panel ──────────────────────────────────────────── */}
+            <CollapsibleSection label="Timer Sound" storageKey="settings.timerSound">
             <div className="glass-panel" style={{ padding: "20px", marginTop: "16px", maxWidth: "500px" }}>
                 <h2>Timer Sound</h2>
                 <hr />
-                <p style={{ margin: "0 0 16px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+                <p style={{ margin: "0 0 16px", fontSize: "11px", color: "var(--text-faint)" }}>
                     Plays whenever a timer finishes.
                 </p>
 
@@ -196,7 +207,7 @@ export default function NotificationsPage() {
                                                 boxShadow: active ? "0 0 6px rgba(120,160,255,0.7)" : "none",
                                             }} />
                                             <div style={{ flex: 1 }}>
-                                                <p style={{ margin: 0, fontSize: "13px", color: "rgba(220,235,255,0.9)", fontWeight: 500 }}>
+                                                <p style={{ margin: 0, fontSize: "13px", color: "var(--text-base)", fontWeight: 500 }}>
                                                     {def.label}
                                                 </p>
                                             </div>
@@ -206,7 +217,7 @@ export default function NotificationsPage() {
                                                     flexShrink: 0, width: "30px", height: "30px", borderRadius: "50%",
                                                     display: "flex", alignItems: "center", justifyContent: "center",
                                                     background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)",
-                                                    color: "rgba(220,235,255,0.85)", cursor: "pointer", fontSize: "12px",
+                                                    color: "var(--text-base)", cursor: "pointer", fontSize: "12px",
                                                 }}
                                                 title="Preview"
                                             >
@@ -223,7 +234,7 @@ export default function NotificationsPage() {
                                 padding: "14px 16px", borderRadius: "10px",
                                 background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.08)",
                             }}>
-                                <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>
+                                <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)" }}>
                                     {fileName ? fileName : "No file selected"}
                                 </p>
                                 <div style={{ display: "flex", gap: "10px" }}>
@@ -232,7 +243,7 @@ export default function NotificationsPage() {
                                         style={{
                                             flex: 1, padding: "8px 0", borderRadius: "8px", fontSize: "12px",
                                             background: "rgba(120,160,255,0.14)", border: "1px solid rgba(160,190,255,0.35)",
-                                            color: "rgba(220,235,255,0.9)", cursor: "pointer",
+                                            color: "var(--text-base)", cursor: "pointer",
                                         }}
                                     >
                                         Choose File…
@@ -243,7 +254,7 @@ export default function NotificationsPage() {
                                         style={{
                                             width: "44px", borderRadius: "8px", fontSize: "12px",
                                             background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)",
-                                            color: "rgba(220,235,255,0.85)",
+                                            color: "var(--text-base)",
                                             cursor: customPath ? "pointer" : "default",
                                             opacity: customPath ? 1 : 0.4,
                                         }}
@@ -252,7 +263,7 @@ export default function NotificationsPage() {
                                         ▶
                                     </button>
                                 </div>
-                                <p style={{ margin: "10px 0 0", fontSize: "10px", color: "rgba(255,255,255,0.3)" }}>
+                                <p style={{ margin: "10px 0 0", fontSize: "10px", color: "var(--text-faint)" }}>
                                     MP3, WAV, OGG, M4A, FLAC and AAC files are supported.
                                 </p>
                             </div>
@@ -261,10 +272,10 @@ export default function NotificationsPage() {
                         {/* Volume */}
                         <div style={{ marginTop: "20px" }}>
                             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-                                <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                                <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
                                     Volume
                                 </p>
-                                <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>
+                                <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>
                                     {Math.round(vol * 100)}%
                                 </p>
                             </div>
@@ -277,6 +288,8 @@ export default function NotificationsPage() {
                         </div>
                     </>
                 )}
+            </div>
+            </CollapsibleSection>
             </div>
         </div>
     );

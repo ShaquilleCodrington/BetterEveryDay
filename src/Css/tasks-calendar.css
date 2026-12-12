@@ -140,7 +140,7 @@
   margin-top: var(--space-sm);
   font-size: 10px;
   letter-spacing: 0.06em;
-  color: rgba(255,255,255,0.25);
+  color: var(--text-faint);
 }
 
 /* ── Create Task Popup ──────────────────────────────────────────────────── */
@@ -709,5 +709,89 @@
 .task-chip__field--title { max-width: 40ch; }
 .task-chip__field::placeholder { color: var(--text-faint); }
 select.task-chip__field { cursor: pointer; }
-select.task-chip__field option { color: initial; }
+select.task-chip__field option { background: var(--bg-menu); color: var(--text-base); }
 .task-chip__field { user-select: text; }
+
+/* ════ Time, repeat and reminders (2026-12-12, Assignment 5 R&D) ════════ */
+.schedule-fields { border: 1px solid var(--border-panel); border-radius: 10px; padding: 10px 12px 12px; margin: 4px 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.schedule-fields legend { padding: 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-label); }
+.schedule-add { width: 100%; }
+.schedule-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.schedule-row input[type="time"], .schedule-row select { width: auto; flex: 0 1 auto; }
+.schedule-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-base); }
+.schedule-to, .schedule-label { font-size: 12px; color: var(--text-faint); }
+.schedule-hint { font-size: 11px; color: var(--text-faint); }
+.schedule-chip { padding: 4px 10px; font-size: 12px; border-radius: 999px; }
+.schedule-chip.is-on { background: var(--bg-btn-primary); border-color: var(--border-btn-primary); color: var(--accent-text-btn, var(--text-base)); font-weight: 600; }
+.schedule-remove { align-self: flex-start; font-size: 12px; padding: 4px 10px; }
+.calendar-page__time { font-weight: 600; opacity: 0.85; }
+.calendar-page__repeat { opacity: 0.7; }
+
+/* Reminder cards (bottom-right, above the page, under popups). */
+.reminder-stack { position: fixed; right: 16px; bottom: 16px; z-index: 900; display: flex; flex-direction: column; gap: 8px; width: min(340px, calc(100vw - 32px)); }
+.reminder-card { background: var(--bg-panel); border: 1px solid var(--border-panel-hover); border-left: 4px solid rgba(0, 113, 227, 0.7); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow-panel-hover); color: var(--text-base); }
+.reminder-card p { margin: 4px 0 0; font-size: 12px; }
+.reminder-missed { border-left-color: #e0a030; }
+.reminder-google { border-left-color: #34a853; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.reminder-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.reminder-head strong { font-size: 14px; color: var(--text-heading); }
+.reminder-close { padding: 0 8px; line-height: 1.4; font-size: 16px; }
+.reminder-card ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.reminder-card li { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.reminder-card li em { font-style: normal; color: var(--text-faint); white-space: nowrap; }
+
+/* Settings > Notifications: reminders and Google Calendar panels. */
+.reminders-panel { padding: 20px; margin-top: 16px; max-width: 500px; }
+.reminders-note { margin: 0 0 14px; font-size: 12px; }
+.reminders-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--text-base); }
+.reminders-row > span:first-child { min-width: 120px; }
+.reminders-row select { width: auto; }
+.reminders-ok { color: #2e8b57; font-weight: 600; }
+.reminders-warn { color: #c0662a; font-size: 12px; }
+/* Labels inside the Time box read as plain text, not form-field titles. */
+.schedule-fields .schedule-check { text-transform: none; letter-spacing: normal; margin: 0; font-weight: 500; }
+.schedule-fields input[type="checkbox"] { width: auto; margin: 0; }
+
+/* ════ Reminders as their own records (2026-12-12, Shaq) ═══════════════ */
+/* Alarm card: words, time, notes, Stop / Snooze. Rings until stopped. */
+.reminder-alarm { border-left-color: #8a5cf6; animation: reminder-pulse 1.2s ease-in-out 3; }
+.reminder-notes { opacity: 0.8; white-space: pre-wrap; }
+.reminder-actions { display: flex; gap: 8px; margin-top: 8px; }
+@keyframes reminder-pulse { 50% { transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .reminder-alarm { animation: none; } }
+
+/* Reminder popup */
+.reminder-sound-row { display: flex; gap: 8px; align-items: center; }
+.reminder-sound-row select { flex: 1; }
+.reminder-delete { margin-left: auto; color: #d9534f; }
+
+/* Task popup: linked reminders */
+.reminder-link { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border-panel); }
+.reminder-link__text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.reminder-link__text b { font-size: 13px; color: var(--text-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reminder-link__text small { font-size: 11px; color: var(--text-faint); }
+.reminder-link button { padding: 2px 10px; font-size: 12px; }
+.reminder-links select { width: auto; flex: 1; min-width: 0; }
+
+/* Calendar */
+.calendar-page__event--reminder { border-left: 3px solid #8a5cf6; }
+.calendar-page__reminder-open { background: none; border: none; box-shadow: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.calendar-page__reminder-open:hover b { text-decoration: underline; }
+
+/* ════ Task card: open handle, small buttons (2026-12-12, Shaq) ════════ */
+.task-card-toggle {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 3px 10px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  border-radius: 999px;
+}
+.task-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.task-card-actions button { width: auto; padding: 4px 12px; font-size: 12px; }
+.task-card-layout { margin-top: 10px; font-size: 12px; color: var(--text-faint); }
+.task-card-layout summary { cursor: pointer; width: fit-content; }
+.task-card-layout button { width: auto; padding: 0 10px; font-size: 12px; }

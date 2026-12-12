@@ -71,7 +71,7 @@ function MoodTintRow({ moodKey, label, accent }: {
             width: "8px", height: "8px", borderRadius: "50%",
             background: accent, display: "inline-block",
           }} />
-          <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
+          <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
         </div>
         <label style={{ cursor: "pointer", flexShrink: 0 }}>
           <input type="checkbox" checked={isOn} onChange={e => setEnabled(String(e.target.checked))} style={{ display: "none" }} />
@@ -96,8 +96,8 @@ function MoodTintRow({ moodKey, label, accent }: {
           <HueRing hue={parseInt(hue)} onChange={h => setHue(String(h))} size={130} />
           <div style={{ flex: 1, minWidth: "120px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(parseFloat(strength) * 100)}%</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(parseFloat(strength) * 100)}%</p>
             </div>
             <input
               type="range" min="0" max="1" step="0.01"
@@ -112,7 +112,7 @@ function MoodTintRow({ moodKey, label, accent }: {
               opacity: Math.min(0.35, parseFloat(strength) * 0.35) * 3 + 0.15,
               border: "1px solid rgba(255,255,255,0.1)",
             }} />
-            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "rgba(255,255,255,0.3)", textAlign: "center" }}>
+            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "var(--text-faint)", textAlign: "center" }}>
               Hue {hue}°
             </p>
           </div>
@@ -183,7 +183,7 @@ function CityMoodRow({ moodKey, label, accent }: {
             width: "8px", height: "8px", borderRadius: "50%",
             background: accent, display: "inline-block",
           }} />
-          <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
+          <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
         </div>
         <label style={{ cursor: "pointer", flexShrink: 0 }}>
           <input type="checkbox" checked={isOn} onChange={e => setEnabled(String(e.target.checked))} style={{ display: "none" }} />
@@ -208,8 +208,8 @@ function CityMoodRow({ moodKey, label, accent }: {
           <HueRing hue={parseInt(hue)} onChange={h => setHue(String(h))} size={130} />
           <div style={{ flex: 1, minWidth: "120px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(parseFloat(strength) * 100)}%</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(parseFloat(strength) * 100)}%</p>
             </div>
             <input
               type="range" min="0" max="1" step="0.01"
@@ -223,7 +223,7 @@ function CityMoodRow({ moodKey, label, accent }: {
               opacity: Math.min(0.35, parseFloat(strength) * 0.35) * 3 + 0.15,
               border: "1px solid rgba(255,255,255,0.1)",
             }} />
-            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "rgba(255,255,255,0.3)", textAlign: "center" }}>
+            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "var(--text-faint)", textAlign: "center" }}>
               Hue {hue}°
             </p>
           </div>
@@ -244,15 +244,15 @@ function GradientStopRow({ label, hue, lightness, saturation, onHue, onLightness
 }) {
   return (
     <div style={{ marginBottom: "16px" }}>
-      <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+      <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
         {label}
       </p>
       <div style={{ display: "flex", gap: "20px", alignItems: "center", flexWrap: "wrap" }}>
         <HueRing hue={hue} onChange={onHue} size={130} />
         <div style={{ flex: 1, minWidth: "120px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-            <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Lightness</p>
-            <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(lightness)}%</p>
+            <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Lightness</p>
+            <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(lightness)}%</p>
           </div>
           <input
             type="range" min="0" max="100" step="1"
@@ -318,7 +318,7 @@ function GradientMoodRow({ moodKey, label, accent }: {
             width: "8px", height: "8px", borderRadius: "50%",
             background: accent, display: "inline-block",
           }} />
-          <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
+          <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
         </div>
         <label style={{ cursor: "pointer", flexShrink: 0 }}>
           <input type="checkbox" checked={isOn} onChange={e => setEnabled(String(e.target.checked))} style={{ display: "none" }} />
@@ -354,11 +354,11 @@ function GradientMoodRow({ moodKey, label, accent }: {
           />
 
           {/* Angle override */}
-          <p style={{ margin: "0 0 6px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+          <p style={{ margin: "0 0 6px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
             Angle
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "6px" }}>
-            <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(gAngle)}°</p>
+            <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(gAngle)}°</p>
           </div>
           <input
             type="range" min="0" max="360" step="1"
@@ -430,7 +430,7 @@ export default function AppearancePage() {
         onClick={() => navigate("/settings")}
         style={{
           background: "transparent", border: "none",
-          color: "rgba(160,190,255,0.7)", fontSize: "13px",
+          color: "var(--text-faint)", fontSize: "13px",
           cursor: "pointer", padding: "0 0 18px 0",
           display: "flex", alignItems: "center", gap: "6px", boxShadow: "none",
         }}
@@ -444,7 +444,7 @@ export default function AppearancePage() {
       <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
         <h2>Background</h2>
         <hr />
-        <p style={{ margin: "0 0 14px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+        <p style={{ margin: "0 0 14px", fontSize: "11px", color: "var(--text-faint)" }}>
           Choose the animated background for the app.
         </p>
 
@@ -479,7 +479,7 @@ export default function AppearancePage() {
               ))}
             </div>
             <div>
-              <p style={{ margin: 0, fontSize: "13px", color: "rgba(220,235,255,0.9)", fontWeight: 500 }}>Starfield</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--text-base)", fontWeight: 500 }}>Starfield</p>
             </div>
             {bgMode === "starfield" && (
               <div style={{
@@ -526,7 +526,7 @@ export default function AppearancePage() {
               ))}
             </div>
             <div>
-              <p style={{ margin: 0, fontSize: "13px", color: "rgba(220,235,255,0.9)", fontWeight: 500 }}>City Scrolling</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--text-base)", fontWeight: 500 }}>City Scrolling</p>
             </div>
             {bgMode === "city" && (
               <div style={{
@@ -557,7 +557,7 @@ export default function AppearancePage() {
               border: "1px solid rgba(255,255,255,0.12)", overflow: "hidden", position: "relative",
             }} />
             <div>
-              <p style={{ margin: 0, fontSize: "13px", color: "rgba(220,235,255,0.9)", fontWeight: 500 }}>Gradient</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--text-base)", fontWeight: 500 }}>Gradient</p>
             </div>
             {bgMode === "gradient" && (
               <div style={{
@@ -591,10 +591,10 @@ export default function AppearancePage() {
         {scrollOn && (
           <div style={{ marginTop: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
                 Scroll Speed
               </p>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>
                 {parseFloat(scrollSpeed) > 0
                   ? `→ ${parseFloat(scrollSpeed).toFixed(0)} px/s`
                   : parseFloat(scrollSpeed) < 0
@@ -616,20 +616,20 @@ export default function AppearancePage() {
       <div className="glass-panel" style={{ padding: "20px", marginTop: "16px", maxWidth: "500px", display: bgMode === "starfield" ? undefined : "none" }}>
         <h2>Screen Color</h2>
         <hr />
-        <p style={{ margin: "0 0 16px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "11px", color: "var(--text-faint)" }}>
           Overlay a colour tint on the screen. Set a global default, or customize per mood.
         </p>
 
         {/* Default tint */}
-        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Default
         </p>
         <div style={{ display: "flex", gap: "20px", alignItems: "center", flexWrap: "wrap", marginBottom: "24px" }}>
           <HueRing hue={dHue} onChange={h => setDefaultHue(String(h))} size={140} />
           <div style={{ flex: 1, minWidth: "130px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(dStr * 100)}%</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(dStr * 100)}%</p>
             </div>
             <input
               type="range" min="0" max="1" step="0.01"
@@ -643,14 +643,14 @@ export default function AppearancePage() {
               opacity: Math.min(0.35, dStr * 0.35) * 3 + 0.15,
               border: "1px solid rgba(255,255,255,0.1)",
             }} />
-            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "rgba(255,255,255,0.3)", textAlign: "center" }}>
+            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "var(--text-faint)", textAlign: "center" }}>
               {dStr === 0 ? "Off" : `Hue ${dHue}°`}
             </p>
           </div>
         </div>
 
         {/* Per-mood tints */}
-        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Per Mood Override
         </p>
         {MOODS.map(m => (
@@ -666,10 +666,10 @@ export default function AppearancePage() {
         {/* Scroll speed */}
         <div style={{ marginBottom: "20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-            <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+            <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
               Scroll Speed
             </p>
-            <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>
+            <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>
               {parseFloat(cityScrollSpeed) > 0
                 ? `→ ${parseFloat(cityScrollSpeed).toFixed(0)} px/s`
                 : parseFloat(cityScrollSpeed) < 0
@@ -686,10 +686,10 @@ export default function AppearancePage() {
         </div>
 
         {/* City mood color overrides */}
-        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Mood Color Overrides
         </p>
-        <p style={{ margin: "0 0 12px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+        <p style={{ margin: "0 0 12px", fontSize: "11px", color: "var(--text-faint)" }}>
           Override the city palette when a mood is active.
         </p>
         {MOODS.map(m => (
@@ -697,15 +697,15 @@ export default function AppearancePage() {
         ))}
 
         {/* City screen tint */}
-        <p style={{ margin: "16px 0 12px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "16px 0 12px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Screen Color
         </p>
         <div style={{ display: "flex", gap: "20px", alignItems: "center", flexWrap: "wrap" }}>
           <HueRing hue={cHue} onChange={h => setCityTintHue(String(h))} size={140} />
           <div style={{ flex: 1, minWidth: "130px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(cStr * 100)}%</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>Strength</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(cStr * 100)}%</p>
             </div>
             <input
               type="range" min="0" max="1" step="0.01"
@@ -719,7 +719,7 @@ export default function AppearancePage() {
               opacity: Math.min(0.35, cStr * 0.35) * 3 + 0.15,
               border: "1px solid rgba(255,255,255,0.1)",
             }} />
-            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "rgba(255,255,255,0.3)", textAlign: "center" }}>
+            <p style={{ margin: "6px 0 0", fontSize: "10px", color: "var(--text-faint)", textAlign: "center" }}>
               {cStr === 0 ? "Off" : `Hue ${cHue}°`}
             </p>
           </div>
@@ -730,7 +730,7 @@ export default function AppearancePage() {
       <div className="glass-panel" style={{ padding: "20px", marginTop: "16px", maxWidth: "500px", display: bgMode === "gradient" ? undefined : "none" }}>
         <h2>Gradient</h2>
         <hr />
-        <p style={{ margin: "0 0 16px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+        <p style={{ margin: "0 0 16px", fontSize: "11px", color: "var(--text-faint)" }}>
           A simple two-colour gradient background. Pick the colours and the angle it flows at.
         </p>
 
@@ -748,12 +748,12 @@ export default function AppearancePage() {
         />
 
         {/* Angle */}
-        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "0 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Angle
         </p>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
-          <p style={{ margin: 0, fontSize: "11px", color: "rgba(180,205,255,0.6)" }} />
-          <p style={{ margin: 0, fontSize: "11px", color: "rgba(200,220,255,0.8)" }}>{Math.round(gAngle)}°</p>
+          <p style={{ margin: 0, fontSize: "11px", color: "var(--text-faint)" }} />
+          <p style={{ margin: 0, fontSize: "11px", color: "var(--text-base)" }}>{Math.round(gAngle)}°</p>
         </div>
         <input
           type="range" min="0" max="360" step="1"
@@ -770,10 +770,10 @@ export default function AppearancePage() {
         }} />
 
         {/* Gradient mood color overrides */}
-        <p style={{ margin: "20px 0 10px", fontSize: "11px", color: "rgba(180,205,255,0.6)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+        <p style={{ margin: "20px 0 10px", fontSize: "11px", color: "var(--text-faint)", letterSpacing: "0.1em", textTransform: "uppercase" }}>
           Mood Color Overrides
         </p>
-        <p style={{ margin: "0 0 12px", fontSize: "11px", color: "rgba(255,255,255,0.35)" }}>
+        <p style={{ margin: "0 0 12px", fontSize: "11px", color: "var(--text-faint)" }}>
           Override the gradient colours when a mood is active.
         </p>
         {MOODS.map(m => (
@@ -794,8 +794,8 @@ function ToggleRow({ label, description, checked, onChange }: {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
       <div>
-        <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
-        <p style={{ margin: "2px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>{description}</p>
+        <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
+        <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>{description}</p>
       </div>
       <label style={{ cursor: "pointer", flexShrink: 0 }}>
         <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ display: "none" }} />

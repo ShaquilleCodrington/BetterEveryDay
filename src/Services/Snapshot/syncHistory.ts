@@ -14,6 +14,8 @@ import {
 } from "firebase/firestore";
 
 import { database } from "../firebase/config";
+import { isTaskDone, type Task } from "../../Data/tasks";
+import { createCalendarDate } from "../../Features/Calendar/calendar";
 
 import {
     normalizeDeleted,
@@ -43,6 +45,8 @@ const COLLECTIONS: {
     { key: "knowledgeLinks", getId: item => item.id },
     { key: "knowledgeNodePages", getId: item => item.id },
     { key: "knowledgeMentions", getId: item => item.id },
+    // 2026-12-12
+    { key: "reminders", getId: item => item.id },
 ];
 
 export interface HistorySummary {
@@ -338,4 +342,64 @@ export async function findDeletedItems(
     matches.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
 
     return matches;
+}
+
+// 2026-12-12 (Shaq) — Tasks that were completed in a daily snapshot but are
+// open again now (the sync bug that undid completions and kept them moving
+// forward). Each one comes back as its completed copy: same checks, same
+// completion date, due date = the day it was completed. Nothing is
+// deleted; the person picks which ones to bring back.
+export type LostCompletion = {
+    restored: Task;
+    snapshotId: string;
+};
+
+export async function findLostCompletions(
+    userId: string,
+    currentTasks: Task[],
+    historyIds: string[]
+): Promise<LostCompletion[]> {
+
+    const open = new Map(
+        currentTasks
+            .filter(task => !isTaskDone(task) && !task.reopenedAt)
+            .map(task => [task.id, task] as const)
+    );
+
+    const found = new Map<string, LostCompletion>();
+
+    // Newest snapshot first, so the latest completed copy is used.
+    for (const historyId of historyIds) {
+        if (open.size === found.size) {
+            break;
+        }
+
+        const snapshot = await getHistorySnapshot(userId, historyId);
+
+        for (const saved of snapshot?.tasks ?? []) {
+            const current = open.get(saved.id);
+
+            if (!current || found.has(saved.id) || !isTaskDone(saved)) {
+                continue;
+            }
+
+            const completedAt = saved.completedAt ?? saved.updatedAt;
+
+            found.set(saved.id, {
+                snapshotId: historyId,
+                restored: {
+                    ...current,
+                    checklist: saved.checklist,
+                    completed: true,
+                    status: "Completed",
+                    completedAt,
+                    dueDate: saved.completedAt ? createCalendarDate(new Date(saved.completedAt)) : saved.dueDate,
+                    reopenedAt: null,
+                    updatedAt: new Date().toISOString(),
+                },
+            });
+        }
+    }
+
+    return [...found.values()];
 }

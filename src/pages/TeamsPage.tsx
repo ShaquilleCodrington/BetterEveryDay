@@ -31,6 +31,8 @@ import {
 } from "../Features/business/businessCloud";
 import type { Invite } from "../Features/business/businessCloud";
 import { loadBusiness, loadParkedSolo, openSoloBusiness, syncBusinessOnSignIn } from "../Features/business/businessStorage";
+import SharedPanel from "../Features/business/SharedPanel";
+import type { Task } from "../Data/tasks";
 
 interface TeamRow {
     id: string;
@@ -42,7 +44,7 @@ interface TeamRow {
 }
 
 export default function TeamsPage() {
-    const { currentUser } = useOutletContext<{ currentUser: User | null }>();
+    const { currentUser, tasks } = useOutletContext<{ currentUser: User | null; tasks: Task[] }>();
     const navigate = useNavigate();
     const [teams, setTeams] = useState<TeamRow[] | null>(null);
     const [invites, setInvites] = useState<Invite[] | null>(null);
@@ -258,6 +260,12 @@ export default function TeamsPage() {
                             </div>
                         ))}
                     </section>
+
+                    {/* 2026-12-12: pages and tasks shared in the open business or group. */}
+                    {currentUser && (() => {
+                        const open = loadBusiness();
+                        return open && !open.solo && open.ownerUid ? <SharedPanel business={open} user={currentUser} tasks={tasks} /> : null;
+                    })()}
 
                     {sent.length > 0 && (
                         <section className="glass-panel business-panel">

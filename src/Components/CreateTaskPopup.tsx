@@ -1,6 +1,11 @@
+import { createPortal } from "react-dom";
 import { useState } from "react";
 import type { Task } from "../Data/tasks";
+import ScheduleFields from "../Features/schedule/ScheduleFields";
+import ReminderLinks from "../Features/schedule/ReminderLinks";
+import type { Schedule } from "../Features/schedule/schedule";
 import { useAuthConnector } from "../Services/firebase/connector";
+import { TASK_STATUSES } from "../Data/tasks";
 
 type CreateTaskPopupProps = {
   onClose: () => void;
@@ -17,6 +22,9 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
   const [status, setStatus] = useState("Not Started");
   const [priority, setPriority] = useState("Medium");
   const [dueDate, setDueDate] = useState(initialDueDate ?? "");
+  const [schedule, setSchedule] = useState<Schedule | undefined>(undefined);
+  // 2026-12-12: linked reminders (their own records, see Data/reminders.ts).
+  const [reminderIds, setReminderIds] = useState<string[]>([]);
   
   function handleSubmit() {
    // ====================================================== // 2026-08-18 — State Convergence // ------------------------------------------------------ //
@@ -27,6 +35,8 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
 
    const userId = currentUser?.uid ?? null;
    const now = new Date().toISOString();
+   // 2026-12-12: a time needs a day; with no due date it falls on today.
+   const day = schedule && !dueDate ? new Date().toLocaleDateString("en-CA") : dueDate;
    const newTask = 
    { 
       id: crypto.randomUUID(),
@@ -38,15 +48,19 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
       mood,
       status,
       priority,
-      dueDate,
+      dueDate: day,
       checklist: [],
+      ...(schedule ? { schedule: { ...schedule, repeatAnchor: schedule.repeat === "none" ? undefined : day } } : {}),
+      ...(reminderIds.length ? { reminderIds } : {}),
       completedAt: status === "Completed" ? now : null,
       completed: status === "Completed",
     };
     onCreate(newTask);
   }
 
-  return (
+  // 2026-12-12 (Shaq): drawn on top of the whole window, so it is always
+    // in view, wherever the page is scrolled to.
+    return createPortal((
     <div className="popup-overlay">
       <div className="glass-panel popup-window">
         <h2>Create New Task</h2>
@@ -79,13 +93,22 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
 
+        {/* 2026-12-12: time, repeat and reminders (optional). */}
+        <ScheduleFields kind="task" value={schedule} onChange={setSchedule} />
+        <ReminderLinks
+          value={reminderIds}
+          onChange={setReminderIds}
+          title={title}
+          day={dueDate || new Date().toLocaleDateString("en-CA")}
+          start={schedule && !schedule.allDay ? schedule.start : undefined}
+          userId={currentUser?.uid ?? null}
+        />
+
         <div className="form-field">
           <label>Status</label>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="Not Started">Not Started</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Past Due">Past Due</option>
-            <option value="Completed">Completed</option>
+            {/* 2026-12-12: the one shared status list. */}
+            {TASK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
 
@@ -100,5 +123,5 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
         </div>
       </div>
     </div>
-  );
+  ), document.body);
 }

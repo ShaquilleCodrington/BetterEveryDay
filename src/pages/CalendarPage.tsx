@@ -3,6 +3,11 @@ import type { Task } from "../Data/tasks";
 import type { ChecklistItem } from "../Components/Checklist";
 import TaskCard from "../Components/TaskCard";
 import EditTaskPopup from "../Components/EditTaskPopup";
+import { alarmLabel, defaultReminderSchedule, timeLabel } from "../Features/schedule/schedule";
+// 2026-12-12: reminders show on the Calendar and can be made here.
+import { newReminder, occursOn, type Reminder } from "../Data/reminders";
+import { useReminders } from "../Features/schedule/useReminders";
+import ReminderPopup from "../Features/schedule/ReminderPopup";
 // 2026-10-18 — Create Task popup, reused from the Task List page
 import CreateTaskPopup from "../Components/CreateTaskPopup";
 import {
@@ -153,6 +158,26 @@ export default function CalendarPage({
     ? meetingsByDate.get(selectedDate) ?? []
     : [];
 
+  // 2026-12-12 (Shaq): reminders on each day shown, repeats worked out
+  // day by day (nothing is copied ahead). Earliest time first.
+  const reminders = useReminders();
+  const [editingReminder, setEditingReminder] =
+    useState<{ reminder: Reminder; isNew: boolean } | null>(null);
+  const remindersByDate = useMemo(() => {
+    const map = new Map<CalendarDate, Reminder[]>();
+    const sorted = [...reminders].sort((a, b) =>
+      (a.schedule.allDay ? "00:00" : a.schedule.start).localeCompare(b.schedule.allDay ? "00:00" : b.schedule.start));
+    for (const calendarDay of calendarDays) {
+      const onDay = sorted.filter((reminder) => occursOn(reminder, calendarDay.date));
+      if (onDay.length) map.set(calendarDay.date, onDay);
+    }
+    return map;
+  }, [reminders, calendarDays]);
+
+  const selectedReminders = selectedDate
+    ? remindersByDate.get(selectedDate) ?? []
+    : [];
+
   const selectedPayments = selectedDate
     ? paymentsByDate.get(selectedDate) ?? []
     : [];
@@ -212,22 +237,30 @@ export default function CalendarPage({
           const dateMeetings =
             meetingsByDate.get(calendarDay.date) ?? [];
           const visibleMeetings = dateMeetings.slice(0, MAX_VISIBLE_EVENTS);
+          // 2026-12-12: reminders count toward the same 3 visible lines.
+          const dateReminders =
+            remindersByDate.get(calendarDay.date) ?? [];
+          const visibleReminders = dateReminders.slice(
+            0,
+            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length)
+          );
           const datePayments =
             paymentsByDate.get(calendarDay.date) ?? [];
           const visiblePayments = datePayments.slice(
             0,
-            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length)
+            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length - visibleReminders.length)
           );
 
           const visibleEvents = dateEvents.slice(
             0,
-            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length - visiblePayments.length)
+            Math.max(0, MAX_VISIBLE_EVENTS - visibleMeetings.length - visibleReminders.length - visiblePayments.length)
           );
 
           const hiddenEventCount =
             dateEvents.length - visibleEvents.length +
             datePayments.length - visiblePayments.length +
-            dateMeetings.length - visibleMeetings.length;
+            dateMeetings.length - visibleMeetings.length +
+            dateReminders.length - visibleReminders.length;
 
           const isSelected =
             calendarDay.date === selectedDate;
@@ -310,7 +343,7 @@ export default function CalendarPage({
                 </span>
               )}
 
-              {(dateEvents.length > 0 || datePayments.length > 0 || dateMeetings.length > 0) && (
+              {(dateEvents.length > 0 || datePayments.length > 0 || dateMeetings.length > 0 || dateReminders.length > 0) && (
                 <div className="calendar-page__day-events">
                   {visibleMeetings.map((meeting) => (
                     <span
@@ -319,6 +352,16 @@ export default function CalendarPage({
                       title={`${clockTime(meeting.start)} ${meeting.title}`}
                     >
                       {clockTime(meeting.start)} {meeting.title}
+                    </span>
+                  ))}
+                  {visibleReminders.map((reminder) => (
+                    <span
+                      key={reminder.id}
+                      className="calendar-page__event calendar-page__event--reminder"
+                      title={`${alarmLabel(reminder.schedule)} ${reminder.title}`}
+                    >
+                      🔔 {!reminder.schedule.allDay && <span className="calendar-page__time">{clockTime(reminder.schedule.start)} </span>}
+                      {reminder.title}
                     </span>
                   ))}
                   {visiblePayments.map((item) => (
@@ -350,8 +393,14 @@ export default function CalendarPage({
                       <span
                         key={calendarEvent.id}
                         className={`calendar-page__event calendar-page__event--${dateKind}`}
+                        title={task.schedule ? `${timeLabel(task.schedule)} ${task.title}` : task.title}
                       >
+                        {/* 2026-12-12: tasks with a time show it first, like meetings. */}
+                        {task.schedule && !task.schedule.allDay && (
+                          <span className="calendar-page__time">{clockTime(task.schedule.start)} </span>
+                        )}
                         {task.title}
+                        {task.schedule?.repeat && task.schedule.repeat !== "none" && <span className="calendar-page__repeat" aria-label="Repeats"> ↻</span>}
                       </span>
                     );
                   })}
@@ -376,6 +425,15 @@ export default function CalendarPage({
         >
           + Create New Task
         </button>
+        {/* 2026-12-12: a reminder on its own, not tied to a task. */}
+        <button
+          onClick={() => setEditingReminder({
+            reminder: newReminder("", selectedDate ?? createCalendarDate(new Date()), defaultReminderSchedule(), auth.currentUser?.uid ?? null),
+            isNew: true,
+          })}
+        >
+          + New Reminder
+        </button>
       </div>
 
       {selectedDate && (
@@ -389,6 +447,25 @@ export default function CalendarPage({
               day: "numeric",
             })}
           </h2>
+
+          {/* 2026-12-12: reminders on this day; click one to change it. */}
+          {selectedReminders.length > 0 && (
+            <ul className="calendar-page__payments">
+              {selectedReminders.map((reminder) => (
+                <li key={reminder.id} className="calendar-page__payment calendar-page__reminder">
+                  <button
+                    type="button"
+                    className="calendar-page__reminder-open"
+                    onClick={() => setEditingReminder({ reminder, isNew: false })}
+                  >
+                    🔔 <b>{reminder.title}</b>
+                    {reminder.schedule.repeat !== "none" && <span className="calendar-page__repeat"> ↻</span>}
+                  </button>
+                  <span>{alarmLabel(reminder.schedule)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
 
           {/* 2026-12-08: money due or coming in on this day. */}
           {selectedMeetings.length > 0 && (
@@ -470,6 +547,16 @@ export default function CalendarPage({
         />
       )}
 
+      {editingReminder && (
+        <ReminderPopup
+          reminder={editingReminder.reminder}
+          isNew={editingReminder.isNew}
+          onSaved={() => setEditingReminder(null)}
+          onDeleted={() => setEditingReminder(null)}
+          onClose={() => setEditingReminder(null)}
+        />
+      )}
+
       {/* 2026-10-18 — New task starts on the selected day, or today */}
       {showCreateTaskPopup && (
         <CreateTaskPopup
@@ -485,4 +572,4 @@ export default function CalendarPage({
       )}
     </section>
   );
-}
+}

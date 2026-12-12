@@ -11,6 +11,7 @@ import { Link } from "react-router-dom";
 import type { Task } from "../../../Data/tasks";
 import type { ChecklistItem } from "../../../Components/Checklist";
 import type { Block, PageBundle } from "../../notes/types";
+import { taskStatusLabel } from "../../../Data/tasks";
 
 const wrap = { whiteSpace: "pre-wrap", overflowWrap: "anywhere" } as const;
 
@@ -70,7 +71,7 @@ function ReadOnlyTask({ task }: { task: Task }) {
                 <span className="task-chip"><strong>Due</strong> {task.dueDate}</span>
                 <span className="task-chip"><strong>Title</strong> {task.title}</span>
                 <span className={`task-chip ${task.completed ? "task-status-done" : "task-status-active"}`}>
-                    <strong>Status</strong> {task.completed ? "Done" : "Active"}
+                    <strong>Status</strong> {taskStatusLabel(task)}
                 </span>
                 <span className="task-chip"><strong>Mood</strong> {task.mood}</span>
                 <span className="task-chip"><strong>Priority</strong> {task.priority}</span>

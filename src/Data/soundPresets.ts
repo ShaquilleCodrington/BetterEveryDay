@@ -14,9 +14,9 @@
 // through an echo or reverb send for a bit of space.
 // ======================================================
 
-export type NotificationSoundPreset = "pulse" | "chime" | "sweep" | "lofi-drift" | "cascade" | "collect";
+export type NotificationSoundPreset = "pulse" | "chime" | "sweep" | "lofi-drift" | "cascade" | "collect" | "chirp";
 
-export const PRESET_LIST: NotificationSoundPreset[] = ["pulse", "chime", "sweep", "lofi-drift", "cascade", "collect"];
+export const PRESET_LIST: NotificationSoundPreset[] = ["pulse", "chime", "sweep", "lofi-drift", "cascade", "collect", "chirp"];
 
 // ── Shared audio context ──────────────────────────────────────────────────
 // One AudioContext is reused for the life of the window rather than
@@ -202,6 +202,15 @@ interface PresetDef {
 }
 
 export const PRESETS: Record<NotificationSoundPreset, PresetDef> = {
+    // 2026-12-12 (Shaq): a short, quiet chirp for small alerts (task reminders).
+    chirp: {
+        label: "Chirp",
+        play(ctx, volume) {
+            const master = makeMasterGain(ctx, volume * 0.8);
+            scheduleTone(ctx, master, { freq: 1760, endFreq: 2350, start: 0,    duration: 0.07, type: "sine", peak: 0.45 });
+            scheduleTone(ctx, master, { freq: 1980, endFreq: 2640, start: 0.11, duration: 0.07, type: "sine", peak: 0.4 });
+        },
+    },
     pulse: {
         label: "Pulse",
         play(ctx, volume) {

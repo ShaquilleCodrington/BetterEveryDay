@@ -1,4 +1,5 @@
 import type { ChecklistItem } from "../Components/Checklist";
+import type { Schedule } from "../Features/schedule/schedule";
 import {
   createCalendarDate,
   isValidCalendarDate,
@@ -20,8 +21,31 @@ export type Task = {
     priority: string;
     dueDate: string;
     checklist: ChecklistItem[];
+    // 2026-12-12: optional time and repeat (Google Calendar shape).
+    schedule?: Schedule;
+    // 2026-12-12: reminders are their own records (Data/reminders.ts).
+    // A task only lists the ones linked to it, so it never bloats.
+    reminderIds?: string[];
+    // 2026-12-12: when the task was last opened again after being done.
+    // A completion only loses to a reopen that came after it.
+    reopenedAt?: string | null;
 };
 
+
+// 2026-12-12 (Shaq) — The ONE list of task statuses. Every dropdown, chip,
+// preview and export uses it, so a task never shows a name that isn't a
+// real status (cards used to say "Active"/"Done").
+export const TASK_STATUSES = ["Not Started", "In Progress", "Past Due", "Completed"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+// The status to show for any task, even old data with a missing or
+// unknown status: done tasks say Completed, unknown open ones In Progress.
+export const taskStatusLabel = (task: { completed: boolean; status?: string }): TaskStatus =>
+  task.completed || task.status === "Completed"
+    ? "Completed"
+    : (TASK_STATUSES as readonly string[]).includes(task.status ?? "")
+      ? (task.status as TaskStatus)
+      : "In Progress";
 
 // 2026-10-18 — Task lifecycle: completion, reopening, carry-forward, backfill
 
@@ -37,10 +61,12 @@ export const isChecklistComplete = (checklist: ChecklistItem[]): boolean => {
 // the completed flag, the "Completed" status, or an all-checked checklist.
 // This keeps old/stale data (flag and status disagreeing) from letting a
 // finished task keep moving forward.
+// 2026-12-12: a task reopened on purpose (status set back while every item
+// is still ticked) is not done again just because of its checklist.
 export const isTaskDone = (task: Task): boolean =>
   task.completed ||
   task.status === "Completed" ||
-  isChecklistComplete(task.checklist);
+  (!task.reopenedAt && isChecklistComplete(task.checklist));
 
 // 2026-11-05 — Completion date rules, in one place.
 // A completion date that is already set (assigned manually) wins; otherwise
@@ -126,11 +152,20 @@ export const applyChecklistChange = (
       completed: false,
       status: "In Progress",
       completedAt: null,
+      reopenedAt: now,
       updatedAt: now,
     };
   }
 
-  return { ...task, checklist, updatedAt: now };
+  // 2026-12-12: the empty first row a checklist adds on its own is not an
+  // edit. Stamping it made an old copy of the task look newest on sync.
+  const onlySeeded =
+    task.checklist.length === 0 &&
+    checklist.length === 1 &&
+    checklist[0].text.trim() === "" &&
+    !checklist[0].checked;
+
+  return onlySeeded ? { ...task, checklist } : { ...task, checklist, updatedAt: now };
 };
 
 // Safe to run any number of times: returns the same object when nothing
@@ -158,9 +193,45 @@ export const carryTaskForward = (
   return { ...task, dueDate: today, status: "Past Due" };
 };
 
+// 2026-12-12 — Opening a done task again (status set back, or an item
+// unchecked) is stamped, so sync can tell a real reopen from an old copy.
+export const reopenTask = (task: Task, status: string): Task => ({
+  ...task,
+  status,
+  completed: false,
+  completedAt: null,
+  reopenedAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+});
+
+// 2026-12-12 (Shaq) — Completed tasks stay put. When two copies of a task
+// meet on sync, a done copy beats a not-done copy, unless the not-done
+// copy was reopened AFTER the completion. Otherwise the newest edit wins.
+// Without this, an old copy (a page open since yesterday, another device)
+// could bring a finished task back to active with its checks cleared.
+export const pickTaskCopy = (a: Task, b: Task): Task => {
+  const aDone = isTaskDone(a);
+  const bDone = isTaskDone(b);
+
+  if (aDone !== bDone) {
+    const done = aDone ? a : b;
+    const open = aDone ? b : a;
+    const doneAt = done.completedAt ?? done.updatedAt ?? "";
+
+    return (open.reopenedAt ?? "") > doneAt ? open : done;
+  }
+
+  return (a.updatedAt ?? "") >= (b.updatedAt ?? "") ? a : b;
+};
+
 // Older tasks may lack createdAt / completedAt. No reliable history exists,
 // so createdAt becomes now and completedAt becomes null.
 export const backfillTask = (task: Task): Task => {
+  // 2026-12-12: an unknown status (e.g. "Active") becomes a real one.
+  if (!(TASK_STATUSES as readonly string[]).includes(task.status)) {
+    task = { ...task, status: taskStatusLabel(task) };
+  }
+
   if (task.createdAt && task.completedAt !== undefined) {
     return task;
   }

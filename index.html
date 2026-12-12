@@ -9,6 +9,14 @@
          page view per route instead. -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-1RNMPXMW2Z"></script>
     <script>
+      // 2026-12-12: analytics count the live site only. Previews
+      // (*.pages.dev), the test site and localhost were filling the
+      // reports with fake visits. ga-disable-<id> is Google's own off switch.
+      window.BED_LIVE_SITE = /^(www\.)?bettereveryday\.study$/.test(location.hostname);
+      if (!window.BED_LIVE_SITE) {
+        window['ga-disable-G-1RNMPXMW2Z'] = true;
+        window['ga-disable-G-89WWCF9JHW'] = true; // Firebase Analytics
+      }
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
@@ -21,14 +29,33 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
       <!-- Cloudflare Web Analytics -->
-    <script
-      type="module"
-      src="https://static.cloudflareinsights.com/beacon.min.js"
-      data-cf-beacon='{"token": "dd2f74f82e994fd2921da602e2f1f511"}'>
+    <!-- 2026-12-12: loaded on the live site only (see BED_LIVE_SITE above). -->
+    <script>
+      if (window.BED_LIVE_SITE) {
+        var cf = document.createElement('script');
+        cf.defer = true;
+        cf.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+        cf.setAttribute('data-cf-beacon', '{"token": "dd2f74f82e994fd2921da602e2f1f511"}');
+        document.head.appendChild(cf);
+      }
     </script>
     <!-- End Cloudflare Web Analytics -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Better Every Day</title>
+    <title>BetterEveryDay: task manager and team hub in one free app</title>
+    <!-- 2026-12-12: search and AI-agent basics. The app lives after "#",
+         which crawlers skip, so the plain pages at /features/ and
+         /business/ (built by scripts/build-seo.mjs) carry the detail. -->
+    <meta name="description" content="BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group&#39;s work live in one place." />
+    <link rel="canonical" href="https://bettereveryday.study/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BetterEveryDay" />
+    <meta property="og:title" content="BetterEveryDay: task manager and team hub in one free app" />
+    <meta property="og:description" content="BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group&#39;s work live in one place." />
+    <meta property="og:url" content="https://bettereveryday.study/" />
+    <meta property="og:image" content="https://bettereveryday.study/BetterEveryDayLogo.png" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <script type="application/ld+json">[{"@context":"https://schema.org","@type":"SoftwareApplication","name":"BetterEveryDay","alternateName":"Better Every Day","url":"https://bettereveryday.study/","description":"BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group's work live in one place.","applicationCategory":"BusinessApplication","applicationSubCategory":"Productivity","operatingSystem":"Web","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"author":{"@type":"Person","name":"Shaquille Codrington"},"image":"https://bettereveryday.study/BetterEveryDayLogo.png","sameAs":["https://github.com/ShaquilleCodrington/BetterEveryDay"],"license":"https://www.gnu.org/licenses/agpl-3.0.html","featureList":["Congruence (Focus, Planning, Recharge)","Task list with checklists","Calendar with team meetings","Block-based notebook","Knowledge nodes and graph","Journeys","Open groups","Business hub, team tiers and small teams","Payroll, bills, budget and invoices"]},{"@context":"https://schema.org","@type":"WebSite","name":"BetterEveryDay","alternateName":"Better Every Day","url":"https://bettereveryday.study/"}]</script>
     <style>
       /* Star canvas sits behind everything */
       #star-canvas {
@@ -82,6 +109,13 @@
     <div id="gradient-bg"></div>
     <div id="screen-tint"></div>
     <div id="root"></div>
+    <!-- 2026-12-12: readable without JavaScript (AI agents, simple crawlers). -->
+    <noscript>
+      <h1>BetterEveryDay</h1>
+      <p>Reduce the friction between ideas and action. BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group's work live in one place.</p>
+      <p><a href="/features/">All features</a> · <a href="/business/">Business mode</a> · <a href="/llms.txt">Summary for AI agents</a> · <a href="https://github.com/ShaquilleCodrington/BetterEveryDay">Source code</a></p>
+      <p>The app needs JavaScript turned on.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
     <script src="/starfield.js"></script>
     <script src="/cityscape.js"></script>

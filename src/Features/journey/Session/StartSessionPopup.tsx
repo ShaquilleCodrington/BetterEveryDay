@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useState } from "react";
 
 // 2026-12-04: Edit Session only. A page's session starts from a preset
@@ -45,7 +46,9 @@ export default function StartSessionPopup(
         });
     }
 
-    return (
+    // 2026-12-12 (Shaq): drawn on top of the whole window, so it is always
+    // in view, wherever the page is scrolled to.
+    return createPortal((
          <div
         style={{
             position: "fixed",
@@ -107,5 +110,5 @@ export default function StartSessionPopup(
                 <button onClick={onClose}>Cancel</button>
             </div>
         </div>
-    );
+    ), document.body);
 }

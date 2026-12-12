@@ -23,6 +23,8 @@ const OWNED_LISTS = [
     "knowledge.links",
     "knowledge.nodePages",
     "knowledge.mentions",
+    // 2026-12-12
+    "bettereveryday:reminders",
 ];
 
 export function claimGuestData(userId: string): number {

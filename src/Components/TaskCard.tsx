@@ -1,7 +1,9 @@
 import { useState, useSyncExternalStore } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ReactNode } from "react";
 import CheckList from "./Checklist";
 import type { ChecklistItem } from "./Checklist";
+import { TASK_STATUSES, taskStatusLabel } from "../Data/tasks";
 
 // ── Field order (shared by every task card) ─────────────────────────────
 // One order for all cards, saved on this computer. Lives in this file so
@@ -83,8 +85,9 @@ function moveField(field: TaskCardField, direction: -1 | 1) {
 // Up/down buttons shown inside the open accordion.
 function FieldOrderEditor({ order }: { order: TaskCardField[] }) {
   return (
-    <div style={{ marginTop: "10px" }}>
-      <strong>Card field order</strong>
+    // 2026-12-12 (Shaq): folded away, so an open card isn't a wall of buttons.
+    <details className="task-card-layout" onClick={(event) => event.stopPropagation()}>
+      <summary>Card field order</summary>
       {order.map((field, index) => (
         <div
           key={field}
@@ -109,7 +112,7 @@ function FieldOrderEditor({ order }: { order: TaskCardField[] }) {
           </button>
         </div>
       ))}
-    </div>
+    </details>
   );
 }
 
@@ -152,7 +155,8 @@ export type TaskFieldPatch = Partial<{
 // Same choices as the Edit Task popup.
 const MOOD_OPTIONS = ["Focused", "Planning", "Recharge"];
 const PRIORITY_OPTIONS = ["High", "Medium", "Low"];
-const STATUS_OPTIONS = ["Not Started", "In Progress", "Past Due", "Completed"];
+// 2026-12-12: the one shared status list (Data/tasks.ts).
+const STATUS_OPTIONS: string[] = [...TASK_STATUSES];
 
 // Keeps keys and clicks inside a field from reaching the page editor
 // (Enter making a new block, Backspace deleting one, a click opening
@@ -274,7 +278,7 @@ export default function TaskCard({
         <strong>Status</strong>
         <SelectField
           label="Status"
-          value={status ?? (completed ? "Completed" : "In Progress")}
+          value={taskStatusLabel({ completed, status })}
           options={STATUS_OPTIONS}
           onSave={setStatus}
         />
@@ -310,7 +314,7 @@ export default function TaskCard({
         key="status"
         className={`task-chip ${completed ? "task-status-done" : "task-status-active"}`}
       >
-        <strong>Status</strong> {completed ? "Done" : "Active"}
+        <strong>Status</strong> {taskStatusLabel({ completed, status })}
       </span>
     ),
     mood: (
@@ -332,6 +336,21 @@ export default function TaskCard({
         onClick={() => setIsOpen(!isOpen)}
       >
         {fieldOrder.map((field) => chips[field])}
+        {/* 2026-12-12 (Shaq): a clear handle to open the card. With the
+            chips now editable there was little left to click on. */}
+        <button
+          type="button"
+          className="task-card-toggle"
+          data-no-fit
+          aria-expanded={isOpen}
+          onClick={(event) => {
+            event.stopPropagation();
+            setIsOpen(!isOpen);
+          }}
+        >
+          {isOpen ? "Less" : "More"}
+          {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+        </button>
       </div>
 
       {/* 2026-11-30: notes sit right under the title, above the
@@ -362,20 +381,20 @@ export default function TaskCard({
       {isOpen && (
         <>
           {/* 2026-11-30: notes moved above the checklist. */}
-          <div className="task-updated">
-            Updated: {updatedAt}
-            <button onClick={onEdit} style={{ marginLeft: "10px" }}>Edit Task</button>
+          <div className="task-updated">Updated: {updatedAt}</div>
+          {/* 2026-12-12 (Shaq): small buttons in one row, not full width. */}
+          <div className="task-card-actions" onClick={(event) => event.stopPropagation()}>
+            <button onClick={onEdit}>Edit Task</button>
             {/* 2026-11-29 */}
             {onRemove && (
               <button
                 onClick={onRemove}
                 title="Take this card off the page. The task is kept."
-                style={{ marginLeft: "8px" }}
               >
                 Remove from Page
               </button>
             )}
-            <button onClick={onDelete} style={{ marginLeft: "8px" }}>Delete Task</button>
+            <button onClick={onDelete}>Delete Task</button>
           </div>
 
           <FieldOrderEditor order={fieldOrder} />

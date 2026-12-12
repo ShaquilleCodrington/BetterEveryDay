@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 // ======================================================
 // NodeTitlePopup.tsx             (added 2026-11-29)
 // ------------------------------------------------------
@@ -36,7 +37,9 @@ export default function NodeTitlePopup({ userId, onCreate, onClose, heading = "C
         if (result === null) onClose();
     }
 
-    return (
+    // 2026-12-12 (Shaq): drawn on top of the whole window, so it is always
+    // in view, wherever the page is scrolled to.
+    return createPortal((
         <div className="popup-overlay">
             <form
                 className="glass-panel popup-window"
@@ -85,5 +88,5 @@ export default function NodeTitlePopup({ userId, onCreate, onClose, heading = "C
                 </div>
             </form>
         </div>
-    );
+    ), document.body);
 }

@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { createPortal } from "react-dom";
 import { getConfirmBeforeDelete } from "../Data/generalSettings";
 
 interface PendingConfirm {
@@ -38,7 +39,10 @@ export function useConfirmDelete() {
         setPending(null);
     }
 
-    const confirmDialog = pending ? (
+    // 2026-12-12 (Shaq): drawn on top of the whole window (a portal), so
+    // the question is always in view, wherever the page is scrolled to.
+    // Inside a page panel it was placed relative to the panel instead.
+    const confirmDialog = pending ? createPortal(
         <div className="popup-overlay" onClick={handleCancel}>
             <div
                 className="glass-panel popup-window"
@@ -46,7 +50,7 @@ export function useConfirmDelete() {
                 onClick={(e) => e.stopPropagation()}
             >
                 <h2>Delete</h2>
-                <p style={{ margin: "0 0 4px", fontSize: "13px", color: "rgba(220,235,255,0.85)", lineHeight: 1.5 }}>
+                <p style={{ margin: "0 0 4px", fontSize: "13px", color: "var(--text-base)", lineHeight: 1.5 }}>
                     {pending.message}
                 </p>
                 <div className="popup-actions">
@@ -54,7 +58,8 @@ export function useConfirmDelete() {
                     <button onClick={handleCancel}>Cancel</button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     ) : null;
 
     return { requestDelete, confirmDialog };

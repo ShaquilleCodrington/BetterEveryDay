@@ -38,6 +38,10 @@ service cloud.firestore {
         ? request.auth.token.email.lower() : '';
     }
     // 2026-12-11: open groups. The public page names the tier people join at.
+    // 2026-12-12: the small teams you're in, from your own team record.
+    function myTeams(b) {
+      return get(/databases/$(database)/documents/businesses/$(b)/employees/$(get(memberPath(b, request.auth.uid)).data.employeeId)).data.get('teamIds', []);
+    }
     function publicPath(b) { return /databases/$(database)/documents/publicGroups/$(b); }
     function openToJoin(b, tierId) {
       return exists(publicPath(b)) && get(publicPath(b)).data.open == true
@@ -90,7 +94,10 @@ service cloud.firestore {
       }
 
       match /employees/{e} {
-        allow read: if allows(b, 'team', 'view') || allows(b, 'payroll', 'view');
+        // 2026-12-12: you can always read your own record (your small teams
+        // decide which shared pages and tasks you can ask for).
+        allow read: if allows(b, 'team', 'view') || allows(b, 'payroll', 'view')
+                    || (signedIn() && resource.data.uid == request.auth.uid);
         allow create: if allows(b, 'team', 'edit')
           // 2026-12-11: joining an open group: your own record, made in the
           // same write as your membership, at the same tier, off payroll.
@@ -156,6 +163,38 @@ service cloud.firestore {
           && (isOwner(b) || request.resource.data.maxRank >= myTier(b).rank)
           && (allows(b, 'team', 'edit') || (isMember(b) && resource.data.createdBy == request.auth.uid && request.resource.data.createdBy == request.auth.uid));
         allow delete: if allows(b, 'team', 'edit') || (isMember(b) && resource.data.createdBy == request.auth.uid);
+      }
+
+      // 2026-12-12 (Assignment 5 R&D): pages and tasks a member shares into
+      // the space, for everyone ("" team) or one small team. The person who
+      // shared it owns it; "edit" lets the people who can see it change the
+      // task's status/checklist or the page's text, nothing else.
+      // Readers must query by teamId in ["", ...their teams] (or by owner),
+      // because rules are not filters.
+      match /shared/{x} {
+        allow read: if isOwner(b) || (signedIn() && resource.data.ownerUid == request.auth.uid)
+                    || (isMember(b) && (resource.data.teamId == "" || resource.data.teamId in myTeams(b)));
+        allow create: if (isMember(b) || isOwner(b))
+          && request.resource.data.ownerUid == request.auth.uid
+          && request.resource.data.kind in ['page', 'task']
+          && request.resource.data.access in ['view', 'edit']
+          && request.resource.data.teamId is string
+          && (request.resource.data.teamId == "" || isOwner(b) || request.resource.data.teamId in myTeams(b));
+        allow update: if (
+            // The person who shared it: anything but who owns it.
+            (signedIn() && resource.data.ownerUid == request.auth.uid
+              && request.resource.data.ownerUid == resource.data.ownerUid
+              && request.resource.data.kind == resource.data.kind
+              && request.resource.data.access in ['view', 'edit']
+              && request.resource.data.teamId is string
+              && (request.resource.data.teamId == "" || isOwner(b) || request.resource.data.teamId in myTeams(b)))
+            // Someone it's shared with, when it allows editing: the content only.
+            || (isMember(b) && resource.data.access == 'edit'
+              && (resource.data.teamId == "" || resource.data.teamId in myTeams(b))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['task', 'page', 'updatedAt', 'updatedBy'])
+              && request.resource.data.updatedBy == request.auth.uid)
+          );
+        allow delete: if (signedIn() && resource.data.ownerUid == request.auth.uid) || isOwner(b) || allows(b, 'team', 'edit');
       }
 
       // 2026-12-11: people removed from an open group; they can't join

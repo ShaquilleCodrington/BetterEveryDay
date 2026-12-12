@@ -28,6 +28,7 @@
 
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { titleForPath } from "./features";
 
 // The Google Analytics measurement ID (same as in index.html).
 export const GA_MEASUREMENT_ID = "G-1RNMPXMW2Z";
@@ -43,6 +44,10 @@ export default function GooglePageViews() {
     const location = useLocation();
 
     useEffect(() => {
+        // 2026-12-12: one tab title per feature ("Budget | BetterEveryDay"),
+        // so reports show a row per feature instead of one title for all.
+        document.title = titleForPath(location.pathname);
+
         // Missing when the tag is blocked or couldn't load.
         if (typeof window.gtag !== "function") return;
 

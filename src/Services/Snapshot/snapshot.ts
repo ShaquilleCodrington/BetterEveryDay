@@ -1,5 +1,7 @@
 import type  { Task }  from "../../Data/tasks";
 import { loadTasks } from "../../Data/taskStorage";
+// 2026-12-12: reminders are their own records and sync like tasks.
+import { loadReminders, type Reminder } from "../../Data/reminders";
 import type { Notebook, NotebookFolder, 
         Page, Block,
         // 2026-11-28
@@ -62,6 +64,8 @@ export interface DeletedItems {
     knowledgeLinks: Record<string, string>;
     knowledgeNodePages: Record<string, string>;
     knowledgeMentions: Record<string, string>;
+    // 2026-12-12
+    reminders: Record<string, string>;
 }
 
 export type DeletedCollection = keyof DeletedItems;
@@ -100,6 +104,10 @@ export interface Snapshot {
     knowledgeNodePages: KnowledgeNodePage[];
     knowledgeMentions: KnowledgeMention[];
 
+    // 2026-12-12 (Shaq): reminders (Data/reminders.ts). Missing in older
+    // snapshots; normalizeSnapshot() fills in [].
+    reminders?: Reminder[];
+
     // 2026-12-09 (Shaq): your business on this device. A solo business
     // (just you) is saved only here, like your notes. Once it's a team the
     // shared database holds it, and this copy only tells your other devices
@@ -131,6 +139,7 @@ export function emptyDeleted(): DeletedItems {
         knowledgeLinks: {},
         knowledgeNodePages: {},
         knowledgeMentions: {},
+        reminders: {},
     };
 }
 
@@ -154,6 +163,7 @@ export function normalizeDeleted(
         knowledgeLinks: { ...(deleted?.knowledgeLinks ?? {}) },
         knowledgeNodePages: { ...(deleted?.knowledgeNodePages ?? {}) },
         knowledgeMentions: { ...(deleted?.knowledgeMentions ?? {}) },
+        reminders: { ...(deleted?.reminders ?? {}) },
     };
 }
 // Union of two deletion records. A deletion known to either side is kept.
@@ -246,6 +256,8 @@ function recordDeletions(
     mark("knowledgeLinks", before.knowledgeLinks ?? [], after.knowledgeLinks ?? [], cloud?.knowledgeLinks ?? [], item => item.id);
     mark("knowledgeNodePages", before.knowledgeNodePages ?? [], after.knowledgeNodePages ?? [], cloud?.knowledgeNodePages ?? [], item => item.id);
     mark("knowledgeMentions", before.knowledgeMentions ?? [], after.knowledgeMentions ?? [], cloud?.knowledgeMentions ?? [], item => item.id);
+    // 2026-12-12
+    mark("reminders", before.reminders ?? [], after.reminders ?? [], cloud?.reminders ?? [], item => item.id);
 
     return result;
 }
@@ -394,6 +406,9 @@ export async function createSnapshot(
             loadNodePages().filter(item => item.userId === userId),
         knowledgeMentions:
             loadMentions().filter(item => item.userId === userId),
+        // 2026-12-12
+        reminders:
+            loadReminders().filter(item => item.userId === userId),
         business: loadBusiness(),
         parkedBusiness: loadParkedSolo(),
         deleted: emptyDeleted(),
@@ -472,6 +487,8 @@ export function normalizeSnapshot(
             snapshot.knowledgeNodePages ?? [],
         knowledgeMentions:
             snapshot.knowledgeMentions ?? [],
+        reminders:
+            snapshot.reminders ?? [],
 
         business:
             snapshot.business ?? null,
@@ -1002,11 +1019,11 @@ export function updateCommentLikeSnapshot(
 // knowledge collections.
 function updateOwnedCollection<
     K extends "knowledgeNodes" | "knowledgeLinks" |
-        "knowledgeNodePages" | "knowledgeMentions"
+        "knowledgeNodePages" | "knowledgeMentions" | "reminders"
 >(
     snapshot: Snapshot,
     key: K,
-    storedItems: Snapshot[K][number][]
+    storedItems: NonNullable<Snapshot[K]>[number][]
 ): Snapshot {
     const saved: { id: string; updatedAt: string }[] =
         snapshot[key] ?? [];
@@ -1111,6 +1128,10 @@ export async function updateCurrentSnapshot(
 
     updatedSnapshot =
         updateOwnedCollection(updatedSnapshot, "knowledgeMentions", loadMentions());
+
+    // 2026-12-12
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "reminders", loadReminders());
 
     // 2026-12-09
     updatedSnapshot =

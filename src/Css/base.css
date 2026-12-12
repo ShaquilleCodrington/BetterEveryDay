@@ -22,6 +22,10 @@
   /* Background — transparent so starfield shows through */
   --bg-base:          transparent;
   --bg-solid:         #0c0a24;   /* a solid stand-in for the page, e.g. folder tabs */
+  /* 2026-12-12 (Shaq): dropdown lists and pickers use the pop-up colours
+     (near-black in dark, the page white in light), never dark purple. */
+  --bg-menu:          #121016;
+  color-scheme: dark;
   --bg-sidebar:       rgba(7, 4, 26, 0.65);
   --bg-toolbar:       rgba(7, 4, 26, 0.40);
   --bg-panel:         rgba(0, 0, 0, 0.65);
@@ -212,7 +216,8 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
-select option { background: #0f0a28; color: var(--text-base); }
+/* 2026-12-12 (Shaq): was #0f0a28 (dark purple) with black text on task cards. */
+select option { background: var(--bg-menu); color: var(--text-base); }
 
 label {
   font-size: var(--font-size-xs);
@@ -230,30 +235,33 @@ hr { border: none; border-top: 1px solid var(--border-hr); margin: var(--space-m
 
 p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
 
-/* ════ LIGHT MODE COLOURS (2026-12-11, Shaq) ═════════════════════════════
-   Every light-mode surface in Personal AND Business comes from these.
-     --light-main   : main content (page and cards)        #FCFCFD
-     --light-accent : accent white (sidebar, toolbar, tabs,
-                      hover)                               #F2F8FC
-     --light-extra  : another white when one is needed     #FDFDFC
-     --light-pages  : the page behind the cards (Shaq,
-                      Dec 11 evening)                      #FFFFF6
-     --light-ink    : the text colour (unchanged)
-   (Before Dec 11 these were worked out from hue/saturation/lightness dials.) */
+/* ════ LIGHT MODE COLOURS (2026-12-12, Shaq) ═════════════════════════════
+   Every light-mode surface in Personal AND Business comes from these four
+   lines. Change a hex code, save, and the dev server updates the page.
+     --light-pages  : the pages themselves: calendar, notebook page, task
+                      list, cards and panels (the warm white)    #FFFFF6
+     --light-around : the space around the pages, behind the
+                      cards (was the page white)                 #FCFCFD
+     --light-accent : sidebar, toolbar, folder tabs, and the
+                      colour a card turns on hover (bluish)      #F2F8FC
+     --light-extra  : a spare white, not used right now          #FDFDFC
+     --light-ink    : the text colour (H S% L%)
+   Dec 12 swap: the warm white moved from behind the cards onto the pages,
+   and the old page white moved behind them. */
 :root {
-  --light-main:   #FCFCFD;
+  --light-pages:  #FFFFF6;
+  --light-around: #FCFCFD;
   --light-accent: #F2F8FC;
   --light-extra:  #FDFDFC;
-  --light-pages:  #FFFFF6;
   --light-ink: 25 20% 11%;
 
   /* What the rest of the CSS reads (no need to touch). */
-  --light-bg:      var(--light-main);
-  --light-card:    var(--light-extra);
+  --light-bg:      var(--light-around);
+  --light-card:    var(--light-pages);
   --light-card-hover: var(--light-accent);
   --light-sidebar: var(--light-accent);
   --light-toolbar: var(--light-accent);
-  --light-gradient: var(--light-pages);
+  --light-gradient: var(--light-around);
 }
 
 /* ════ Light theme (2026-12-08) ════ */
@@ -270,6 +278,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
      warm white (the "What is Better Every Day?" panel): page #f6f5f1,
      cards #faf7ee, text hsl(var(--light-ink)). */
   --bg-solid:         var(--light-bg);
+  --bg-menu:          var(--light-pages);
+  color-scheme: light;
   --light-page:       var(--light-gradient);
   --bg-sidebar:       var(--light-sidebar);
   --bg-toolbar:       var(--light-toolbar);

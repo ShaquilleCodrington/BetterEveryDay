@@ -584,3 +584,21 @@
 .profile-username-check--taken, .profile-username-check--invalid { color: #f87171; }
 :root[data-theme="light"] .profile-username-check--available, :root[data-theme="light"] .profile-username-check--yours { color: #15803d; }
 :root[data-theme="light"] .profile-username-check--taken, :root[data-theme="light"] .profile-username-check--invalid { color: #b91c1c; }
+
+/* 2026-12-12: Settings > Deleted, "Completed tasks that came back" rows. */
+.deleted-lost-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.deleted-lost-row small {
+  margin-left: auto;
+  opacity: 0.6;
+}
+
+/* 2026-12-12: Settings panels that fold away under a divider. */
+.settings-sections .collapsible-section { max-width: 500px; }

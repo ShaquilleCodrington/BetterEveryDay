@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useState } from "react";
 
 
@@ -39,7 +40,9 @@ export default function JourneyPlanPopup(
         });
     }
 
-    return (
+    // 2026-12-12 (Shaq): drawn on top of the whole window, so it is always
+    // in view, wherever the page is scrolled to.
+    return createPortal((
         <div
             style={{
                 position: "fixed",
@@ -121,5 +124,5 @@ export default function JourneyPlanPopup(
                 </div>
             </div>
         </div>
-    );
+    ), document.body);
 }

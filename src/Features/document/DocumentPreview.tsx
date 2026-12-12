@@ -21,6 +21,7 @@ import { applyTheme, getDefaultTheme } from "../invoice/invoiceTheme";
 import { findFont } from "./documentFonts";
 import type { DocItem, DocPage, DocRun, DocStyle } from "./documentModel";
 import { TITLE_STYLE } from "./documentModel";
+import { taskStatusLabel } from "../../Data/tasks";
 
 function cssFor(style: DocStyle): CSSProperties {
     return {
@@ -82,7 +83,7 @@ function Item({ item }: { item: DocItem }) {
                     <div className="doc-task-title">{task.title || "Untitled task"}</div>
                     <div className="doc-task-meta">
                         {task.dueDate && <>Due {task.dueDate} · </>}
-                        {task.completed ? "Done" : "Active"}
+                        {taskStatusLabel(task)}
                         {task.priority && <> · Priority {task.priority}</>}
                     </div>
                     {task.checklist.length > 0 && (

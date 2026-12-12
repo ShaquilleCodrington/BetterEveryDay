@@ -32,8 +32,8 @@ function ToggleRow({ label, description, checked, onChange }: {
     return (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
             <div>
-                <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>{label}</p>
-                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>{description}</p>
+                <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{label}</p>
+                <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>{description}</p>
             </div>
             <label style={{ cursor: "pointer", flexShrink: 0 }}>
                 <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} style={{ display: "none" }} />
@@ -70,7 +70,7 @@ export default function NotebookSettingsPage() {
                 onClick={() => navigate("/settings")}
                 style={{
                     background: "transparent", border: "none",
-                    color: "rgba(160,190,255,0.7)", fontSize: "13px",
+                    color: "var(--text-faint)", fontSize: "13px",
                     cursor: "pointer", padding: "0 0 18px 0",
                     display: "flex", alignItems: "center", gap: "6px", boxShadow: "none",
                 }}

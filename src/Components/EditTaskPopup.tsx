@@ -1,5 +1,8 @@
 import { useState } from "react";
-import type { Task } from "../Data/tasks";
+import { TASK_STATUSES, taskStatusLabel, type Task } from "../Data/tasks";
+import ScheduleFields from "../Features/schedule/ScheduleFields";
+import ReminderLinks from "../Features/schedule/ReminderLinks";
+import type { Schedule } from "../Features/schedule/schedule";
 import { createPortal } from "react-dom";
 
 type EditTaskPopupProps = {
@@ -12,9 +15,12 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes);
   const [mood, setMood] = useState(task.mood);
-  const [status, setStatus] = useState(task.status);
+  const [status, setStatus] = useState<string>(taskStatusLabel(task));
   const [priority, setPriority] = useState(task.priority);
   const [dueDate, setDueDate] = useState(task.dueDate);
+  const [schedule, setSchedule] = useState<Schedule | undefined>(task.schedule);
+  // 2026-12-12: linked reminders (their own records, see Data/reminders.ts).
+  const [reminderIds, setReminderIds] = useState<string[]>(task.reminderIds ?? []);
 
    function handleSave() {
     // 2026-10-18 — Manual completion also records/clears completedAt
@@ -29,8 +35,13 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
       status,
       priority,
       dueDate,
+      // A repeat counts from the day it's due, even if ticked later.
+      schedule: schedule && { ...schedule, repeatAnchor: schedule.repeat === "none" ? undefined : dueDate },
+      reminderIds,
       completed: isNowCompleted,
       completedAt: isNowCompleted ? task.completedAt ?? now : null,
+      // 2026-12-12: setting a done task back is a real reopen (see pickTaskCopy).
+      reopenedAt: task.completed && !isNowCompleted ? now : task.reopenedAt ?? null,
       updatedAt: now,
     });
   }
@@ -69,13 +80,22 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </div>
 
+        {/* 2026-12-12: time, repeat and reminders (optional). */}
+        <ScheduleFields kind="task" value={schedule} onChange={setSchedule} />
+        <ReminderLinks
+          value={reminderIds}
+          onChange={setReminderIds}
+          title={title}
+          day={dueDate || new Date().toLocaleDateString("en-CA")}
+          start={schedule && !schedule.allDay ? schedule.start : undefined}
+          userId={task.userId}
+        />
+
         <div className="form-field">
           <label>Status</label>
           <select value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="Not Started">Not Started</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Past Due">Past Due</option>
-            <option value="Completed">Completed</option>
+            {/* 2026-12-12: the one shared status list. */}
+            {TASK_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
 

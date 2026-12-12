@@ -24,14 +24,18 @@ import {
 } from "../Services/Snapshot/snapshot";
 import {
     findDeletedItems,
+    findLostCompletions,
     listHistory,
+    type LostCompletion,
     type DeletedMatch,
     type HistorySummary,
 } from "../Services/Snapshot/syncHistory";
 import {
+    autoSync,
     restoreDeletedItems,
     restoreFromHistory,
 } from "../Services/Snapshot/syncManager";
+import { loadTasks, saveTasks } from "../Data/taskStorage";
 
 // Carries the success message across the reload.
 const RESTORE_MESSAGE_KEY = "deletedPageMessage";
@@ -50,6 +54,8 @@ const GROUP_ORDER: { key: string; label: string }[] = [
     // 2026-11-28
     { key: "knowledgeLinks", label: "Knowledge links" },
     { key: "knowledgeNodePages", label: "Pages on nodes" },
+    // 2026-12-12
+    { key: "reminders", label: "Reminders" },
 ];
 
 // Best available name for an item. Falls back to its ID.
@@ -115,6 +121,9 @@ export default function DeletedPage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // 2026-12-12: completed tasks the old sync opened again.
+    const [lost, setLost] = useState<LostCompletion[] | null>(null);
+    const [lostPicks, setLostPicks] = useState<Set<string>>(new Set());
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -215,6 +224,49 @@ export default function DeletedPage() {
         }
     }
 
+    // 2026-12-12 — Looks through the daily snapshots (newest first) for
+    // tasks that were completed there but are open now.
+    async function findLost() {
+        if (!userId) {
+            return;
+        }
+
+        setBusy(true);
+        setError(null);
+
+        try {
+            const found =
+                await findLostCompletions(userId, loadTasks(), history.map(entry => entry.id));
+
+            setLost(found);
+            setLostPicks(new Set(found.map(entry => entry.restored.id)));
+        } catch (findError) {
+            console.error("[deleted] Completion check failed:", findError);
+            setError("Could not read the snapshots. Try again in a moment.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    // Puts the picked tasks back to completed, then syncs. Only those
+    // tasks change; nothing is deleted.
+    async function bringBackLost() {
+        if (!userId || !lost) {
+            return;
+        }
+
+        const picked = new Map(
+            lost
+                .filter(entry => lostPicks.has(entry.restored.id))
+                .map(entry => [entry.restored.id, entry.restored] as const)
+        );
+
+        setBusy(true);
+        saveTasks(loadTasks().map(task => picked.get(task.id) ?? task));
+        await autoSync(userId);
+        finishRestore(`Marked ${picked.size} task(s) completed again.`);
+    }
+
     const recoverable = matches.filter(match => match.item !== null);
     const unrecoverableCount = matches.length - recoverable.length;
 
@@ -225,7 +277,7 @@ export default function DeletedPage() {
                 onClick={() => navigate("/settings")}
                 style={{
                     background: "transparent", border: "none",
-                    color: "rgba(160,190,255,0.7)", fontSize: "13px",
+                    color: "var(--text-faint)", fontSize: "13px",
                     cursor: "pointer", padding: "0 0 18px 0",
                     display: "flex", alignItems: "center", gap: "6px", boxShadow: "none",
                 }}
@@ -236,15 +288,15 @@ export default function DeletedPage() {
             <h1>Deleted</h1>
 
             {loading && (
-                <p style={{ color: "rgba(220,235,255,0.7)", fontSize: "13px" }}>Loading…</p>
+                <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>Loading…</p>
             )}
 
             {error && (
-                <p style={{ color: "rgba(255,150,150,0.9)", fontSize: "13px" }}>{error}</p>
+                <p style={{ color: "var(--text-base)", fontSize: "13px" }}>{error}</p>
             )}
 
             {message && (
-                <p style={{ color: "rgba(150,255,190,0.9)", fontSize: "13px" }}>{message}</p>
+                <p style={{ color: "var(--text-base)", fontSize: "13px" }}>{message}</p>
             )}
 
             {/* ── Recently deleted ─────────────────────────────────────── */}
@@ -252,13 +304,13 @@ export default function DeletedPage() {
                 <h2>Recently deleted</h2>
                 <hr />
 
-                <p style={{ margin: "0 0 12px", fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--text-faint)" }}>
                     Deletions are remembered for {DELETED_RETENTION_DAYS} days.
                     Restoring an item brings it back on all your devices.
                 </p>
 
                 {!loading && recoverable.length === 0 && (
-                    <p style={{ color: "rgba(220,235,255,0.7)", fontSize: "13px" }}>
+                    <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>
                         Nothing to restore.
                     </p>
                 )}
@@ -284,7 +336,7 @@ export default function DeletedPage() {
 
                     return (
                         <details key={group.key} style={{ marginBottom: "10px" }}>
-                            <summary style={{ cursor: "pointer", color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>
+                            <summary style={{ cursor: "pointer", color: "var(--text-base)", fontSize: "13px" }}>
                                 {group.label} ({items.length})
                             </summary>
 
@@ -307,10 +359,10 @@ export default function DeletedPage() {
                                         }}
                                     >
                                         <div style={{ minWidth: 0 }}>
-                                            <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>
+                                            <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>
                                                 {itemLabel(match)}
                                             </p>
-                                            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>
+                                            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>
                                                 Deleted {formatDate(match.deletedAt)} · {daysLeft(match.deletedAt)} day(s) left
                                             </p>
                                         </div>
@@ -331,9 +383,62 @@ export default function DeletedPage() {
                 })}
 
                 {!loading && unrecoverableCount > 0 && (
-                    <p style={{ margin: "14px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>
+                    <p style={{ margin: "14px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>
                         {unrecoverableCount} deleted item(s) have no saved copy in the daily snapshots and can't be restored from here.
                     </p>
+                )}
+            </div>
+
+            {/* ── Completed tasks that came back (2026-12-12) ──────────── */}
+            <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "600px" }}>
+                <h2>Completed tasks that came back</h2>
+                <hr />
+
+                <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--text-faint)" }}>
+                    Finds tasks that were completed in a daily snapshot but are open
+                    again now. Each one goes back to completed with its checks and the
+                    day it was completed. Nothing is deleted.
+                </p>
+
+                {lost === null && (
+                    <button disabled={busy || history.length === 0} onClick={() => void findLost()}>
+                        Look for them
+                    </button>
+                )}
+
+                {lost !== null && lost.length === 0 && (
+                    <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>
+                        None found. Every completed task is still completed.
+                    </p>
+                )}
+
+                {lost !== null && lost.length > 0 && (
+                    <>
+                        {lost.map(entry => (
+                            <label key={entry.restored.id} className="deleted-lost-row">
+                                <input
+                                    type="checkbox"
+                                    checked={lostPicks.has(entry.restored.id)}
+                                    onChange={() => setLostPicks(current => {
+                                        const next = new Set(current);
+                                        if (next.has(entry.restored.id)) next.delete(entry.restored.id);
+                                        else next.add(entry.restored.id);
+                                        return next;
+                                    })}
+                                />
+                                <span>{entry.restored.title || "Untitled task"}</span>
+                                <small>completed {entry.restored.dueDate}</small>
+                            </label>
+                        ))}
+
+                        <button
+                            disabled={busy || lostPicks.size === 0}
+                            onClick={() => void bringBackLost()}
+                            style={{ marginTop: "10px" }}
+                        >
+                            Mark {lostPicks.size} completed again
+                        </button>
+                    </>
                 )}
             </div>
 
@@ -342,14 +447,14 @@ export default function DeletedPage() {
                 <h2>Daily snapshots</h2>
                 <hr />
 
-                <p style={{ margin: "0 0 12px", fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
+                <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--text-faint)" }}>
                     One copy is saved each day, taken before that day's first sync.
                     "Restore missing" adds back everything in a snapshot that your
                     current data doesn't have, including items you deleted on purpose.
                 </p>
 
                 {!loading && history.length === 0 && (
-                    <p style={{ color: "rgba(220,235,255,0.7)", fontSize: "13px" }}>
+                    <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>
                         No snapshots saved yet.
                     </p>
                 )}
@@ -364,10 +469,10 @@ export default function DeletedPage() {
                         }}
                     >
                         <div style={{ minWidth: 0 }}>
-                            <p style={{ margin: 0, color: "rgba(220,235,255,0.9)", fontSize: "13px" }}>
+                            <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>
                                 {entry.id}
                             </p>
-                            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "rgba(255,255,255,0.4)" }}>
+                            <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>
                                 Saved {formatDate(entry.savedAt)} · {countsLine(entry.counts)}
                             </p>
                         </div>

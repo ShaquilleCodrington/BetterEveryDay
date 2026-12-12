@@ -116,6 +116,10 @@ import { initializeDefaults } from "./Data/defaultContent.ts";
 import ShowcaseSection from "./Features/community/ShowcaseSection";
 import OpenGroupsSection from "./Features/community/OpenGroups";
 import Walkthrough from "./Components/Walkthrough";
+import ReminderWatcher from "./Features/schedule/ReminderWatcher";
+import { useScheduleEffects } from "./Features/schedule/useScheduleEffects";
+import { useReminderGoogleSync, useReminders } from "./Features/schedule/useReminders";
+import { useSharedTaskSync } from "./Features/business/useSharedTaskSync";
 
 // Pages are loaded the first time they are opened (code splitting).
 const FocusPage = lazy(() => import("./pages/FocusPage"));
@@ -480,6 +484,25 @@ function MainLayout({
     saveTasks(tasks);
   }, [tasks]);
 
+  // 2026-12-12: repeating tasks and Google Calendar follow every task change.
+  useScheduleEffects(tasks, setTasks);
+  // 2026-12-12: reminders are their own records; Google Calendar follows them.
+  const reminders = useReminders();
+  useReminderGoogleSync(reminders);
+  // 2026-12-12: tasks shared into a team follow teammates' changes, both ways.
+  useSharedTaskSync(tasks, setTasks, currentUser);
+
+  // 2026-12-12: the app can stay open past midnight. Coming back to it
+  // runs the same daily step as opening it (open tasks move to today,
+  // done tasks stay where they were completed).
+  useEffect(() => {
+    const onReturn = () => {
+      if (document.visibilityState === "visible") setTasks((current) => refreshTaskLifecycle(current));
+    };
+    document.addEventListener("visibilitychange", onReturn);
+    return () => document.removeEventListener("visibilitychange", onReturn);
+  }, []);
+
   // 2026-12-11: a page (notebook, journey) saved tasks of its own.
   // Pick them up, so they show everywhere and aren't saved over.
   useEffect(() => {
@@ -611,6 +634,8 @@ function MainLayout({
           )}
           {/* 2026-12-11: first-time walkthrough (skippable). */}
           <Walkthrough />
+          {/* 2026-12-12: task reminders while the app is open, and missed ones. */}
+          <ReminderWatcher tasks={tasks} reminders={reminders} />
           <Toolbar
             currentUser={currentUser}
             onLogin={onLogin}

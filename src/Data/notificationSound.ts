@@ -9,7 +9,7 @@
 // including from another window.
 // ======================================================
 
-import { playPreset } from "./soundPresets";
+import { playPreset, type NotificationSoundPreset } from "./soundPresets";
 import { getNotificationSoundSettings } from "./notificationSettings";
 
 {/* Plays the currently configured notification sound (preset or custom), respecting the enabled flag and volume. */}
@@ -49,4 +49,22 @@ export function playCustomFile(filePath: string, volume: number): void {
     const audio = new Audio(filePath);
     audio.volume = Math.max(0, Math.min(1, volume));
     audio.play().catch(error => console.error("[notificationSound] custom playback failed:", error));
+}
+
+// 2026-12-12 (Shaq): task reminders get their own sound, a short chirp by
+// default, so small alerts don't sound like the timer. Same on/off switch
+// and volume as the timer sound.
+export const REMINDER_SOUND_KEY = "notif-reminder-preset";
+export function getReminderPreset(): NotificationSoundPreset {
+    return (localStorage.getItem(REMINDER_SOUND_KEY) as NotificationSoundPreset | null) ?? "chirp";
+}
+// A reminder can pick its own sound (Reminder.sound); empty = this default.
+export function playReminderSound(preset?: NotificationSoundPreset | ""): void {
+    const settings = getNotificationSoundSettings();
+    if (!settings.enabled) return;
+    try {
+        playPreset(preset || getReminderPreset(), settings.volume);
+    } catch (error) {
+        console.error("[notificationSound] failed to play reminder sound:", error);
+    }
 }

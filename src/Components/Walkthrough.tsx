@@ -78,6 +78,14 @@ const STEPS: Step[] = [
             return !!task && task.title.trim() !== "" && task.dueDate !== "";
         },
     },
+    // 2026-12-12 (Shaq): people didn't know a card opens. Edit, Remove
+    // from Page and Delete are inside.
+    {
+        title: "Open the card",
+        text: "Press More on the card. It opens the task's notes and its Edit, Remove from Page and Delete buttons.",
+        targets: [{ selector: ".task-card-toggle" }],
+        done: () => document.querySelector(".task-card-toggle[aria-expanded='true']") !== null,
+    },
     {
         title: "See it on your Calendar",
         text: "The same task is already on your Calendar. Click Calendar to find it on its day.",

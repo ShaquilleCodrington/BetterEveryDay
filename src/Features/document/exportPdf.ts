@@ -27,6 +27,7 @@ import { TITLE_STYLE } from "./documentModel";
 import type { InvoiceData } from "../invoice/types";
 // 2026-12-04: templates and the shared sums.
 import { formatMoney, getDrawTheme, getTemplateId, invoiceTotal, lineTotal } from "../invoice/invoiceTemplates";
+import { taskStatusLabel } from "../../Data/tasks";
 
 // US Letter, with the preview's 0.65in margins.
 const PAGE_WIDTH = 612;
@@ -106,7 +107,7 @@ function itemContent(item: DocItem): unknown {
             const { task } = item;
             const meta = [
                 task.dueDate ? `Due ${task.dueDate}` : "",
-                task.completed ? "Done" : "Active",
+                taskStatusLabel(task),
                 task.priority ? `Priority ${task.priority}` : "",
             ].filter(Boolean).join(" · ");
 

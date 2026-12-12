@@ -30,7 +30,7 @@ import {
 import { autoSync } from "../../../Services/Snapshot/syncManager";
 import { nodeIdsOnPages } from "../utils/knowledgeRules";
 
-import { loadTasks, saveTasks } from "../../../Data/taskStorage";
+import { loadTasks, saveTasks, TASKS_CHANGED_EVENT } from "../../../Data/taskStorage";
 
 import {
     createNotebook,  createPage,
@@ -107,6 +107,18 @@ export function useNotesPageFunctions({
         setPages(loadPages());
         setBlocks(loadBlocks());
         setTasks(loadTasks());
+    }, []);
+
+    // 2026-12-12: a page stays open in its tab while tasks change on
+    // other pages or come in from sync. Follow every save, so this
+    // page never holds (or writes back) an old copy of a task.
+    useEffect(() =>
+    {
+        const reload = () => setTasks(loadTasks());
+
+        window.addEventListener(TASKS_CHANGED_EVENT, reload);
+
+        return () => window.removeEventListener(TASKS_CHANGED_EVENT, reload);
     }, []);
 
     // ==================================================
@@ -1720,8 +1732,11 @@ export function useNotesPageFunctions({
         updatedTask: Task
     )
     {
+        // 2026-12-12: change the one task in the SAVED list, not in this
+        // page's copy, so other tasks are never put back to how they were
+        // when the page opened (that undid completed tasks).
         const updatedTasks =
-            tasks.map((task) =>
+            loadTasks().map((task) =>
             {
                 if (
                     task.id !== updatedTask.id
@@ -1742,8 +1757,9 @@ export function useNotesPageFunctions({
         taskId: string
     )
     {
+        // 2026-12-12: from the saved list (see handleEditTask).
         const updatedTasks =
-            tasks.filter(
+            loadTasks().filter(
                 (task) =>
                     task.id !== taskId
             );
@@ -1781,18 +1797,15 @@ export function useNotesPageFunctions({
         task: Task
     )
     {
-        setTasks((prev) =>
-        {
-            const updated =
-            [
-                ...prev,
-                task,
-            ];
+        // 2026-12-12: added to the saved list (see handleEditTask).
+        const updated =
+        [
+            ...loadTasks(),
+            task,
+        ];
 
-            saveTasks(updated);
-
-            return updated;
-        });
+        setTasks(updated);
+        saveTasks(updated);
     }
 
 

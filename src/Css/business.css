@@ -955,3 +955,24 @@
 .space-grow__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .space-grow__ask { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--border-panel-hover); border-radius: 10px; max-width: 70ch; }
 .space-grow__ask p { margin: 0; }
+
+/* ════ Shared pages and tasks (Teams page, 2026-12-12) ══════════════════ */
+.shared-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 14px; }
+.shared-form select { width: auto; flex: 1 1 140px; }
+.shared-item { border: 1px solid var(--border-panel); border-radius: 10px; padding: 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); }
+.shared-item__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.shared-item__head strong { font-size: 15px; color: var(--text-heading); }
+.shared-badge { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-panel); color: var(--text-label); }
+.shared-badge--task { border-color: rgba(0, 113, 227, 0.45); }
+.shared-badge--page { border-color: rgba(52, 168, 83, 0.55); }
+.shared-task { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.shared-task select { width: auto; }
+.shared-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-base); text-transform: none; letter-spacing: normal; margin: 0; }
+.shared-check input { width: auto; margin: 0; }
+.shared-page { display: flex; flex-direction: column; gap: 6px; }
+.shared-page p { margin: 0; color: var(--text-base); white-space: pre-wrap; }
+.shared-page textarea { width: 100%; resize: vertical; font: inherit; }
+.shared-page__heading { font-weight: 700; font-size: 15px; }
+.shared-item__edited { margin: 0; font-size: 11px; }
+.shared-item__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.shared-item__actions button { font-size: 12px; padding: 4px 10px; }

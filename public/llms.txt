@@ -1,0 +1,35 @@
+# BetterEveryDay
+
+> BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group's work live in one place.
+
+BetterEveryDay is one account with two sides. The personal side (tasks, notebook, calendar, journeys) is where you get your own work done. The business side (a hub for your company or group, team tiers, meetings and money) is where people work together. A meeting your group plans lands on your own calendar, and the tasks you plan for the group sit next to your own. Each side makes the other more useful, so you don't need a second app for the team.
+
+BetterEveryDay (bettereveryday.study) is a web app by Shaquille Codrington. It is free during beta and open source under the AGPL-3.0 license (https://github.com/ShaquilleCodrington/BetterEveryDay). It is not affiliated with other products or brands that use the words "Better Every Day".
+
+- Open the app: https://bettereveryday.study/#/dashboard
+- All features: https://bettereveryday.study/features/
+
+## Personal features
+
+- [Congruence](https://bettereveryday.study/features/congruence/): Pick Focus, Planning or Recharge and BetterEveryDay shows the tasks that fit your mindset, with a workspace colour that matches it.
+- [Task List](https://bettereveryday.study/features/task-list/): Every task in one list, with checklists, due dates, notes, mood and priority. Unfinished tasks carry forward so nothing disappears.
+- [Calendar](https://bettereveryday.study/features/calendar/): Plan your day, week and month. See your tasks on the day they're due, plus your group's meetings with join links, in one calendar.
+- [Notebook](https://bettereveryday.study/features/notebook/): A block-based notebook for notes, lists and structure. Type /task to drop a real task into any page, and link pages with [[nodes]].
+- [Knowledge Nodes](https://bettereveryday.study/features/nodes/): Turn topics into nodes that tie your pages together, see everything you know in a graph, and publish a node to share it.
+- [Journeys](https://bettereveryday.study/features/journeys/): Turn a goal or project into a plan with its own notebook, timed work sessions and reminders, and follow your progress to the end.
+- [Community](https://bettereveryday.study/features/community/): Read public pages and nodes, take the BetterEveryDay tour, and tell us what to fix and build next on the Feedback Board.
+- [Open Groups](https://bettereveryday.study/features/open-groups/): Browse groups that are open to join, like study groups and job-search circles, and join one to share meetings, teams and plans.
+
+## Business features
+
+- [Business mode](https://bettereveryday.study/business/): Switch BetterEveryDay to Business mode for a hub with team tiers, small teams, meetings, payroll, bills, budget and invoices, on the same account.
+- [Business Hub and Meetings](https://bettereveryday.study/business/hub/): The front page of your company or group: what's coming up, meetings for everyone or one team, and join links that land on everyone's calendar.
+- [Team, Tiers and Small Teams](https://bettereveryday.study/business/team/): Invite people by @username or email, give each tier its own access to every area, and split your group into small teams.
+- [Payroll Tracking](https://bettereveryday.study/business/payroll/): Track who gets paid, how much and when. Upcoming pay dates show on the Hub and count against the month's money.
+- [Bills](https://bettereveryday.study/business/bills/): List the bills you need to pay with due dates, mark them paid, and see monthly totals by category.
+- [Budget](https://bettereveryday.study/business/budget/): Set money on hand and monthly income, plan budget lines by category, and see what's left. Unspent money carries over.
+- [Invoices](https://bettereveryday.study/business/invoices/): Make an invoice, fill in the lines, and export it as a PDF to send to your client.
+
+## Optional
+
+- [Source code](https://github.com/ShaquilleCodrington/BetterEveryDay): React, TypeScript, Vite and Firebase.

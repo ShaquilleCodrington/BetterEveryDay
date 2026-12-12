@@ -1,0 +1,127 @@
+/* 2026-12-12: style for the feature pages (scripts/build-seo.mjs).
+   Matches the website: warm gradient behind bordered modules, a dark hero,
+   one dark content section in the hero's colours, charcoal footer.
+   Colours and sizes are copied from the website's index.css and app.css. */
+:root {
+  --gradient-start: hsl(25 20% 11%);
+  --gradient-end: hsl(45 40% 82%);
+  --text-base: #292823;
+  --text-heading: #757171;
+  --text-link: #2a4ca4;
+  --surface-panel: rgba(250, 247, 238, 0.94);
+  --text-on-dark: #cec6e4;
+  --text-on-dark-muted: #c3bbda;
+  --contact-bg: #1c1c1f;
+  --contact-text: #ffffff;
+  --contact-text-muted: #c9c9ce;
+  --border-hero: #4a4756;
+  --border-module: #8a867c;
+  --border-contact: #55555c;
+  --border-width: 6px;
+  --radius-md: 12px;
+  --gap: 8px;
+  --pad: 28px;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--gradient-start); }
+body {
+  min-height: 100vh;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-base);
+  background: linear-gradient(158deg, var(--gradient-start) 0%, var(--gradient-end) 100%);
+}
+a { color: var(--text-link); }
+.seo-shell { display: flex; flex-direction: column; gap: var(--gap); padding: var(--gap); }
+
+/* Top bar, like the website's navbar */
+.seo-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  min-height: 56px; padding: 6px 20px;
+  background: var(--surface-panel);
+  border: var(--border-width) solid var(--border-module);
+  border-radius: var(--radius-md);
+}
+.seo-brand { color: var(--text-heading); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.seo-cta {
+  display: inline-block; padding: 6px 16px; border-radius: 999px;
+  background: rgba(31, 30, 26, 0.06); color: var(--text-heading);
+  font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+
+/* Hero, like the website's night-sky hero (without the moving city) */
+.seo-hero {
+  display: flex; flex-direction: column; align-items: flex-start;
+  min-height: clamp(220px, 30dvh, 420px); justify-content: center;
+  padding: var(--pad);
+  background: #08051a;
+  border: var(--border-width) solid var(--border-hero);
+  border-radius: var(--radius-md);
+}
+.seo-crumbs { font-size: 12px; color: var(--text-on-dark-muted); }
+.seo-crumbs a { color: var(--text-on-dark); }
+.seo-hero h1 {
+  margin: 6px 0 8px; color: var(--text-on-dark);
+  font-size: clamp(32px, 5vw, 60px); line-height: 1.1; overflow-wrap: anywhere;
+}
+.seo-lede { max-width: 720px; color: var(--text-on-dark-muted); font-size: 16px; }
+.seo-hero-button {
+  margin-top: 20px; padding: 8px 20px; border-radius: 999px;
+  background: var(--surface-panel); color: var(--text-heading);
+  font-size: 12px; font-weight: 600; text-decoration: none;
+}
+
+/* 2026-12-12 (Shaq): one dark section in the hero's colours instead of the
+   brown and cream blocks. Sections are split by a thin line. */
+.seo-features {
+  display: flex; flex-direction: column;
+  padding: 0 var(--pad);
+  color: var(--text-on-dark-muted);
+  background: #0e0a24;
+  border: var(--border-width) solid var(--border-hero);
+  border-radius: var(--radius-md);
+}
+.seo-block { padding: var(--pad) 0; }
+.seo-block + .seo-block { border-top: 1px solid var(--border-hero); }
+.seo-block h2 { color: var(--text-on-dark); font-size: clamp(18px, 1.7vw, 22px); font-weight: 600; line-height: 1.3; }
+.seo-block p, .seo-block ol, .seo-block ul { margin-top: 14px; max-width: 900px; }
+.seo-block ol, .seo-block ul { padding-left: 20px; }
+.seo-block li { margin: 6px 0; }
+.seo-block a { color: var(--text-on-dark); }
+.seo-index li { margin: 0 0 10px; }
+.seo-index a { font-weight: 600; }
+
+/* Footer, like the website's charcoal contact section */
+.seo-footer {
+  padding: var(--pad);
+  color: var(--contact-text-muted);
+  background: var(--contact-bg);
+  border: var(--border-width) solid var(--border-contact);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+}
+.seo-footer a { color: var(--contact-text); }
+.seo-footer > p { margin-top: 14px; }
+.seo-nav p { margin: 6px 0; }
+.seo-nav a, .seo-nav span { margin-right: 12px; white-space: nowrap; }
+.seo-nav strong { display: inline-block; min-width: 80px; margin-right: 6px; color: var(--contact-text); }
+.seo-nav span { font-weight: 700; color: var(--text-on-dark); }
+
+.seo-cta-short { display: none; }
+@media (max-width: 560px) {
+  .seo-cta-long { display: none; }
+  .seo-cta-short { display: inline; }
+}
+@media (max-width: 480px) {
+  .seo-hero, .seo-footer { padding: 20px 14px; }
+  .seo-features { padding: 0 14px; }
+  .seo-block { padding: 20px 0; }
+}
+/* 2026-12-12: logo (black words on the light bar, white words on the charcoal footer) */
+.seo-brand img { display: block; height: 32px; width: auto; }
+.seo-footer-logo { display: block; height: 40px; width: auto; margin-bottom: 14px; }
+
+/* 2026-12-12: legal pages (Privacy Policy): plain reading text, no extras. */
+.seo-legal { line-height: 1.7; }
+.seo-legal strong { color: var(--text-on-dark); }

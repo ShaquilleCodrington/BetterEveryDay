@@ -54,6 +54,8 @@ import {
     loadNodePages, saveNodePages,
     loadMentions, saveMentions,
 } from "../../Features/notes/storage/knowledgeStorage";
+import { pickTaskCopy, type Task } from "../../Data/tasks";
+import { loadReminders, saveReminders } from "../../Data/reminders";
 import { nodeIdsOnPages } from "../../Features/notes/utils/knowledgeRules";
 // 2026-12-09: a solo business travels with your snapshot.
 import type { BusinessData } from "../../Features/business/types";
@@ -134,11 +136,15 @@ export async function applicationClosing(userId: string): Promise<Snapshot | nul
 //     permanent, so it beats any edit and any copy on the other side.
 //   - On both sides: newest updatedAt wins.
 //   - On one side only: kept.
+// 2026-12-12: pick (optional) chooses between two copies of one item.
+// Tasks pass pickTaskCopy, so a completed task is never undone by an
+// older copy. Everything else keeps "newest updatedAt wins".
 function reconcileCollection<T extends { updatedAt?: string }>(
     localItems: T[],
     cloudItems: T[],
     deletedIds: Record<string, string>,
-    getId: (item: T) => string
+    getId: (item: T) => string,
+    pick?: (local: T, cloud: T) => T
 ): T[] {
     const localById = new Map(
         localItems.map(item => [getId(item), item] as const)
@@ -162,6 +168,16 @@ function reconcileCollection<T extends { updatedAt?: string }>(
 
         const localItem = localById.get(id);
         const cloudItem = cloudById.get(id);
+
+        if (localItem && cloudItem && pick) {
+            const kept = pick(localItem, cloudItem);
+            resolvedItems.push(
+                kept === localItem
+                    ? keepLatestVisibility(localItem, cloudItem)
+                    : keepLatestVisibility(cloudItem, localItem)
+            );
+            continue;
+        }
 
         if (localItem && cloudItem) {
             const localTime = localItem.updatedAt ?? "";
@@ -204,6 +220,8 @@ function keepLatestVisibility<T>(winner: T, other: T): T {
 }
 
 const byId = (item: { id: string }) => item.id;
+// 2026-12-12: completed tasks stay completed (see pickTaskCopy).
+const pickTask = (local: Task, cloud: Task) => pickTaskCopy(local, cloud);
 const byJourneyId = (item: { journeyId: string }) => item.journeyId;
 
 
@@ -282,7 +300,9 @@ export function reconcileSnapshots(
                 localSnapshot.tasks,
                 cloudSnapshot.tasks,
                 deleted.tasks,
-                byId
+                byId,
+                // 2026-12-12
+                pickTask
             ),
 
         pages:
@@ -392,6 +412,15 @@ export function reconcileSnapshots(
                 byId
             ),
 
+        // 2026-12-12
+        reminders:
+            reconcileCollection(
+                localSnapshot.reminders ?? [],
+                cloudSnapshot.reminders ?? [],
+                deleted.reminders,
+                byId
+            ),
+
         // 2026-12-09: the newer save of the business wins.
         business:
             newerBusiness(localSnapshot.business ?? null, cloudSnapshot.business ?? null),
@@ -464,7 +493,9 @@ export async function restoreSnapshotToLocalStorage(
             currentTasks,
             snapshot.tasks,
             deleted.tasks,
-            byId
+            byId,
+            // 2026-12-12
+            pickTask
         );
 
     const restoredNotebookFolders =
@@ -505,6 +536,15 @@ export async function restoreSnapshotToLocalStorage(
             loadMentions(),
             snapshot.knowledgeMentions ?? [],
             deleted.knowledgeMentions,
+            byId
+        );
+
+    // 2026-12-12
+    const restoredReminders =
+        reconcileCollection(
+            loadReminders(),
+            snapshot.reminders ?? [],
+            deleted.reminders,
             byId
         );
 
@@ -595,6 +635,7 @@ export async function restoreSnapshotToLocalStorage(
     saveLinks(restoredLinks);
     saveNodePages(restoredNodePages);
     saveMentions(restoredMentions);
+    saveReminders(restoredReminders);
 
     saveTasks(
         restoredTasks
@@ -690,6 +731,11 @@ export async function restoreSnapshotToLocalStorage(
 
         knowledgeMentions:
             restoredMentions.filter(
+                item => item.userId === snapshot.userId
+            ),
+
+        reminders:
+            restoredReminders.filter(
                 item => item.userId === snapshot.userId
             ),
 

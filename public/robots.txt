@@ -1,0 +1,7 @@
+# bettereveryday.study
+# Search engines and AI agents are welcome to read the public pages.
+# The app itself (/#/...) needs an account and isn't indexed.
+User-agent: *
+Allow: /
+
+Sitemap: https://bettereveryday.study/sitemap.xml
