@@ -4,7 +4,10 @@
 // 2026-12-12 (Shaq): make or change one reminder, like setting an alarm:
 // the words it shows, the day, the time (or all day), repeat, when it
 // goes off, the sound it rings with, and whether it also goes to Google
-// Calendar. Opened from a task's popup ("+ New reminder", "Edit") and
+// Calendar.
+// 2026-12-12 (Shaq, round 8): simpler. One time, notes folded behind
+// "+ Add notes", Google asks to connect inline (GoogleCalendarRow).
+// Opened from a task's popup ("+ New reminder", "Edit") and
 // from the Calendar ("+ New Reminder", or a reminder on a day).
 // ======================================================
 
@@ -26,6 +29,7 @@ type Props = {
 
 export default function ReminderPopup({ reminder, isNew, onSaved, onDeleted, onClose }: Props) {
     const [draft, setDraft] = useState<Reminder>(reminder);
+    const [showNotes, setShowNotes] = useState(Boolean(reminder.notes));
     const { requestDelete, confirmDialog } = useConfirmDelete();
     const set = (patch: Partial<Reminder>) => setDraft((current) => ({ ...current, ...patch }));
 
@@ -77,15 +81,19 @@ export default function ReminderPopup({ reminder, isNew, onSaved, onDeleted, onC
                     </div>
                 </div>
 
-                <div className="form-field">
-                    <label>Notes</label>
-                    <textarea
-                        rows={2}
-                        value={draft.notes}
-                        placeholder="Shown under the words, and in Google Calendar"
-                        onChange={(e) => set({ notes: e.target.value })}
-                    />
-                </div>
+                {showNotes ? (
+                    <div className="form-field">
+                        <label>Notes</label>
+                        <textarea
+                            rows={2}
+                            value={draft.notes}
+                            placeholder="Shown under the words, and in Google Calendar"
+                            onChange={(e) => set({ notes: e.target.value })}
+                        />
+                    </div>
+                ) : (
+                    <button type="button" className="schedule-remove" onClick={() => setShowNotes(true)}>+ Add notes</button>
+                )}
 
                 <div className="popup-actions">
                     <button className="btn-primary" onClick={handleSave}>Save</button>

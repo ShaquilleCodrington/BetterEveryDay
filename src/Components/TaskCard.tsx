@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ReactNode } from "react";
 import CheckList from "./Checklist";
@@ -86,8 +86,10 @@ function moveField(field: TaskCardField, direction: -1 | 1) {
 function FieldOrderEditor({ order }: { order: TaskCardField[] }) {
   return (
     // 2026-12-12 (Shaq): folded away, so an open card isn't a wall of buttons.
-    <details className="task-card-layout" onClick={(event) => event.stopPropagation()}>
-      <summary>Card field order</summary>
+    // 2026-12-12 (Shaq, round 8): open by default, plainer name. It still
+    // folds, and the fold is per card (not remembered).
+    <details open className="task-card-layout" onClick={(event) => event.stopPropagation()}>
+      <summary>Arrange the top of this card</summary>
       {order.map((field, index) => (
         <div
           key={field}
@@ -329,28 +331,39 @@ export default function TaskCard({
     ),
   };
 
+  // 2026-12-12 (Shaq): a clear handle to open the card. With the chips
+  // now editable there was little left to click on.
+  const toggle = (
+    <button
+      type="button"
+      className="task-card-toggle"
+      data-no-fit
+      aria-expanded={isOpen}
+      onClick={(event) => {
+        event.stopPropagation();
+        setIsOpen(!isOpen);
+      }}
+    >
+      {isOpen ? "Less" : "More"}
+      {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+    </button>
+  );
+
   return (
     <div className="glass-panel task-card">
       <div
         className="task-card-header"
         onClick={() => setIsOpen(!isOpen)}
       >
-        {fieldOrder.map((field) => chips[field])}
-        {/* 2026-12-12 (Shaq): a clear handle to open the card. With the
-            chips now editable there was little left to click on. */}
-        <button
-          type="button"
-          className="task-card-toggle"
-          data-no-fit
-          aria-expanded={isOpen}
-          onClick={(event) => {
-            event.stopPropagation();
-            setIsOpen(!isOpen);
-          }}
-        >
-          {isOpen ? "Less" : "More"}
-          {isOpen ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-        </button>
+        {/* 2026-12-12 (Shaq, round 8): More/Less sits right after Mood,
+            wherever Mood is in the arranged order. Still a button; a click
+            anywhere else on the header toggles the card too. */}
+        {fieldOrder.map((field) => (
+          <Fragment key={field}>
+            {chips[field]}
+            {field === "mood" && toggle}
+          </Fragment>
+        ))}
       </div>
 
       {/* 2026-11-30: notes sit right under the title, above the

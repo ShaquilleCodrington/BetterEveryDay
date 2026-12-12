@@ -90,7 +90,11 @@ export default function RemindersPanel() {
                 <p className="reminders-note">
                     Reminders with "Also add to Google Calendar" go on your main Google Calendar at the same times, so Google alerts you even when BetterEveryDay is closed. BetterEveryDay only changes the events it adds.
                 </p>
-                {google.status === "unavailable" && <p className="reminders-warn">Not set up on this site yet.</p>}
+                {google.status === "unavailable" && (
+                    <p className="reminders-warn">
+                        Google Calendar isn't switched on in this copy of the app. It needs the Google client ID (VITE_GOOGLE_CLIENT_ID) when the app is built.
+                    </p>
+                )}
                 {google.status === "disconnected" && <button className="btn-primary" onClick={connect}>Connect Google Calendar</button>}
                 {google.status === "connected" && (
                     <div className="reminders-row">

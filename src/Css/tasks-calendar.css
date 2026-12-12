@@ -780,7 +780,7 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 
 /* ════ Task card: open handle, small buttons (2026-12-12, Shaq) ════════ */
 .task-card-toggle {
-  margin-left: auto;
+  /* round 8: sits right after the Mood chip (TaskCard.tsx) */
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -795,3 +795,11 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 .task-card-layout { margin-top: 10px; font-size: 12px; color: var(--text-faint); }
 .task-card-layout summary { cursor: pointer; width: fit-content; }
 .task-card-layout button { width: auto; padding: 0 10px; font-size: 12px; }
+
+/* 2026-12-12 (Shaq, round 8): Google Calendar line in the reminder popup */
+.schedule-google { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.schedule-google.is-off { padding: 10px 12px; border-radius: 10px; border: 1px dashed var(--border-panel); }
+.schedule-google__text { display: flex; flex-direction: column; gap: 2px; flex: 1 1 220px; font-size: 13px; color: var(--text-base); }
+.schedule-google__text span { font-size: 12px; color: var(--text-faint); }
+.schedule-google button { width: auto; padding: 6px 12px; font-size: 13px; }
+.schedule-google__error { flex-basis: 100%; font-size: 12px; color: #e0707a; }

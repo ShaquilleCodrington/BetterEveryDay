@@ -6,12 +6,16 @@
 //   kind="task"      a task's own time and repeat (Create/Edit Task).
 //                    Off by default, so a task without a time works
 //                    exactly as before.
-//   kind="reminder"  everything: also when it goes off, busy/free and
-//                    Google Calendar (ReminderPopup).
+//   kind="reminder"  an alarm: ONE time (or all day), repeat, when it
+//                    goes off, and Google Calendar (ReminderPopup).
+// 2026-12-12 (Shaq, round 8): the reminder form was too much to set up.
+// A reminder now has one time (no "to" time; Google gets a 30-minute
+// event), Busy/Free is gone (reminders show as Free in Google), and the
+// Google row asks to connect right there instead of pointing to Settings.
 // ======================================================
 
 import { type Repeat, type Schedule, REPEAT_LABELS, REMINDER_CHOICES, defaultSchedule } from "./schedule";
-import { useGoogleCalendar } from "../../Services/google/googleCalendar";
+import GoogleCalendarRow from "./GoogleCalendarRow";
 
 type Props = {
     kind: "task" | "reminder";
@@ -21,7 +25,6 @@ type Props = {
 
 export default function ScheduleFields({ kind, value, onChange }: Props) {
     const isReminder = kind === "reminder";
-    const google = useGoogleCalendar();
     const s = value;
     const set = (patch: Partial<Schedule>) => s && onChange({ ...s, ...patch });
 
@@ -42,9 +45,46 @@ export default function ScheduleFields({ kind, value, onChange }: Props) {
                 : [...s.reminders, minutes].sort((a, b) => a - b),
         });
 
+    if (isReminder) {
+        return (
+            <fieldset className="schedule-fields">
+                <legend>When</legend>
+                <div className="schedule-row">
+                    {!s.allDay && (
+                        <input type="time" aria-label="Time" value={s.start} onChange={(e) => set({ start: e.target.value, end: "" })} />
+                    )}
+                    <label className="schedule-check">
+                        <input type="checkbox" checked={s.allDay} onChange={(e) => set({ allDay: e.target.checked })} />
+                        All day
+                    </label>
+                    <select aria-label="Repeat" value={s.repeat} onChange={(e) => set({ repeat: e.target.value as Repeat })}>
+                        {(Object.keys(REPEAT_LABELS) as Repeat[]).map((r) => (
+                            <option key={r} value={r}>{REPEAT_LABELS[r]}</option>
+                        ))}
+                    </select>
+                </div>
+                <div className="schedule-row schedule-reminders" role="group" aria-label="Goes off">
+                    <span className="schedule-label">Goes off</span>
+                    {REMINDER_CHOICES.map((c) => (
+                        <button
+                            type="button"
+                            key={c.minutes}
+                            className={s.reminders.includes(c.minutes) ? "schedule-chip is-on" : "schedule-chip"}
+                            aria-pressed={s.reminders.includes(c.minutes)}
+                            onClick={() => toggleReminder(c.minutes)}
+                        >
+                            {c.label}
+                        </button>
+                    ))}
+                </div>
+                <GoogleCalendarRow checked={s.google} onChange={(google) => set({ google })} />
+            </fieldset>
+        );
+    }
+
     return (
         <fieldset className="schedule-fields">
-            <legend>{isReminder ? "When" : "Time"}</legend>
+            <legend>Time</legend>
             <div className="schedule-row">
                 <label className="schedule-check">
                     <input type="checkbox" checked={s.allDay} onChange={(e) => set({ allDay: e.target.checked })} />
@@ -64,41 +104,8 @@ export default function ScheduleFields({ kind, value, onChange }: Props) {
                         <option key={r} value={r}>{REPEAT_LABELS[r]}</option>
                     ))}
                 </select>
-                {isReminder && (
-                    <select aria-label="Show as" value={s.busy ? "busy" : "free"} onChange={(e) => set({ busy: e.target.value === "busy" })}>
-                        <option value="busy">Busy</option>
-                        <option value="free">Free</option>
-                    </select>
-                )}
             </div>
-            {isReminder && (<>
-            <div className="schedule-row schedule-reminders" role="group" aria-label="Goes off">
-                <span className="schedule-label">Goes off</span>
-                {REMINDER_CHOICES.map((c) => (
-                    <button
-                        type="button"
-                        key={c.minutes}
-                        className={s.reminders.includes(c.minutes) ? "schedule-chip is-on" : "schedule-chip"}
-                        aria-pressed={s.reminders.includes(c.minutes)}
-                        onClick={() => toggleReminder(c.minutes)}
-                    >
-                        {c.label}
-                    </button>
-                ))}
-            </div>
-            <div className="schedule-row">
-                <label className="schedule-check">
-                    <input type="checkbox" checked={s.google} onChange={(e) => set({ google: e.target.checked })} />
-                    Also add to Google Calendar
-                </label>
-                <span className="schedule-hint">
-                    {google.status === "connected" ? "Connected" : google.status === "unavailable" ? "Not set up on this site yet" : "Connect it in Settings > Notifications"}
-                </span>
-            </div>
-            </>)}
-            {!isReminder && (
-                <button type="button" className="schedule-remove" onClick={() => onChange(undefined)}>Remove time</button>
-            )}
+            <button type="button" className="schedule-remove" onClick={() => onChange(undefined)}>Remove time</button>
         </fieldset>
     );
 }
