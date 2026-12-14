@@ -249,7 +249,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
                                                   #E4E7EC -> #FCFCFD, 158deg
      --light-around  : the white behind everything (page edge)      #FCFCFD
      --light-purple  : 2026-12-14 (Shaq): the sidebar, toolbar and tabs, a
-                       solid soft periwinkle                        #9984D4
+                       soft lavender with black words               #AE9FD6
      --light-ink     : the text colour (H S% L%) */
 :root {
   --light-pages:  #FFFFF6;
@@ -257,8 +257,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --light-grad-2: #FCFCFD;
   --light-angle:  158deg;
   --light-around: #FCFCFD;
-  --light-purple:         #9984D4;   /* 2026-12-14 (Shaq): soft periwinkle: sidebar, toolbar, tabs */
-  --light-purple-toolbar: #9984D4;
+  --light-purple:         #AE9FD6;   /* 2026-12-14 (Shaq): sidebar, toolbar, tabs (was #A69BC2) */
+  --light-purple-toolbar: #AE9FD6;
   --light-ink: 25 20% 11%;
 
   /* What the rest of the CSS reads (no need to touch). */
@@ -341,45 +341,44 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --shadow-btn-primary-hover: 0 2px 10px rgba(0, 113, 227, 0.16);
 }
 
-/* 2026-12-14 (Shaq): the sidebar, toolbar and the tabs' strip are the
-   periwinkle (#9984D4) in light mode, so everything on them keeps dark
-   mode's own text, button and border styling, with the white text a little
-   stronger so it reads on the lighter purple. */
+/* 2026-12-14 (Shaq): the sidebar, toolbar and the tabs' strip are a soft
+   soft lavender (#AE9FD6) in light mode, the reverse of dark Business:
+   there it's black with light grey trim and white words, here it's the
+   light colour with dark grey trim and black words (high contrast). */
 :root[data-theme="light"] .sidebar,
 :root[data-theme="light"] .toolbar,
 :root[data-theme="light"] .focus-tabs {
-  --text-base:        rgba(255, 255, 255, 0.97);
-  --text-muted:       rgba(255, 255, 255, 0.92);
-  --text-faint:       rgba(255, 255, 255, 0.80);
-  --text-label:       rgba(255, 255, 255, 0.88);
-  --text-heading:     #ffffff;
-  --text-logo:        #ffffff;
-  --text-sidebar:        rgba(255, 255, 255, 0.92);
-  --text-sidebar-active: #ffffff;
-  --bg-input:         rgba(255, 255, 255, 0.07);
-  --bg-input-focus:   rgba(255, 255, 255, 0.10);
-  --bg-btn:           rgba(255, 255, 255, 0.14);
-  --bg-btn-hover:     rgba(255, 255, 255, 0.24);
-  --bg-btn-active:    rgba(255, 255, 255, 0.30);
-  --bg-btn-primary:   rgba(255, 255, 255, 0.26);
-  --border-sidebar:   rgba(255, 255, 255, 0.30);
-  --border-toolbar:   rgba(255, 255, 255, 0.30);
-  --border-input:     rgba(255, 255, 255, 0.18);
-  --border-input-focus: rgba(160, 200, 255, 0.55);
-  --border-btn:       rgba(255, 255, 255, 0.55);
-  --border-btn-hover: rgba(255, 255, 255, 0.85);
-  --border-btn-primary: rgba(160, 200, 255, 0.50);
-  --border-hr:        rgba(255, 255, 255, 0.12);
-  --accent-glow-btn:      rgba(120, 160, 255, 0.08);
-  --accent-glow-btn-hover: rgba(120, 160, 255, 0.20);
-  --accent-text-btn:      #ffffff;
-  --accent-sidebar-btn-hover-bg: rgba(140, 170, 255, 0.14);
-  --accent-sidebar-btn-hover-border: rgba(160, 195, 255, 0.25);
-  --accent-sidebar-btn-hover-glow: rgba(120, 160, 255, 0.10);
+  --text-base:        rgba(0, 0, 0, 0.88);
+  --text-muted:       rgba(0, 0, 0, 0.80);
+  --text-faint:       rgba(0, 0, 0, 0.62);
+  --text-label:       rgba(0, 0, 0, 0.70);
+  --text-heading:     #000000;
+  --text-logo:        #000000;
+  --text-sidebar:        rgba(0, 0, 0, 0.82);
+  --text-sidebar-active: #000000;
+  --bg-input:         rgba(0, 0, 0, 0.06);
+  --bg-input-focus:   rgba(0, 0, 0, 0.09);
+  --bg-btn:           rgba(0, 0, 0, 0.06);
+  --bg-btn-hover:     rgba(0, 0, 0, 0.12);
+  --bg-btn-active:    rgba(0, 0, 0, 0.18);
+  --bg-btn-primary:   rgba(0, 0, 0, 0.14);
+  --border-sidebar:   rgba(0, 0, 0, 0.28);
+  --border-toolbar:   rgba(0, 0, 0, 0.28);
+  --border-input:     rgba(0, 0, 0, 0.30);
+  --border-input-focus: rgba(0, 0, 0, 0.55);
+  --border-btn:       rgba(0, 0, 0, 0.38);
+  --border-btn-hover: rgba(0, 0, 0, 0.62);
+  --border-btn-primary: rgba(0, 0, 0, 0.50);
+  --border-hr:        rgba(0, 0, 0, 0.18);
+  --accent-glow-btn:      rgba(0, 0, 0, 0.04);
+  --accent-glow-btn-hover: rgba(0, 0, 0, 0.10);
+  --accent-text-btn:      #000000;
+  --accent-sidebar-btn-hover-bg: rgba(0, 0, 0, 0.08);
+  --accent-sidebar-btn-hover-border: rgba(0, 0, 0, 0.22);
+  --accent-sidebar-btn-hover-glow: rgba(0, 0, 0, 0.05);
   color: var(--text-base);
 }
-/* Tabs: purple like the toolbar; the open tab is the paper, so its words
-   go back to the light-mode ink. */
+/* Tabs: the same colour as the toolbar; the open tab is the paper. */
 :root[data-theme="light"] .focus-tabs { --tab-face: var(--light-purple); }
 :root[data-theme="light"] .focus-tabs__tab--active { color: hsl(var(--light-ink)); }
 :root[data-theme="light"] .focus-tabs__close { color: hsl(var(--light-ink) / 0.64); }
