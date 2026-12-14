@@ -3,7 +3,7 @@
   "productName": "BetterEveryDay",
   "private": true,
   "license": "AGPL-3.0-only",
-  "version": "0.0.27",
+  "version": "0.0.28",
   "type": "module",
   "main": "electron/main.js",
   "description": "A personal productivity app for tracking journeys, sessions, and tasks.",

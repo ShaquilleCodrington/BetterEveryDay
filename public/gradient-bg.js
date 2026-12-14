@@ -37,7 +37,16 @@
 
   const IS_TIMER = window.location.hash.includes('/timer');
 
+  // 2026-12-14 (Shaq): light mode's background is this same gradient, in
+  // silver to white (#E4E7EC -> #FCFCFD at 158deg, see the LIGHT MODE
+  // COLOURS block in src/Css/base.css). It shows in light mode whatever
+  // background is picked for dark mode.
+  function isLight() {
+    return document.documentElement.dataset.theme === 'light';
+  }
+
   function isActive() {
+    if (isLight()) return true;
     if (IS_TIMER) return (localStorage.getItem('timer-background') ?? 'city') === 'gradient';
     return (localStorage.getItem('background-mode') ?? 'city') === 'gradient';
   }
@@ -52,6 +61,18 @@
   // mood-based palette. The angle is part of the same override, so a
   // mood can flow at a different angle than the default gradient.
   function readGradientSettings() {
+    if (isLight()) {
+      const p = 'gradient-light-';
+      return {
+        h1: parseFloat(localStorage.getItem(`${p}h1`) ?? '218'),   // #E4E7EC
+        s1: parseFloat(localStorage.getItem(`${p}s1`) ?? '17'),
+        l1: parseFloat(localStorage.getItem(`${p}l1`) ?? '91'),
+        h2: parseFloat(localStorage.getItem(`${p}h2`) ?? '240'),   // #FCFCFD
+        s2: parseFloat(localStorage.getItem(`${p}s2`) ?? '20'),
+        l2: parseFloat(localStorage.getItem(`${p}l2`) ?? '99'),
+        angle: parseFloat(localStorage.getItem(`${p}angle`) ?? '158'),
+      };
+    }
     const mood = localStorage.getItem('active-mood') || 'Focused';
     const moodEnabled = mood !== 'default' && localStorage.getItem(`gradient-mood-${mood}-enabled`) === 'true';
 
@@ -152,8 +173,10 @@
       applyGradientInstant();
       // Gradient mode has its own colours — make sure the screen tint
       // overlay (used by starfield/city) stays switched off.
+      // (In light mode CSS hides the tint, and dark mode's own background
+      // keeps control of it, so only touch it in gradient mode proper.)
       const tintEl = document.getElementById('screen-tint');
-      if (tintEl) tintEl.style.opacity = '0';
+      if (tintEl && !isLight()) tintEl.style.opacity = '0';
     } else {
       stopAnimation();
     }
@@ -199,6 +222,12 @@
       // also just became gradient
       syncVisibility();
     }
+  });
+
+  // Light/dark switches flip <html data-theme>; repaint when they do.
+  new MutationObserver(syncVisibility).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
   });
 
   syncVisibility();

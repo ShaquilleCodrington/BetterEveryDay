@@ -158,6 +158,7 @@ export async function pullBusiness(id: string): Promise<BusinessData | null> {
         kind: data.kind ?? undefined,
         features: data.features ?? undefined,
         teams: data.teams ?? [],
+        deletedAt: data.deletedAt ?? null,
         meetings,
         employees: employees.map((employee) => ({
             payCents: 0,
@@ -192,8 +193,8 @@ export async function pushBusiness(
     // The business itself: name, colour, tiers. Owner and top tier only.
     if (isOwner || tier?.rank === 1) {
         if (!before || changed(
-            [before.name, before.color, before.tiers, before.kind, before.features, before.teams],
-            [after.name, after.color, after.tiers, after.kind, after.features, after.teams]
+            [before.name, before.color, before.tiers, before.kind, before.features, before.teams, before.deletedAt],
+            [after.name, after.color, after.tiers, after.kind, after.features, after.teams, after.deletedAt]
         )) {
             batch.set(businessRef(id), {
                 name: after.name,
@@ -203,6 +204,8 @@ export async function pushBusiness(
                 kind: after.kind ?? "company",
                 features: after.features ?? {},
                 teams: after.teams ?? [],
+                // 2026-12-12 (round 9): only the owner deletes or recovers.
+                ...(isOwner ? { deletedAt: after.deletedAt ?? null } : {}),
                 updatedAt: serverTimestamp(),
             }, { merge: true });
         }
@@ -490,12 +493,12 @@ export async function readMyMembership(businessId: string, uid: string): Promise
 
 // 2026-12-09: for the Teams page. The name and colour of a business you
 // belong to, and the invites it has out that nobody has answered yet.
-export async function readBusinessCard(id: string): Promise<{ id: string; name: string; color?: string; ownerUid: string | null } | null> {
+export async function readBusinessCard(id: string): Promise<{ id: string; name: string; color?: string; ownerUid: string | null; deletedAt: string | null } | null> {
     try {
         const snap = await getDoc(businessRef(id));
         if (!snap.exists()) return null;
         const data = snap.data();
-        return { id, name: data.name ?? "", color: data.color ?? undefined, ownerUid: data.ownerUid ?? null };
+        return { id, name: data.name ?? "", color: data.color ?? undefined, ownerUid: data.ownerUid ?? null, deletedAt: data.deletedAt ?? null };
     } catch {
         return null;
     }

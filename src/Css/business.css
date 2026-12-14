@@ -110,9 +110,9 @@
   --shadow-btn-primary: 0 0 12px hsl(var(--light-ink) / 0.10);
   --shadow-btn-primary-hover: 0 0 20px hsl(var(--light-ink) / 0.16);
 
-  /* The dark gradient turned inside out: black corner becomes off-white,
-     the light grey corner becomes mid grey. */
-  --business-gradient: var(--light-gradient);
+  /* 2026-12-14 (Shaq): light mode in both modes sits on the same
+     silver-to-white gradient, painted by public/gradient-bg.js. */
+  --business-gradient: transparent;
   --bg-solid:         var(--light-bg);
 }
 
@@ -800,15 +800,18 @@
 }
 
 .team-tier-settings__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) minmax(0, 320px);
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-sm);
   font-size: var(--font-size-sm);
 }
 
+/* 2026-12-12 (Shaq, round 9): four equal slots per row (None, Add only,
+   View, Edit) so every row lines up, and words never break inside a button. */
 .team-segment {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(72px, 1fr));
   padding: 2px;
   border-radius: 9px;
   background: rgba(127, 127, 127, 0.12);
@@ -822,14 +825,31 @@
   box-shadow: none;
   font-size: 0.78rem;
   color: var(--text-muted);
+  white-space: nowrap;
+  min-width: 0;
+  width: auto;
 }
+.team-segment__gap { display: block; }
 
 .team-segment__btn--on { background: var(--bg-btn-active); color: var(--text-heading); }
 .team-segment__btn:disabled { cursor: default; }
 
+.team-tier-settings__name-label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-size-xs, 12px);
+  color: var(--text-muted);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.team-tier-settings__what { margin: 4px 0 0; font-size: var(--font-size-xs, 12px); color: var(--text-muted); }
+
 @media (max-width: 640px) {
   .team-pyramid__level { width: 100%; }
-  .team-tier-settings__row { flex-direction: column; align-items: flex-start; }
+  .team-tier-settings { padding: var(--space-sm); }
+  .team-tier-settings__row { grid-template-columns: 1fr; gap: 4px; }
+  .team-segment { width: 100%; grid-template-columns: repeat(4, 1fr); }
+  .team-segment__btn { padding: 6px 4px; }
 }
 
 /* Where the business is saved (hub header) and the join page. */
@@ -976,3 +996,70 @@
 .shared-item__edited { margin: 0; font-size: 11px; }
 .shared-item__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .shared-item__actions button { font-size: 12px; padding: 4px 10px; }
+
+/* 2026-12-12 (Shaq, round 9): delete and recover a business. */
+.business-danger { border-color: rgba(224, 112, 122, 0.45); }
+.business-danger__btn { width: auto; color: #e0707a; border-color: rgba(224, 112, 122, 0.55); }
+.business-danger__btn:disabled { opacity: 0.5; }
+.business-danger__ask { display: grid; gap: 8px; }
+.business-danger__ask p { margin: 0; color: var(--text-base); line-height: 1.5; }
+.business-danger__type { display: grid; gap: 4px; font-size: var(--font-size-sm); color: var(--text-base); text-transform: none; letter-spacing: normal; }
+
+/* 2026-12-12 (Shaq, round 9): put bills into the budget in one click. */
+.budget-add { display: grid; gap: 6px; margin-top: 6px; }
+.budget-add__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.budget-add__ask { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.budget-add button { width: auto; padding: 4px 10px; font-size: 12px; }
+.budget-add--compact { margin-top: 0; }
+
+/* 2026-12-12 (Shaq, round 9): first-time setup, team or business. */
+.first-setup { display: grid; gap: 12px; }
+.first-setup h2 { margin: 0; }
+.first-setup__step { margin: 0; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.first-setup__choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.first-setup__choice { display: grid; gap: 6px; text-align: left; padding: 16px; border-radius: 14px; width: auto; height: auto; white-space: normal; line-height: 1.45; }
+.first-setup__choice strong { font-size: 1.05rem; }
+.first-setup__choice.is-on { border-color: var(--border-btn-primary); background: var(--bg-btn-primary); box-shadow: 0 0 0 2px var(--border-btn-primary); }
+.first-setup__field { display: grid; gap: 4px; font-size: var(--font-size-sm); color: var(--text-base); text-transform: none; letter-spacing: normal; max-width: 460px; }
+.first-setup__logo { display: flex; align-items: center; gap: 10px; }
+.first-setup__logo img, .first-setup__logo-empty { width: 64px; height: 64px; border-radius: 14px; object-fit: contain; border: 1px solid var(--border-panel); display: grid; place-items: center; color: var(--text-muted); }
+.first-setup__logo button { width: auto; }
+/* 2026-12-13 (Shaq): comments. The comment block under shared pages and
+   tasks, and the team's comment space on the Teams page. */
+.team-talk__tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.team-talk__tab { font-size: 12px; padding: 4px 12px; border-radius: 999px; }
+.team-talk__tab--on { background: var(--bg-active, rgba(0, 113, 227, 0.14)); color: var(--text-heading); border-color: rgba(0, 113, 227, 0.45); }
+.comment-thread { display: flex; flex-direction: column; gap: 8px; }
+.comment { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border-panel); border-radius: 10px; background: var(--bg-panel); }
+.comment--reply { margin-left: 24px; }
+.comment__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; }
+.comment__head strong { color: var(--text-heading); font-size: 13px; }
+.comment__head time { color: var(--text-label); }
+.comment__text { margin: 0; color: var(--text-base); white-space: pre-wrap; overflow-wrap: anywhere; }
+.comment__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.comment__actions button { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; }
+.comment__confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-base); }
+.comment-composer { display: flex; flex-direction: column; gap: 6px; }
+.comment-composer textarea { width: 100%; resize: vertical; font: inherit; }
+.comment-composer__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.shared-item__comments-toggle { align-self: flex-start; font-size: 12px; padding: 4px 10px; }
+
+/* 2026-12-14 (Shaq): your own budget, kept apart from the business's.
+   It wears its own colour (--personal-color, the BetterEveryDay purple by default) so it never
+   looks like the business's money. */
+.money-switch { display: inline-flex; gap: 4px; padding: 4px; margin: 0 0 var(--space-md); border: 1px solid var(--border-panel); border-radius: 999px; background: var(--bg-panel); }
+.money-switch__btn { border-radius: 999px; padding: 6px 16px; font-size: 13px; border-color: transparent; background: transparent; }
+.money-switch__btn.is-on { background: var(--bg-btn-active); border-color: var(--border-btn-hover); color: var(--text-heading); }
+.money-switch__btn--mine.is-on { background: color-mix(in srgb, var(--personal-color) 22%, transparent); border-color: color-mix(in srgb, var(--personal-color) 70%, transparent); }
+.personal-budget { display: flex; flex-direction: column; gap: var(--space-md); }
+.personal-budget > .glass-panel,
+.personal-budget-start { border-left: 4px solid var(--personal-color); }
+.personal-budget__intro .business-page__color { margin-top: var(--space-sm); }
+/* Inside your own budget, everything that wore the business's colour
+   (coming-due edges, category tiles) wears yours. */
+.personal-budget { --business-color: var(--personal-color); }
+.personal-budget-start .btn-primary { align-self: flex-start; width: auto; }
+.personal-budget-start { display: flex; flex-direction: column; align-items: flex-start; }
+/* 2026-12-14 (Shaq): the name of who made a shared block, and who edited it. */
+.shared-block { display: flex; flex-direction: column; gap: 2px; }
+.shared-block__names { font-size: 11px; color: var(--text-faint); }

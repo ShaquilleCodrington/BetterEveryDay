@@ -36,6 +36,8 @@ import { getInvoices } from "../../Features/invoice/invoiceStorage";
 // 2026-12-09: a solo business travels with your snapshot.
 import type { BusinessData } from "../../Features/business/types";
 import { loadBusiness, loadParkedSolo } from "../../Features/business/businessStorage";
+// 2026-12-14 (Shaq): your own budget travels with your snapshot too.
+import { loadPersonalMoney } from "../../Features/business/personalMoney";
 import type { Comment, CommentLike } from "../../Features/feedback/types";
 import {
     loadComments,
@@ -115,6 +117,8 @@ export interface Snapshot {
     business?: BusinessData | null;
     // Your solo business while a team's business is open (Teams > Open).
     parkedBusiness?: BusinessData | null;
+    // 2026-12-14 (Shaq): your own budget (personalMoney.ts). Missing in older snapshots.
+    personalMoney?: BusinessData | null;
 
     deleted: DeletedItems;
 
@@ -411,6 +415,7 @@ export async function createSnapshot(
             loadReminders().filter(item => item.userId === userId),
         business: loadBusiness(),
         parkedBusiness: loadParkedSolo(),
+        personalMoney: loadPersonalMoney(),
         deleted: emptyDeleted(),
 
 
@@ -495,6 +500,9 @@ export function normalizeSnapshot(
 
         parkedBusiness:
             snapshot.parkedBusiness ?? null,
+
+        personalMoney:
+            snapshot.personalMoney ?? null,
 
         deleted:
             normalizeDeleted(
@@ -1058,17 +1066,20 @@ export function updateBusinessSnapshot(
 ): Snapshot {
     const current = loadBusiness();
     const parked = loadParkedSolo();
+    const personal = loadPersonalMoney();
     const saved = snapshot.business ?? null;
     const savedParked = snapshot.parkedBusiness ?? null;
+    const savedPersonal = snapshot.personalMoney ?? null;
     const same = (a: BusinessData | null, b: BusinessData | null) =>
         !a || (!!b && a.id === b.id && (b.updatedAt ?? "") >= (a.updatedAt ?? ""));
-    if (same(current, saved) && same(parked, savedParked)) {
+    if (same(current, saved) && same(parked, savedParked) && same(personal, savedPersonal)) {
         return snapshot;
     }
     return {
         ...snapshot,
         business: current ?? saved,
         parkedBusiness: parked ?? savedParked,
+        personalMoney: personal ?? savedPersonal,
         updatedAt: new Date().toISOString(),
     };
 }

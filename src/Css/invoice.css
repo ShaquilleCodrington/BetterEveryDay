@@ -194,6 +194,72 @@
 
 
 
+/* 2026-12-12 (Shaq, round 9): the totals under the items (subtotal,
+   discount, tax) are lighter than Total. */
+.invoice-items tfoot .invoice-sum-row td {
+    padding-top: 8px;
+    font-weight: 400;
+    font-size: 13px;
+    color: var(--invoice-ink-mute);
+}
+
+.invoice-items tfoot .invoice-sum-row + .invoice-total-row td,
+.invoice-items tfoot .invoice-sum-row:first-child td {
+    padding-top: 14px;
+}
+
+/* Details: due date, terms, reference, the user's own lines. */
+.invoice-details {
+    margin: 0 0 28px;
+}
+
+.invoice-details dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px 24px;
+    margin: 6px 0 0;
+}
+
+.invoice-details dt {
+    color: var(--invoice-ink-mute);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.invoice-details dd {
+    margin: 2px 0 0;
+}
+
+.invoice-section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--invoice-ink-mute);
+}
+
+/* Notes and how to pay: keep the user's line breaks. */
+.invoice-note {
+    margin: 28px 0 0;
+}
+
+.invoice-note p {
+    margin: 6px 0 0;
+    white-space: pre-wrap;
+}
+
+.invoice-preview--modern .invoice-details,
+.invoice-preview--modern .invoice-note,
+.invoice-preview--modern .invoice-receiver--later {
+    grid-column: 1 / -1;
+}
+
+.invoice-preview--modern .invoice-details,
+.invoice-preview--modern .invoice-receiver--later {
+    margin-top: 28px;
+}
+
 /* =========================================================
    Editor
    ========================================================= */
@@ -626,6 +692,11 @@
 /* Classic's "TO:" is bold, as in the PDF. */
 .invoice-preview--classic .invoice-section-label {
     font-weight: 700;
+    /* 2026-12-12: Classic keeps its plain bold heading. */
+    color: var(--invoice-ink);
+    font-size: inherit;
+    letter-spacing: normal;
+    text-transform: none;
 }
 
 /* The logo keeps its shape and fits a 2.3in × 0.9in box. */

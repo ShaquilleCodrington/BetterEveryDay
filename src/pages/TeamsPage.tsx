@@ -32,6 +32,8 @@ import {
 import type { Invite } from "../Features/business/businessCloud";
 import { loadBusiness, loadParkedSolo, openSoloBusiness, syncBusinessOnSignIn } from "../Features/business/businessStorage";
 import SharedPanel from "../Features/business/SharedPanel";
+import { recoverDaysLeft } from "../Features/business/features";
+import TeamTalkPanel from "../Features/business/TeamTalkPanel";
 import type { Task } from "../Data/tasks";
 
 interface TeamRow {
@@ -41,6 +43,7 @@ interface TeamRow {
     tierName: string;
     isOwner: boolean;
     isOpen: boolean;
+    deletedAt?: string | null; // 2026-12-12: the owner deleted it
 }
 
 export default function TeamsPage() {
@@ -73,9 +76,12 @@ export default function TeamsPage() {
             for (const id of ids) {
                 const [card, member] = await Promise.all([readBusinessCard(id), readMyMembership(id, uid).catch(() => null)]);
                 if (!card) continue;
+                // 2026-12-12 (round 9): a deleted business is gone for its
+                // members; only the owner still sees it, to recover it.
+                if (card.deletedAt && card.ownerUid !== uid) continue;
                 const local = open === id ? loadBusiness() : null;
                 const tierName = local?.tiers.find((t) => t.id === member?.tierId)?.name ?? "";
-                rows.push({ id, name: card.name, color: card.color, tierName, isOwner: card.ownerUid === uid, isOpen: open === id });
+                rows.push({ id, name: card.name, color: card.color, tierName, isOwner: card.ownerUid === uid, isOpen: open === id, deletedAt: card.deletedAt });
                 waiting.push(...(await listSentInvites(id)));
             }
             if (!cancelled) {
@@ -246,6 +252,9 @@ export default function TeamsPage() {
                                     <span className="business-muted">
                                         {team.isOwner ? "Owner" : team.tierName || "Member"}
                                         {team.isOpen && " · open now"}
+                                        {team.deletedAt && (recoverDaysLeft(team.deletedAt) ?? 0) > 0 &&
+                                            ` · Deleted, ${recoverDaysLeft(team.deletedAt)} days left to recover (open it to recover)`}
+                                        {team.deletedAt && recoverDaysLeft(team.deletedAt) === 0 && " · Deleted"}
                                     </span>
                                 </div>
                                 <div className="teams-row__actions">
@@ -264,7 +273,13 @@ export default function TeamsPage() {
                     {/* 2026-12-12: pages and tasks shared in the open business or group. */}
                     {currentUser && (() => {
                         const open = loadBusiness();
-                        return open && !open.solo && open.ownerUid ? <SharedPanel business={open} user={currentUser} tasks={tasks} /> : null;
+                        // 2026-12-13 (Shaq): the team's comment space sits above what's shared.
+                        return open && !open.solo && open.ownerUid ? (
+                            <>
+                                <TeamTalkPanel business={open} user={currentUser} />
+                                <SharedPanel business={open} user={currentUser} tasks={tasks} />
+                            </>
+                        ) : null;
                     })()}
 
                     {sent.length > 0 && (

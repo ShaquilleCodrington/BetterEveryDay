@@ -26,9 +26,98 @@ export const SITE = {
   name: "BetterEveryDay",
   tagline: "Reduce the friction between ideas and action.",
   description:
-    "BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group's work live in one place.",
+    "BetterEveryDay is a personal and business productivity ecosystem: a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with. Open source.",
   author: "Shaquille Codrington",
   github: "https://github.com/ShaquilleCodrington/BetterEveryDay",
+  // 2026-12-14: date the public pages last changed. Goes into sitemap.xml
+  // <lastmod>. Bump it when you edit the copy in this file.
+  updated: "2026-12-14",
+  // 2026-12-14: 1200x630 picture shown when a page is shared (public/social-card.png).
+  image: "https://bettereveryday.study/social-card.png",
+  // 2026-12-14: official profiles. Search engines and AI agents use these to
+  // tell this BetterEveryDay apart from other "Better Every Day" brands.
+  sameAs: [
+    "https://github.com/ShaquilleCodrington/BetterEveryDay",
+    "https://www.instagram.com/betterreverrydayy",
+    "https://www.tiktok.com/@betterreverrydayy",
+  ],
+  founderProfile: "https://www.linkedin.com/in/shaquillecodrington/",
+};
+
+// 2026-12-14: questions people (and AI assistants) ask about BetterEveryDay.
+// Shown on the home page, /features/ and /about/, and marked up as FAQPage.
+// Keep every answer true to what the app does today.
+export const FAQ = [
+  {
+    q: "What is BetterEveryDay?",
+    a: "BetterEveryDay is a personal and business productivity ecosystem. You get a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with, on one account. It is open source.",
+  },
+  {
+    q: "Is BetterEveryDay free?",
+    a: "Yes. BetterEveryDay is free during beta. You sign up at bettereveryday.study and use it in your browser.",
+  },
+  {
+    q: "Is BetterEveryDay open source?",
+    a: "Yes. The code is public on GitHub under the AGPL-3.0 license.",
+  },
+  {
+    q: "Does BetterEveryDay work on a phone?",
+    a: "Yes. BetterEveryDay is a web app, so it runs in the browser on a computer, tablet or phone.",
+  },
+  {
+    q: "Can a one-person business use BetterEveryDay?",
+    a: "Yes. A business can be one person. Business mode gives you a hub, a budget, bills and invoices, while your personal tasks and calendar stay on the personal side of the same account.",
+  },
+  {
+    q: "Does BetterEveryDay pay employees?",
+    a: "No. Payroll in BetterEveryDay tracks who gets paid, how much and when. It does not move money.",
+  },
+  {
+    q: "Who makes BetterEveryDay?",
+    a: "BetterEveryDay is built by Shaquille Codrington, an independent developer. It is not affiliated with other products or brands that use the words Better Every Day.",
+  },
+];
+
+// 2026-12-14: /about/ page. Who builds the app and what it is, in plain words,
+// so search engines and AI agents can describe it correctly.
+export const ABOUT = {
+  slug: "about",
+  name: "About BetterEveryDay",
+  title: "About BetterEveryDay: who builds it and why | BetterEveryDay",
+  summary:
+    "BetterEveryDay is a personal and business productivity ecosystem, with notes, tasks, calendar and a Business Hub, built by independent developer Shaquille Codrington.",
+  intro:
+    "BetterEveryDay was born from the frustration of juggling several subscriptions, working around missing features, and carrying your information from one app to another. It brings those tools together so your work keeps moving.",
+  sections: [
+    {
+      heading: "What it is",
+      paragraphs: [
+        "BetterEveryDay (bettereveryday.study) is a web app with two sides on one account. The personal side holds your tasks, notebook, calendar and journeys. The business side is a hub for a company or group, with team tiers, meetings, payroll tracking, bills, budget and invoices.",
+      ],
+    },
+    {
+      heading: "Who builds it",
+      paragraphs: [
+        "BetterEveryDay is designed and built by Shaquille Codrington, an independent developer. Feedback from the people who use it decides what gets fixed and built next, through the Feedback Board in the Community.",
+      ],
+    },
+    {
+      heading: "Open source",
+      paragraphs: [
+        "The code is public on GitHub under the AGPL-3.0 license. It is built with React, TypeScript, Vite and Firebase.",
+      ],
+    },
+    {
+      heading: "Not the same as other Better Every Day brands",
+      paragraphs: [
+        "Many products use the words Better Every Day. This one is the app at bettereveryday.study, and it is not affiliated with the others.",
+      ],
+    },
+  ],
+  connectsHeading: "Get started",
+  connects:
+    "Start with the feature list, or open the app and try it free. Your personal side and your group's side live on the same account.",
+  appRoute: "dashboard",
 };
 
 // The one idea every page comes back to.

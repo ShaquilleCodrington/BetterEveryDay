@@ -1,3 +1,4 @@
+import { makeScrollUpTimer } from "../Data/scrollReveal";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { getProfile } from "../Data/profileStorage";
@@ -91,11 +92,14 @@ function useToolbarHidden(): boolean {
     const last = new WeakMap<EventTarget, number>();
     let lockedUntil = 0;
     let travel = 0;
+    // 2026-12-14 (Shaq): back only after about 2 seconds of scrolling up.
+    const upTimer = makeScrollUpTimer();
     const set = (next: boolean) => {
       if (hiddenRef.current === next) return;
       // The page moves when the toolbar slides; ignore the scroll that causes.
       lockedUntil = performance.now() + 350;
       travel = 0;
+      upTimer.reset();
       setHidden(next);
     };
     const onScroll = (event: Event) => {
@@ -110,9 +114,12 @@ function useToolbarHidden(): boolean {
       const step = top - before;
       if (step === 0) return; // sideways scrolling doesn't count
       travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
+      const heldUp = upTimer.step(step);
       if (top <= 4) set(false);
       else if (travel > 24 && top > 48) set(true);
-      else if (travel < -24) set(false);
+      // 2026-12-12 (Shaq, round 9): only a long, steady scroll up brings it
+      // back, not every small flick. 2026-12-14: measured in time (scrollReveal.ts).
+      else if (heldUp) set(false);
     };
     const onPointerMove = (event: PointerEvent) => {
       if (hiddenRef.current && event.clientY <= 12) set(false);
@@ -127,6 +134,10 @@ function useToolbarHidden(): boolean {
 
   // A new page starts with the toolbar on show.
   useEffect(() => setHidden(false), [location.pathname]);
+  // 2026-12-12 (round 9): the page tabs move up into its place while it's away.
+  useEffect(() => {
+    document.documentElement.dataset.toolbarHidden = String(hidden);
+  }, [hidden]);
   return hidden;
 }
 
@@ -273,4 +284,4 @@ async function handleSync() {
     </div>
 
   );
-}
+}

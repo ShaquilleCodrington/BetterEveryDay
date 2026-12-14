@@ -63,7 +63,7 @@ import {
 import Sidebar from "./Components/Sidebar";
 // 2026-12-08: Student/Personal or Business, picked after sign-in.
 import ModeChooser from "./Components/ModeChooser";
-import { hasChosenModeThisVisit, tabsForMode, useWorkspaceMode } from "./Data/workspaceMode";
+import { hasChosenModeThisVisit, pagesForMode, useWorkspaceMode } from "./Data/workspaceMode";
 import type { ReactNode } from "react";
 // 2026-11-30
 import ResizeDivider from "./Components/ResizeDivider";
@@ -438,7 +438,9 @@ function MainLayout({
   const [workspaceMode] = useWorkspaceMode();
   const layoutPath = useLocation().pathname.toLowerCase();
   const ownTabs = layoutPath.startsWith("/dashboard") || layoutPath.startsWith("/business");
-  const onTabPage = !ownTabs && tabsForMode(workspaceMode).some((tab) => tab.path && layoutPath.startsWith(tab.path));
+  // 2026-12-14 (Shaq): the tabs sit on top of every page in the Sidebar
+  // (Teams too), not only the pages that have a tab of their own.
+  const onTabPage = !ownTabs && pagesForMode(workspaceMode).some((tab) => tab.path && layoutPath.startsWith(tab.path));
 
   const [sidebarState, setSidebarState] =
     useState<SidebarState>("open");
@@ -636,13 +638,6 @@ function MainLayout({
           <Walkthrough />
           {/* 2026-12-12: task reminders while the app is open, and missed ones. */}
           <ReminderWatcher tasks={tasks} reminders={reminders} />
-          <Toolbar
-            currentUser={currentUser}
-            onLogin={onLogin}
-            onLogout={onLogout}
-            onToggleSidebar={handleSidebarToggle}
-            sidebarState={sidebarState}
-          />
 
           {/* The Dashboard shows its own tabs. */}
           {/* 2026-12-09: so do the business pages. */}
@@ -651,6 +646,16 @@ function MainLayout({
           {sidebarState === "closed" && !ownTabs && !onTabPage && <FocusTabs />}
 
           <div className="page-container">
+            {/* 2026-12-12 (Shaq, round 9): the toolbar lives inside the
+                scrolling page, stuck to its top, so sliding it away goes over
+                the content instead of moving the page. */}
+            <Toolbar
+              currentUser={currentUser}
+              onLogin={onLogin}
+              onLogout={onLogout}
+              onToggleSidebar={handleSidebarToggle}
+              sidebarState={sidebarState}
+            />
             {onTabPage && <FocusTabs variant="inline" />}
             {/* Keeps the sidebar and toolbar on screen while a page loads. */}
             <Suspense fallback={null}>

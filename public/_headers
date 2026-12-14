@@ -1,0 +1,17 @@
+# Cloudflare Pages response headers (added 2026-12-14).
+# Only bettereveryday.study should show up in search. The pages.dev
+# addresses and the test site are copies of it, so they say "noindex".
+https://:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://:version.:project.pages.dev/*
+  X-Robots-Tag: noindex
+
+https://test.bettereveryday.study/*
+  X-Robots-Tag: noindex
+
+/llms.txt
+  Content-Type: text/plain; charset=utf-8
+
+/llms-full.txt
+  Content-Type: text/plain; charset=utf-8

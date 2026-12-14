@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
-import { doc, setDoc, getDoc, getDocs, collection, collectionGroup, query, where, writeBatch, runTransaction, updateDoc, deleteDoc } from "firebase/firestore";
+import { serverTimestamp, doc, setDoc, getDoc, getDocs, collection, collectionGroup, query, where, writeBatch, runTransaction, updateDoc, deleteDoc } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-bettereveryday",
@@ -239,6 +239,49 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("staff can't delete someone else's shared item", deleteDoc(S(staff, "s8")), false);
   await check("the sharer stops sharing (delete)", deleteDoc(S(staff, "s1")), true);
   await check("the business owner can remove any shared item", deleteDoc(S(owner, "s3")), true);
+}
+
+// ── 2026-12-13: comments (team comment space + comments on shared items) ──
+{
+  const C = (db, id) => doc(db, "businesses", B, "comments", id);
+  const Q = (db, ...w) => getDocs(query(collection(db, "businesses", B, "comments"), ...w));
+  const c = (over) => ({ on: "team", sharedId: "", teamId: "", parentId: null, authorUid: "staff", authorName: "Sam",
+    text: "Hi all", createdAt: serverTimestamp(), editedAt: null, ...over });
+  // Members now: staff (t4, team tA), mgr (t2 team edit, team tA). s2 = staff's task shared with tA.
+  await check("staff writes to everyone", setDoc(C(staff, "k1"), c({})), true);
+  await check("staff writes to their team tA", setDoc(C(staff, "k2"), c({ teamId: "tA", text: "tA only" })), true);
+  await check("staff can't write to a team they're not in", setDoc(C(staff, "k3"), c({ teamId: "tB" })), false);
+  await check("can't write as someone else", setDoc(C(staff, "k4"), c({ authorUid: "mgr" })), false);
+  await check("can't pick your own time (server clock only)", setDoc(C(staff, "k5"), c({ createdAt: new Date("2020-01-01") })), false);
+  await check("empty comment refused", setDoc(C(staff, "k6"), c({ text: "" })), false);
+  await check("very long comment refused", setDoc(C(staff, "k7"), c({ text: "x".repeat(4001) })), false);
+  await check("extra fields refused", setDoc(C(staff, "k8"), c({ pinned: true })), false);
+  await check("stranger can't write in the space", setDoc(C(stranger, "k9"), c({ authorUid: "stranger" })), false);
+  await check("comment on a shared task, same team as the task", setDoc(C(mgr, "k10"), c({ on: "shared", sharedId: "s2", teamId: "tA", authorUid: "mgr", authorName: "Maya", text: "On it" })), true);
+  await check("comment on a shared task can't widen its audience", setDoc(C(mgr, "k11"), c({ on: "shared", sharedId: "s2", teamId: "", authorUid: "mgr" })), false);
+  await check("comment on a shared item that doesn't exist refused", setDoc(C(mgr, "k12"), c({ on: "shared", sharedId: "nope", authorUid: "mgr" })), false);
+  await check("a reply", setDoc(C(mgr, "k13"), c({ parentId: "k1", authorUid: "mgr", authorName: "Maya", text: "Hello!" })), true);
+  await check("members read the everyone space", Q(mgr, where("on", "==", "team"), where("teamId", "==", "")), true);
+  await check("team members read tA's space", Q(mgr, where("on", "==", "team"), where("teamId", "==", "tA")), true);
+  await check("comments on a shared task, read by its team", Q(staff, where("sharedId", "==", "s2"), where("teamId", "==", "tA")), true);
+  await check("can't list every comment unfiltered", Q(staff), false);
+  await check("stranger can't read comments", Q(stranger, where("on", "==", "team"), where("teamId", "==", "")), false);
+  await check("signed out can't read a comment", getDoc(C(env.unauthenticatedContext().firestore(), "k1")), false);
+  await check("the space's owner reads everything", Q(owner), true);
+  await check("you change your own words (server time)", updateDoc(C(staff, "k1"), { text: "Hi everyone", editedAt: serverTimestamp() }), true);
+  await check("can't change someone else's words", updateDoc(C(mgr, "k1"), { text: "changed", editedAt: serverTimestamp() }), false);
+  await check("can't move your comment to another team", updateDoc(C(staff, "k1"), { teamId: "tA" }), false);
+  await check("can't rename the author", updateDoc(C(staff, "k1"), { authorName: "Boss", editedAt: serverTimestamp() }), false);
+  // staff (no team edit) can't remove mgr's comment; mgr (team edit) can remove staff's.
+  await check("staff can't remove someone else's comment", deleteDoc(C(staff, "k13")), false);
+  await check("you remove your own comment", deleteDoc(C(mgr, "k13")), true);
+  await check("a team editor removes someone's comment", deleteDoc(C(mgr, "k2")), true);
+  await check("the sharer clears comments on their shared task", deleteDoc(C(staff, "k10")), true);
+  await check("the owner removes any comment", deleteDoc(C(owner, "k1")), true);
+  // 2026-12-13: the name under a shared-page change.
+  await setDoc(doc(staff, "businesses", B, "shared", "s9"), { kind: "page", ownerUid: "staff", ownerName: "Sam", teamId: "", access: "edit", title: "Plan",
+    task: null, page: { blocks: [] }, updatedAt: "2026-12-13T10:00:00Z", updatedBy: "staff", updatedByName: "Sam" });
+  await check("a teammate's edit carries their name", updateDoc(doc(mgr, "businesses", B, "shared", "s9"), { page: { blocks: [{ type: "text", text: "Step 1" }] }, updatedAt: "2026-12-13T11:00:00Z", updatedBy: "mgr", updatedByName: "Maya" }), true);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

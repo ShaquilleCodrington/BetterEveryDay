@@ -56,3 +56,6 @@ CLAUDE.local.md
 /*.patch
 # Local only (Dec 9)
 release/
+
+# 2026-12-14 (Shaq): security rules stay private, published from the Firebase console only.
+firestore.rules

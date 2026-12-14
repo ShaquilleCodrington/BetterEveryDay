@@ -309,8 +309,9 @@
 
 .browser-panel {
   position: absolute;
-  /* 2026-12-10: starts under the page tabs (FocusTabs sets the height). */
-  top: var(--focus-tabs-height, 0px);
+  /* 2026-12-10: starts under the page tabs (FocusTabs sets the height).
+     2026-12-12 (round 9): the toolbar is in the page now, so under it too. */
+  top: calc(var(--toolbar-height, 56px) + var(--focus-tabs-height, 0px));
   left: 0;
   bottom: 0;
   z-index: 50;
@@ -803,3 +804,8 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 .schedule-google__text span { font-size: 12px; color: var(--text-faint); }
 .schedule-google button { width: auto; padding: 6px 12px; font-size: 13px; }
 .schedule-google__error { flex-basis: 100%; font-size: 12px; color: #e0707a; }
+
+/* 2026-12-14 (Shaq): your own budget's bills and money in, in their own
+   colour (personalMoney.ts, PERSONAL_COLOR), apart from the business. */
+.calendar-page__event--personal,
+.calendar-page__payment--personal { --business-color: var(--personal-color, #7040e8); }

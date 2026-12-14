@@ -69,7 +69,7 @@ export function SpaceSettings({ business, tier, update }: Props) {
         <section className="glass-panel business-panel">
             <h2>What this is for</h2>
             <p className="business-muted">
-                A group gives you the people side: members, small teams and meetings on a shared calendar.
+                A team gives you the people side: members, small teams, meetings on a shared calendar, and shared pages and tasks.
                 A business adds Payroll, Bills, Budget and Invoices. You can also turn single pages on or off below.
             </p>
             <div className="space-features">
@@ -88,23 +88,23 @@ export function SpaceSettings({ business, tier, update }: Props) {
                 Not one click: it says what will happen and asks first. */}
             <div className="space-grow">
                 <p className="business-muted" style={{ margin: 0 }}>
-                    This is {kind === "group" ? "a group" : "a business"}.
+                    This is {kind === "group" ? "a team" : "a business"}.
                 </p>
                 {asking ? (
                     <div className="space-grow__ask" role="alertdialog" aria-label="Are you sure?">
                         <strong>Are you sure?</strong>
                         {kind === "group" ? (
                             <p>
-                                Turning this group into a business turns on Payroll, Bills, Budget and Invoices.
+                                Turning this team into a business turns on Payroll, Bills, Budget and Invoices.
                                 Members, small teams, meetings and tiers all stay as they are.
                                 You can turn it back into a group any time.
                             </p>
                         ) : (
                             <p>
-                                Turning this business into a group hides Payroll, Bills, Budget and Invoices.
+                                Turning this business into a team hides Payroll, Bills, Budget and Invoices.
                                 Nothing is deleted: every pay record, bill, budget line and invoice is kept for the owner,
                                 and comes back if you turn it into a business again. Members, small teams, meetings and
-                                tiers stay, and everyone can see who is in the group.
+                                tiers stay, and everyone can see who is in the team.
                             </p>
                         )}
                         <div className="space-grow__buttons">
@@ -113,17 +113,21 @@ export function SpaceSettings({ business, tier, update }: Props) {
                                 className="btn-primary"
                                 onClick={() => { setKind(kind === "group" ? "company" : "group"); setAsking(false); }}
                             >
-                                Yes, turn it into a {kind === "group" ? "business" : "group"}
+                                Yes, turn it into a {kind === "group" ? "business" : "team"}
                             </button>
                             <button type="button" onClick={() => setAsking(false)}>Cancel</button>
                         </div>
                     </div>
                 ) : (
                     <button type="button" onClick={() => setAsking(true)}>
-                        {kind === "group" ? "Turn this group into a business" : "Turn this business into a group"}
+                        {kind === "group" ? "Turn this team into a business" : "Turn this business into a team"}
                     </button>
                 )}
             </div>
+            {/* 2026-12-12 (round 9): the first-time setup can be run again. */}
+            <button type="button" className="business-link" onClick={() => update((current) => ({ ...current, setupDone: false }))}>
+                Run the setup again
+            </button>
         </section>
     );
 }
@@ -604,6 +608,119 @@ export function PublicPagePanel({ business, update }: Props) {
                     </ul>
                 </div>
             )}
+        </section>
+    );
+}
+
+// ── First-time setup (2026-12-12, Shaq, round 9) ─────────────────────────
+// Shaq: "first thing when you create, it's going to ask you if you want to
+// create a team or a business... then it's going to bring you to set up the
+// public page stuff: the name, the logo." Each choice says what it gives
+// before it's picked. Nothing is published here; the public page stays a
+// draft until it's opened from the Public page panel.
+export function FirstSetup({ business, update }: Props) {
+    const [step, setStep] = useState<1 | 2>(1);
+    const [kind, setKind] = useState<SpaceKind>(business.kind ?? "company");
+    const [name, setName] = useState(business.name);
+    const [tagline, setTagline] = useState(business.publicProfile?.tagline ?? "");
+    const [logo, setLogo] = useState<string | null>(business.publicProfile?.logo ?? null);
+    const [logoError, setLogoError] = useState("");
+
+    function finish(skipDetails = false) {
+        update((current) => {
+            const profile = current.publicProfile ?? blankProfile(current);
+            return {
+                ...current,
+                kind,
+                features: {},
+                setupDone: true,
+                ...(skipDetails ? {} : {
+                    name: name.trim() || current.name,
+                    publicProfile: { ...profile, tagline: tagline.trim(), logo },
+                }),
+            };
+        });
+    }
+
+    async function pickLogo(file: File | undefined) {
+        if (!file) return;
+        setLogoError("");
+        try {
+            setLogo(await shrinkLogo(file));
+        } catch (err) {
+            setLogoError(err instanceof Error ? err.message : "Couldn't use that picture.");
+        }
+    }
+
+    if (step === 1) {
+        return (
+            <section className="glass-panel business-panel first-setup">
+                <p className="first-setup__step">Step 1 of 2</p>
+                <h2>What are you starting?</h2>
+                <p className="business-muted">You can change this later from the Hub. Nothing is shared until you invite people.</p>
+                <div className="first-setup__choices">
+                    <button
+                        type="button"
+                        data-no-fit
+                        className={`first-setup__choice${kind === "group" ? " is-on" : ""}`}
+                        aria-pressed={kind === "group"}
+                        onClick={() => setKind("group")}
+                    >
+                        <strong>A team</strong>
+                        <span>People working together: members, small teams, meetings on a shared calendar, and shared pages and tasks.</span>
+                        <span className="business-muted">No money pages. You can turn it into a business later.</span>
+                    </button>
+                    <button
+                        type="button"
+                        data-no-fit
+                        className={`first-setup__choice${kind === "company" ? " is-on" : ""}`}
+                        aria-pressed={kind === "company"}
+                        onClick={() => setKind("company")}
+                    >
+                        <strong>A business</strong>
+                        <span>Everything a team has, plus Budget, Bills, Invoices and Payroll.</span>
+                        <span className="business-muted">Only the owner sees the money at first.</span>
+                    </button>
+                </div>
+                <div className="space-grow__buttons">
+                    <button className="btn-primary" onClick={() => setStep(2)}>Next</button>
+                    <button onClick={() => finish(true)}>Skip setup</button>
+                </div>
+            </section>
+        );
+    }
+
+    return (
+        <section className="glass-panel business-panel first-setup">
+            <p className="first-setup__step">Step 2 of 2</p>
+            <h2>Name and logo</h2>
+            <p className="business-muted">
+                This is how your {kind === "group" ? "team" : "business"} shows to the people you invite, and on its public page if you open one later.
+            </p>
+            <label className="first-setup__field">
+                Name
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder={kind === "group" ? "Your team's name" : "Your business name"} />
+            </label>
+            <label className="first-setup__field">
+                One line about it (optional)
+                <input value={tagline} onChange={(e) => setTagline(e.target.value)} placeholder="e.g. Interview practice and resume reviews" />
+            </label>
+            <div className="first-setup__field">
+                Logo (optional)
+                <div className="first-setup__logo">
+                    {logo ? <img src={logo} alt="" width={64} height={64} /> : <span className="first-setup__logo-empty" aria-hidden="true">?</span>}
+                    <label className="business-link">
+                        {logo ? "Change picture" : "Choose a picture"}
+                        <input type="file" accept="image/*" hidden onChange={(e) => void pickLogo(e.target.files?.[0])} />
+                    </label>
+                    {logo && <button type="button" onClick={() => setLogo(null)}>Remove</button>}
+                </div>
+                {logoError && <span className="reminders-warn">{logoError}</span>}
+            </div>
+            <div className="space-grow__buttons">
+                <button className="btn-primary" onClick={() => finish()}>Done</button>
+                <button onClick={() => setStep(1)}>Back</button>
+            </div>
         </section>
     );
 }

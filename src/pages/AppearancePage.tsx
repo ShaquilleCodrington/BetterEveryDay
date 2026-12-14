@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
+import { setPageTabsOff, saveXAnswer, usePageTabsOff } from "../Data/pageTabsSetting";
 // 2026-11-29: the color wheel is shared with the Nodes screen.
 import HueRing from "../Components/HueRing";
 
@@ -440,6 +441,9 @@ export default function AppearancePage() {
 
       <h1>Appearance</h1>
 
+      {/* 2026-12-12 (Shaq, round 9): the page tabs, switched off from their X. */}
+      <PageTabsPanel />
+
       {/* ── Background Mode panel ───────────────────────────────────── */}
       <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
         <h2>Background</h2>
@@ -813,6 +817,32 @@ function ToggleRow({ label, description, checked, onChange }: {
           }} />
         </span>
       </label>
+    </div>
+  );
+}
+// 2026-12-12 (Shaq, round 9): Settings > Appearance > Page tabs.
+function PageTabsPanel() {
+  const off = usePageTabsOff();
+  return (
+    <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
+      <h2>Page tabs</h2>
+      <hr />
+      <label style={{ display: "flex", alignItems: "center", gap: "8px", textTransform: "none", letterSpacing: "normal" }}>
+        <input
+          type="checkbox"
+          style={{ width: "auto", margin: 0 }}
+          checked={!off}
+          onChange={(e) => {
+            setPageTabsOff(!e.target.checked);
+            // Turning them back on also asks again next time the X is pressed.
+            if (e.target.checked) saveXAnswer("");
+          }}
+        />
+        Show the tabs at the top of pages
+      </label>
+      <p style={{ color: "var(--text-faint)", fontSize: "13px", marginBottom: 0 }}>
+        The Sidebar always has every page, with or without the tabs.
+      </p>
     </div>
   );
 }

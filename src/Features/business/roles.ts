@@ -67,7 +67,7 @@ export function defaultTiers(): BusinessTier[] {
         },
         {
             id: crypto.randomUUID(),
-            name: "Staff",
+            name: "Associate", // 2026-12-12 (Shaq): was "Staff"
             rank: 3,
             access: { bills: "add", invoices: "add" },
         },

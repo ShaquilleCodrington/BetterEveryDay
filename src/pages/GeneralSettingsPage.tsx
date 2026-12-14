@@ -15,6 +15,8 @@ import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { GENERAL_SETTINGS_KEYS, GENERAL_SETTINGS_DEFAULTS } from "../Data/generalSettings";
 import { SMOOTH_SCROLL_CHANGE_EVENT } from "../Data/useSmoothScroll";
+import { auth } from "../Services/firebase/config";
+import { deleteMyAccount, NeedsFreshSignIn } from "../Services/firebase/deleteAccount";
 
 // ── Local setting hook (mirrors AppearancePage's / NotificationsPage's pattern) ─
 function useLocalSetting(key: string, defaultValue: string) {
@@ -109,6 +111,9 @@ export default function GeneralSettingsPage() {
                 />
             </div>
 
+            {/* 2026-12-12 (Shaq, round 9): Delete my account (both app stores require it). */}
+            <DeleteAccountPanel />
+
             {/* ── Motion panel ─────────────────────────────────────────── */}
             <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
                 <h2>Motion</h2>
@@ -120,6 +125,56 @@ export default function GeneralSettingsPage() {
                     onChange={v => setSmoothScroll(String(v))}
                 />
             </div>
+        </div>
+    );
+}
+
+// ── Delete my account (2026-12-12, Shaq, round 9) ────────────────────────
+function DeleteAccountPanel() {
+    const user = auth.currentUser;
+    const [asking, setAsking] = useState(false);
+    const [typed, setTyped] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    if (!user) return null;
+    return (
+        <div className="glass-panel business-danger" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
+            <h2>Delete my account</h2>
+            <hr />
+            {!asking ? (
+                <>
+                    <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>
+                        Removes your account and everything synced with it: notes, tasks, journeys, reminders,
+                        your @username and anything you published to Community. Businesses you own are deleted
+                        for their members. This can't be undone.
+                    </p>
+                    <button className="business-danger__btn" onClick={() => setAsking(true)}>Delete my account…</button>
+                </>
+            ) : (
+                <div className="business-danger__ask" role="alertdialog" aria-label="Are you sure?">
+                    <strong>Are you sure?</strong>
+                    <p>Your account and all of its data will be removed for good. Type DELETE to confirm.</p>
+                    <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type DELETE to confirm" />
+                    {error && <p style={{ color: "#e0707a", margin: 0 }}>{error}</p>}
+                    <div className="space-grow__buttons">
+                        <button
+                            className="business-danger__btn"
+                            disabled={typed.trim() !== "DELETE" || busy}
+                            onClick={() => {
+                                setBusy(true);
+                                setError("");
+                                deleteMyAccount()
+                                    .then(() => { window.location.hash = "#/"; window.location.reload(); })
+                                    .catch((e: Error) => setError(e instanceof NeedsFreshSignIn ? e.message : `That didn't go through: ${e.message}`))
+                                    .finally(() => setBusy(false));
+                            }}
+                        >
+                            {busy ? "Deleting…" : "Delete my account"}
+                        </button>
+                        <button onClick={() => { setAsking(false); setTyped(""); setError(""); }}>Cancel</button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

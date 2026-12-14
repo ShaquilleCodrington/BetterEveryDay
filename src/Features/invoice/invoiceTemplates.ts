@@ -13,6 +13,7 @@
 
 import type { InvoiceData, InvoiceItem } from "./types";
 import { findTheme, getDefaultTheme, type InvoiceTheme } from "./invoiceTheme";
+import { invoiceSums } from "./invoiceFields";
 
 export type InvoiceTemplateId = "classic" | "modern" | "minimal";
 
@@ -120,8 +121,10 @@ export function lineTotal(item: InvoiceItem): number {
     return item.quantity * item.unitPrice;
 }
 
+// 2026-12-12 (Shaq, round 9): the amount due, after any discount and
+// tax (invoiceFields.ts). Same as before when there are neither.
 export function invoiceTotal(invoice: InvoiceData): number {
-    return invoice.items.reduce((sum, item) => sum + lineTotal(item), 0);
+    return invoiceSums(invoice).total;
 }
 
 // Two decimals, as before.

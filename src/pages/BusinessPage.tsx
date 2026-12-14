@@ -18,11 +18,13 @@
 // Setting up a business puts you in its top tier.
 // ======================================================
 
+// 2026-12-14 (Shaq): your own budget, apart from the business.
+import { PERSONAL_COLOR, PERSONAL_TIER, personalMoneySetUp, usePersonalMoney } from "../Features/business/personalMoney";
 import FocusTabs from "../Components/Dashboard/FocusTabs";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { FileDown } from "lucide-react";
-import { ensureSoloBusiness, makeTeamBusiness, useBusiness } from "../Features/business/businessStorage";
+import { closeDeletedBusiness, ensureSoloBusiness, makeTeamBusiness, useBusiness } from "../Features/business/businessStorage";
 import {
     billDates,
     budgetForMonth,
@@ -56,8 +58,8 @@ import { useSyncState } from "../Features/business/businessStorage";
 import { loadLogo } from "../Features/invoice/invoiceLogo";
 import { downloadInvoicePdf } from "../Features/document/exportPdf";
 import { createCalendarDate, parseCalendarDate } from "../Features/Calendar/calendar";
-import { MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings } from "../Features/business/GroupPanels";
-import { featureOn, spaceKind } from "../Features/business/features";
+import { FirstSetup, MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings } from "../Features/business/GroupPanels";
+import { DELETE_DAYS, featureOn, kindWord, recoverDaysLeft, spaceKind } from "../Features/business/features";
 import type { MoneyFeature } from "../Features/business/types";
 
 type Section = "payroll" | "bills" | "budget" | "team";
@@ -113,6 +115,9 @@ export default function BusinessPage() {
 
     const props: TabProps = { business, tier, update };
 
+    // 2026-12-12 (Shaq, round 9): deleted by its owner.
+    if (business.deletedAt) return <DeletedBusiness business={business} update={update} />;
+
     // 2026-12-09 (Shaq): the business pages sit under the same folder tabs
     // as the Dashboard, carrying the business pages.
     return (
@@ -127,7 +132,7 @@ export default function BusinessPage() {
                     <input
                         className="business-page__name"
                         value={business.name}
-                        placeholder={spaceKind(business) === "group" ? "Your group's name" : "Your business name"}
+                        placeholder={spaceKind(business) === "group" ? "Your team's name" : "Your business name"}
                         disabled={!can(tier, "team", "edit")}
                         onChange={(event) =>
                             update((current) => ({ ...current, name: event.target.value }))
@@ -152,10 +157,16 @@ export default function BusinessPage() {
                 </div>
             </div>
 
-            {!section && (
+            {/* 2026-12-12 (Shaq, round 9): a new business starts with the setup. */}
+            {!section && business.setupDone === false && can(tier, "team", "edit") && <FirstSetup {...props} />}
+            {!section && business.setupDone !== false && (
                 <>
-                    {/* 2026-12-10: a group leads with its meetings. */}
-                    {spaceKind(business) === "group" && <MeetingsPanel {...props} />}
+                    {/* 2026-12-10: a group leads with its meetings.
+                        2026-12-12 (Shaq, round 9): so does a business. People
+                        and planning first; the money follows. */}
+                    {/* 2026-12-14 (Shaq): the first thing you do is set up your own budget. */}
+                    <StartWithYourBudget />
+                    <MeetingsPanel {...props} />
                     {can(tier, "budget", "view") && featureOn(business, "budget") && (
                         <section className="glass-panel business-panel">
                             <h2>This month</h2>
@@ -164,16 +175,204 @@ export default function BusinessPage() {
                     )}
                     <ComingUp {...props} />
                     {featureOn(business, "invoices") && <InvoicesTab {...props} />}
-                    {spaceKind(business) !== "group" && <MeetingsPanel {...props} />}
                     <SpaceSettings {...props} />
                     <PublicPagePanel {...props} />
+                    <DeleteBusiness {...props} />
                 </>
             )}
             {section === "payroll" && (featureOn(business, "payroll") ? <PayrollTab {...props} /> : <SwitchedOff feature="payroll" {...props} />)}
             {section === "bills" && (featureOn(business, "bills") ? <BillsTab {...props} /> : <SwitchedOff feature="bills" {...props} />)}
-            {section === "budget" && (featureOn(business, "budget") ? <BudgetTab {...props} /> : <SwitchedOff feature="budget" {...props} />)}
+            {/* 2026-12-14 (Shaq): your own budget first, the business's beside it. */}
+            {section === "budget" && <BudgetChooser {...props} />}
             {section === "team" && <><TeamTab {...props} /><SmallTeams {...props} /></>}
         </div>
+        </div>
+    );
+}
+
+// ── Your own budget (2026-12-14, Shaq) ───────────────────────────────────────
+// A business can be one person, and the first thing they set up is their
+// own budget. It's kept apart from the business's money (personalMoney.ts):
+// only you see it, it never goes to the shared business database, and its
+// bills and money in show on your Calendar in its own colour.
+const PERSONAL_ID = "personal";
+
+function StartWithYourBudget() {
+    const { personal } = usePersonalMoney();
+    const navigate = useNavigate();
+    if (personalMoneySetUp(personal)) return null;
+    return (
+        <section className="glass-panel business-panel personal-budget-start" style={{ ["--personal-color" as string]: personal.color ?? PERSONAL_COLOR }}>
+            <p className="first-setup__step">Start here</p>
+            <h2>Set up your own budget</h2>
+            <p className="business-muted">
+                Before the business's money, put in your own: what you have today, what comes in each month, and your bills.
+                Only you see it. It stays apart from the business, and your bills show on your Calendar in their own colour.
+            </p>
+            <button className="btn-primary" onClick={() => navigate("/business/budget")}>Set up my budget</button>
+        </section>
+    );
+}
+
+function BudgetChooser(props: TabProps) {
+    const { business } = props;
+    const { personal, update: updatePersonal } = usePersonalMoney();
+    const [view, setView] = useState<"mine" | "business">("mine");
+    const businessName = business.name.trim() || (spaceKind(business) === "group" ? "The team" : "The business");
+    const personalProps: TabProps = { business: personal, tier: PERSONAL_TIER, update: updatePersonal };
+    return (
+        <>
+            <div className="money-switch" role="tablist" aria-label="Whose budget">
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={view === "mine"}
+                    className={`money-switch__btn money-switch__btn--mine${view === "mine" ? " is-on" : ""}`}
+                    style={{ ["--personal-color" as string]: personal.color ?? PERSONAL_COLOR }}
+                    onClick={() => setView("mine")}
+                >
+                    My budget
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={view === "business"}
+                    className={`money-switch__btn${view === "business" ? " is-on" : ""}`}
+                    onClick={() => setView("business")}
+                >
+                    {businessName}
+                </button>
+            </div>
+            {view === "mine" ? (
+                <div className="personal-budget" style={{ ["--personal-color" as string]: personal.color ?? PERSONAL_COLOR }}>
+                    <section className="glass-panel business-panel personal-budget__intro">
+                        <h2>My budget</h2>
+                        <p className="business-muted">
+                            Only you see this. It's kept apart from {businessName.toLowerCase() === "the business" ? "the business" : businessName}'s money and syncs with your own notes and tasks.
+                            Your bills and money in show on your Calendar in this colour.
+                        </p>
+                        <label className="business-page__color">
+                            Calendar colour
+                            <input
+                                type="color"
+                                value={personal.color ?? PERSONAL_COLOR}
+                                onChange={(event) => updatePersonal((current) => ({ ...current, color: event.target.value }))}
+                            />
+                        </label>
+                    </section>
+                    <BudgetTab {...personalProps} />
+                    <BillsTab {...personalProps} />
+                </div>
+            ) : featureOn(business, "budget") ? <BudgetTab {...props} /> : <SwitchedOff feature="budget" {...props} />}
+        </>
+    );
+}
+
+// ── Delete and recover (2026-12-12, Shaq, round 9) ──────────────────────────
+// Only the owner can delete. It's gone for everyone at once, but nothing of
+// anyone's own (notes, tasks, pages) is part of it, so they keep all that.
+// The owner can recover it for DELETE_DAYS days; after that it's gone.
+function isOwnerOf(business: BusinessData): boolean {
+    return !!business.solo || business.ownerUid === (auth.currentUser?.uid ?? null);
+}
+
+function DeleteBusiness({ business, update }: TabProps) {
+    const [asking, setAsking] = useState(false);
+    const [typed, setTyped] = useState("");
+    if (!isOwnerOf(business)) return null;
+    const word = kindWord(business);
+    const name = business.name.trim() || (word === "team" ? "My team" : "My business");
+    return (
+        <section className="glass-panel business-panel business-danger">
+            <h2>Delete this {word}</h2>
+            {!asking ? (
+                <>
+                    <p className="business-muted">
+                        It's removed for everyone in it. Everyone keeps their own notes, tasks and pages.
+                        You can recover it for {DELETE_DAYS} days.
+                    </p>
+                    <button type="button" className="business-danger__btn" onClick={() => setAsking(true)}>
+                        Delete this {word}…
+                    </button>
+                </>
+            ) : (
+                <div className="business-danger__ask" role="alertdialog" aria-label="Are you sure?">
+                    <strong>Are you sure?</strong>
+                    <p>
+                        {business.solo
+                            ? `"${name}" and everything in it (bills, budget, payroll, invoices) will be put away. `
+                            : `"${name}" closes for everyone in it, and its public page comes down. Its bills, budget, payroll, meetings and shared items go with it. `}
+                        You can recover it from the Hub or the Teams page for {DELETE_DAYS} days.
+                    </p>
+                    <label className="business-danger__type">
+                        Type the name to confirm: <b>{name}</b>
+                        <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the name to confirm" />
+                    </label>
+                    <div className="space-grow__buttons">
+                        <button
+                            type="button"
+                            className="business-danger__btn"
+                            disabled={typed.trim() !== name}
+                            onClick={() => {
+                                update((current) => ({
+                                    ...current,
+                                    deletedAt: new Date().toISOString(),
+                                    // Off the Open groups list straight away.
+                                    ...(current.publicProfile ? { publicProfile: { ...current.publicProfile, open: false } } : {}),
+                                }));
+                                setAsking(false);
+                                setTyped("");
+                            }}
+                        >
+                            Delete it
+                        </button>
+                        <button type="button" onClick={() => { setAsking(false); setTyped(""); }}>Cancel</button>
+                    </div>
+                </div>
+            )}
+        </section>
+    );
+}
+
+function DeletedBusiness({ business, update }: { business: BusinessData; update: TabProps["update"] }) {
+    const owner = isOwnerOf(business);
+    const left = recoverDaysLeft(business.deletedAt) ?? 0;
+    const word = kindWord(business);
+    const name = business.name.trim() || (word === "team" ? "This team" : "This business");
+    const day = new Date(business.deletedAt!).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+    return (
+        <div className="dashboard-page">
+            <FocusTabs variant="inline" />
+            <div className="business-page dashboard-folder">
+                <section className="glass-panel business-panel business-danger">
+                    <h2>{name} was deleted</h2>
+                    {owner && left > 0 ? (
+                        <>
+                            <p className="business-muted">
+                                You deleted it on {day}. You can bring it back, with everyone and everything in it,
+                                for {left} more day{left === 1 ? "" : "s"}.
+                            </p>
+                            <div className="space-grow__buttons">
+                                <button className="btn-primary" onClick={() => update((current) => ({ ...current, deletedAt: null }))}>
+                                    Recover it
+                                </button>
+                                <button onClick={() => void closeDeletedBusiness()}>Start fresh</button>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <p className="business-muted">
+                                {owner
+                                    ? `It was deleted on ${day}, more than ${DELETE_DAYS} days ago, so it can't be brought back.`
+                                    : `The owner deleted it on ${day}. Your own notes, tasks and pages are all still yours.`}
+                            </p>
+                            <button className="btn-primary" onClick={() => void closeDeletedBusiness()}>
+                                {owner ? "Start fresh" : "Back to my own business"}
+                            </button>
+                        </>
+                    )}
+                </section>
+            </div>
         </div>
     );
 }
@@ -186,7 +385,7 @@ function SwitchedOff({ feature, business, tier, update }: TabProps & { feature: 
         <section className="glass-panel business-panel">
             <h2>{label} is switched off</h2>
             <p className="business-muted">
-                This {spaceKind(business) === "group" ? "group" : "business"} doesn't use {label.toLowerCase()}.
+                This {kindWord(business)} doesn't use {label.toLowerCase()}.
             </p>
             {canChange && (
                 <button
@@ -215,9 +414,11 @@ function MakeTeam({ business }: { business: BusinessData }) {
         <section className="glass-panel business-panel business-solo">
             <h2>Just you for now</h2>
             <p className="business-muted">
+                {/* 2026-12-12 (Shaq, round 9): "make it a team" clashed with the
+                    team kind, so the step is now "open it to other people". */}
                 {spaceKind(business) === "group"
-                    ? "This group is just you so far. It's saved with your own notes and tasks. When you want people in it, make it a team, then invite them by @username or email. Everything you've set up comes with it."
-                    : "This business is yours alone. It's saved with your own notes and tasks and syncs between your devices like they do. Everything works: bills, payroll, budget, invoices. When you want other people in it, make it a team. Everything you've entered comes with it."}
+                    ? "This team is just you so far. It's saved with your own notes and tasks. When you're ready, open it to other people and invite them by @username or email. Everything you've set up comes with it."
+                    : "This business is yours alone. It's saved with your own notes and tasks and syncs between your devices like they do. Everything works: bills, payroll, budget, invoices. When you want other people in it, open it to them. Everything you've entered comes with it."}
             </p>
             {signedIn ? (
                 <div className="business-solo__row">
@@ -230,11 +431,11 @@ function MakeTeam({ business }: { business: BusinessData }) {
                             void makeTeamBusiness(name).then((ok) => setState(ok ? "idle" : "failed"));
                         }}
                     >
-                        {state === "working" ? "Making it a team…" : "Make it a team"}
+                        {state === "working" ? "Opening it up…" : "Open it to other people"}
                     </button>
                 </div>
             ) : (
-                <p className="business-muted">Sign in to make it a team and invite people.</p>
+                <p className="business-muted">Sign in to open it to other people and invite them.</p>
             )}
             {state === "failed" && <p className="business-muted">That didn't go through. Check your connection and try again.</p>}
         </section>
@@ -562,6 +763,11 @@ function BillsTab({ business, tier, update: updateBusiness }: TabProps) {
                                 <option value="monthly">Every month</option>
                             </select>
                             {canEdit && <button onClick={() => remove(bill.id)}>Remove</button>}
+                            {/* 2026-12-12 (Shaq, round 9): bills feed the budget. */}
+                            {canEdit && can(tier, "budget", "edit") && featureOn(business, "budget") && bill.amountCents > 0 &&
+                                !business.budget.some((line) => line.category === bill.category) && (
+                                <AddToBudget business={business} bills={[bill]} update={updateBusiness} compact />
+                            )}
                         </div>
                     ))}
                 </div>
@@ -637,7 +843,9 @@ function BudgetTab({ business, tier, update: updateBusiness }: TabProps) {
     const from = createCalendarDate(new Date(month.year, month.month, 1));
     const to = createCalendarDate(new Date(month.year, month.month + 1, 0));
     const billsById = new Map(business.bills.map((bill) => [bill.id, bill]));
-    const unbudgeted = paymentsBetween(business, [], from, to).filter((item) =>
+    // 2026-12-14: money coming in is never "not in your budget" (it was
+    // counted here by mistake once income existed).
+    const unbudgeted = paymentsBetween(business, [], from, to).filter((item) => item.direction === "out").filter((item) =>
         item.kind === "payroll"
             ? !covered.has("payroll")
             : !covered.has(billsById.get(item.sourceId)?.category ?? "other")
@@ -742,14 +950,109 @@ function BudgetTab({ business, tier, update: updateBusiness }: TabProps) {
             {unbudgeted.length > 0 && (
                 <div className="business-unbudgeted">
                     <strong>Not in your budget: {formatMoney(unbudgetedCents)}</strong>
-                    <span className="business-muted">
-                        {" "}{unbudgeted.map((item) => item.label).filter((label, i, all) => all.indexOf(label) === i).join(", ")}
-                    </span>
+                    {/* 2026-12-12 (Shaq, round 9): one click puts it in the budget,
+                        so nobody types the same numbers twice. */}
+                    {canEdit && <AddToBudget business={business} items={unbudgeted} update={updateBusiness} />}
+                    {!canEdit && (
+                        <span className="business-muted">
+                            {" "}{unbudgeted.map((item) => item.label).filter((label, i, all) => all.indexOf(label) === i).join(", ")}
+                        </span>
+                    )}
                 </div>
             )}
             {canEdit && <button className="btn-primary" onClick={addLine}>+ Add budget line</button>}
         </section>
         </>
+    );
+}
+
+// ── Add to budget (2026-12-12, Shaq, round 9) ───────────────────────────────
+// Takes bills (or this month's money out with no budget line) and makes one
+// budget line per category, sized from the bills. One-time bills get the
+// question first: "Does it come every month?" Yes makes the bill monthly too.
+function AddToBudget({
+    business,
+    items,
+    bills: givenBills,
+    update: updateBusiness,
+    compact = false,
+}: {
+    business: BusinessData;
+    items?: ReturnType<typeof paymentsBetween>;
+    bills?: Bill[];
+    update: TabProps["update"];
+    compact?: boolean;
+}) {
+    const [asking, setAsking] = useState<BillCategory | "payroll" | null>(null);
+    const billsById = new Map(business.bills.map((bill) => [bill.id, bill]));
+    // Group by category: bills (and payroll) not covered by a line.
+    const groups = new Map<BillCategory | "payroll", { cents: number; bills: Bill[]; labels: string[] }>();
+    const add = (category: BillCategory | "payroll", cents: number, label: string, bill?: Bill) => {
+        const g = groups.get(category) ?? { cents: 0, bills: [], labels: [] };
+        g.cents += cents;
+        if (bill && !g.bills.some((b) => b.id === bill.id)) g.bills.push(bill);
+        if (!g.labels.includes(label)) g.labels.push(label);
+        groups.set(category, g);
+    };
+    for (const item of items ?? []) {
+        if (item.kind === "payroll") add("payroll", item.amountCents, "Payroll");
+        else {
+            const bill = billsById.get(item.sourceId);
+            if (bill) add(bill.category, item.amountCents, bill.payee || CATEGORY_LABELS[bill.category], bill);
+        }
+    }
+    for (const bill of givenBills ?? []) add(bill.category, bill.amountCents, bill.payee || CATEGORY_LABELS[bill.category], bill);
+
+    function commit(category: BillCategory | "payroll", monthly: boolean) {
+        const g = groups.get(category);
+        if (!g) return;
+        const line: BudgetLine = {
+            id: crypto.randomUUID(),
+            name: category === "payroll" ? "Payroll" : CATEGORY_LABELS[category],
+            monthlyCents: g.cents,
+            category,
+        };
+        const oneTime = new Set(g.bills.filter((b) => b.repeat === "none").map((b) => b.id));
+        updateBusiness((current) => ({
+            ...current,
+            budget: current.budget.some((l) => l.category === category) ? current.budget : [...current.budget, line],
+            bills: monthly ? current.bills.map((b) => (oneTime.has(b.id) ? { ...b, repeat: "monthly" } : b)) : current.bills,
+        }));
+        setAsking(null);
+    }
+
+    return (
+        <div className={compact ? "budget-add budget-add--compact" : "budget-add"}>
+            {[...groups.entries()].map(([category, g]) => {
+                const hasOneTime = g.bills.some((b) => b.repeat === "none");
+                const label = category === "payroll" ? "Payroll" : CATEGORY_LABELS[category];
+                return (
+                    <div key={category} className="budget-add__row">
+                        {!compact && (
+                            <span>
+                                <b>{label}</b> {formatMoney(g.cents)}
+                                <span className="business-muted"> · {g.labels.join(", ")}</span>
+                            </span>
+                        )}
+                        {asking === category ? (
+                            <span className="budget-add__ask">
+                                Does {g.bills.length === 1 ? "this bill" : "it"} come every month?
+                                <button className="btn-primary" onClick={() => commit(category, true)}>Yes, every month</button>
+                                <button onClick={() => commit(category, false)}>No, just this once</button>
+                            </span>
+                        ) : (
+                            <button
+                                className="business-link"
+                                onClick={() => (hasOneTime ? setAsking(category) : commit(category, false))}
+                                title={`Add a "${label}" line to the budget at ${formatMoney(g.cents)} a month`}
+                            >
+                                {compact ? "Add to budget" : `Add to budget`}
+                            </button>
+                        )}
+                    </div>
+                );
+            })}
+        </div>
     );
 }
 
@@ -765,7 +1068,8 @@ function MoneyOnHand({
     canEdit: boolean;
     update: TabProps["update"];
 }) {
-    const invoices = useState(getInvoices)[0];
+    // 2026-12-14: your own budget doesn't count the business's invoices.
+    const invoices = useState(() => (business.id === PERSONAL_ID ? [] : getInvoices()))[0];
     const cash = business.cash;
     const months = runningTotals(business, invoices, 6);
 
@@ -1155,7 +1459,8 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
         const id = crypto.randomUUID();
         updateBusiness((current) => ({
             ...current,
-            tiers: [...current.tiers, { id, name: `Tier ${rank}`, rank, access: {} }],
+            // 2026-12-12 (Shaq): starts blank; the box hints "Name this tier (e.g. Trainee)".
+            tiers: [...current.tiers, { id, name: "", rank, access: {} }],
         }));
         setSettingsFor(id);
     }
@@ -1259,10 +1564,14 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
         <>
         {business.solo && <MakeTeam business={business} />}
         <section className="glass-panel business-panel">
-            <h2>Team</h2>
+            {/* 2026-12-12 (Shaq, round 9): the heading and intro follow the kind,
+                and a team is told it can become a business later. */}
+            <h2>{spaceKind(business) === "group" ? "Your team" : "Your business's people"}</h2>
             <p className="business-muted">
-                Each level of the business is a tier, and everyone in a tier has the same access. Higher tiers
-                manage the ones below. Add people by @username or email; they join when they accept.
+                {spaceKind(business) === "group"
+                    ? "A team gives you all the people and connected features: members, small teams, meetings, a shared calendar, and shared pages and tasks. It has no payroll or budgeting. You can turn it into a business any time from the Hub."
+                    : "Each level of the business is a tier, and everyone in a tier has the same access. Higher tiers manage the ones below."}
+                {" "}Add people by @username or email; they join when they accept.
             </p>
 
             <div className="team-pyramid">
@@ -1287,24 +1596,36 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
 
                             {showSettings && (
                                 <div className="team-tier-settings">
+                                    {/* 2026-12-12 (Shaq, round 9): say what the box is: the
+                                        name of this level. A new tier starts blank. */}
                                     {canEditTiers && (
-                                        <input
-                                            className="team-tier-settings__name"
-                                            value={item.name}
-                                            onChange={(event) => changeTier(item.id, { name: event.target.value })}
-                                        />
+                                        <label className="team-tier-settings__name-label">
+                                            Tier name
+                                            <input
+                                                className="team-tier-settings__name"
+                                                value={item.name}
+                                                placeholder="Name this tier (e.g. Trainee)"
+                                                onChange={(event) => changeTier(item.id, { name: event.target.value })}
+                                            />
+                                        </label>
                                     )}
+                                    <p className="team-tier-settings__what">What this tier can see and change:</p>
                                     {BUSINESS_AREAS.filter((area) => area.id === "team" || featureOn(business, area.id)).map((area) => (
                                         <div key={area.id} className="team-tier-settings__row">
                                             <span>{area.label}</span>
                                             <div className="team-segment" role="radiogroup" aria-label={area.label}>
-                                                {ACCESS_LEVELS.filter(
-                                                    (level) => level.id !== "add" || ADD_ONLY_AREAS.includes(area.id)
-                                                ).map((level) => {
+                                                {/* 2026-12-12 (round 9): every row has the same four
+                                                    slots so the choices line up; "Add only" is an empty
+                                                    slot where it doesn't apply (Team, Payroll). */}
+                                                {ACCESS_LEVELS.map((level) => {
                                                     const current = item.access[area.id] ?? "none";
+                                                    if (level.id === "add" && !ADD_ONLY_AREAS.includes(area.id)) {
+                                                        return <span key={level.id} className="team-segment__gap" aria-hidden="true" />;
+                                                    }
                                                     return (
                                                         <button
                                                             key={level.id}
+                                                            data-no-fit
                                                             type="button"
                                                             role="radio"
                                                             aria-checked={current === level.id}
@@ -1512,7 +1833,7 @@ function SyncNote({ cloud, solo = false }: { cloud: boolean; solo?: boolean }) {
             ? "Saving…"
             : state === "error"
                 ? "Couldn't save to the cloud"
-                : "Saved for your team";
+                : "Saved";
     return <span className={`business-sync business-sync--${cloud ? state : "local"}`}>{text}</span>;
 }
 

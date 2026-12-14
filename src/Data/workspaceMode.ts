@@ -146,19 +146,21 @@ const PERSONAL_PAGES: ModePage[] = [
 ];
 
 const BUSINESS_PAGES: ModePage[] = [
+    // 2026-12-12 (Shaq, round 9): people first, money after. Team right
+    // after the Hub; Bills below Budget; Invoices second to last; Payroll last.
     { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
-    { id: "payroll", label: "Payroll", icon: Wallet, path: "/business/payroll" },
-    { id: "bills", label: "Bills", icon: Receipt, path: "/business/bills" },
-    { id: "budget", label: "Budget", icon: PiggyBank, path: "/business/budget" },
-    { id: "invoice", label: "Invoices", icon: FileText, path: "/invoice" },
     { id: "team", label: "Team", icon: Users, path: "/business/team" },
     { id: "calendar", label: "Calendar", icon: CalendarDays, path: "/calendar" },
-    // 2026-12-09 (Shaq): the business tabs carry business pages only, and
-    // Congruence is a personal page. Notebook, Journey and Nodes stay in
-    // the Sidebar for business notes.
-    { id: "notebook", label: "Notebook", icon: NotebookTabs, path: "/notebook", tab: false },
-    { id: "journey", label: "Journey", icon: Road, path: "/journey", tab: false },
-    { id: "nodes", label: "My Nodes", icon: Network, path: "/nodes", tab: false },
+    { id: "budget", label: "Budget", icon: PiggyBank, path: "/business/budget" },
+    { id: "bills", label: "Bills", icon: Receipt, path: "/business/bills" },
+    { id: "invoice", label: "Invoices", icon: FileText, path: "/invoice" },
+    { id: "payroll", label: "Payroll", icon: Wallet, path: "/business/payroll" },
+    // 2026-12-09 (Shaq): Congruence is a personal page, so it isn't here.
+    // 2026-12-14 (Shaq): Notebook, Journey and My Nodes get tabs in Business
+    // too, so every page you work on has the tabs.
+    { id: "notebook", label: "Notebook", icon: NotebookTabs, path: "/notebook" },
+    { id: "journey", label: "Journey", icon: Road, path: "/journey" },
+    { id: "nodes", label: "My Nodes", icon: Network, path: "/nodes" },
     { id: "teams", label: "Teams", icon: Handshake, path: "/teams", tab: false },
 ];
 

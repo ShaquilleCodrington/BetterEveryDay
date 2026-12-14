@@ -1,0 +1,346 @@
+# BetterEveryDay: full text
+
+> BetterEveryDay is a personal and business productivity ecosystem: a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with. Open source.
+
+BetterEveryDay is one account with two sides. The personal side (tasks, notebook, calendar, journeys) is where you get your own work done. The business side (a hub for your company or group, team tiers, meetings and money) is where people work together. A meeting your group plans lands on your own calendar, and the tasks you plan for the group sit next to your own. Each side makes the other more useful, so you don't need a second app for the team.
+
+BetterEveryDay (bettereveryday.study) is a web app by Shaquille Codrington. It is free during beta and open source under the AGPL-3.0 license (https://github.com/ShaquilleCodrington/BetterEveryDay). It is not affiliated with other products or brands that use the words "Better Every Day".
+
+Open the app: https://bettereveryday.study/#/dashboard
+
+## Features
+
+Address: https://bettereveryday.study/features/
+
+BetterEveryDay is a personal and business productivity ecosystem: a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with. Open source.
+
+### Personal
+
+- Congruence (https://bettereveryday.study/features/congruence/): Pick Focus, Planning or Recharge and BetterEveryDay shows the tasks that fit your mindset, with a workspace colour that matches it.
+- Task List (https://bettereveryday.study/features/task-list/): Every task in one list, with checklists, due dates, notes, mood and priority. Unfinished tasks carry forward so nothing disappears.
+- Calendar (https://bettereveryday.study/features/calendar/): Plan your day, week and month. See your tasks on the day they're due, plus your group's meetings with join links, in one calendar.
+- Notebook (https://bettereveryday.study/features/notebook/): A block-based notebook for notes, lists and structure. Type /task to drop a real task into any page, and link pages with [[nodes]].
+- Knowledge Nodes (https://bettereveryday.study/features/nodes/): Turn topics into nodes that tie your pages together, see everything you know in a graph, and publish a node to share it.
+- Journeys (https://bettereveryday.study/features/journeys/): Turn a goal or project into a plan with its own notebook, timed work sessions and reminders, and follow your progress to the end.
+- Community (https://bettereveryday.study/features/community/): Read public pages and nodes, take the BetterEveryDay tour, and tell us what to fix and build next on the Feedback Board.
+- Open Groups (https://bettereveryday.study/features/open-groups/): Browse groups that are open to join, like study groups and job-search circles, and join one to share meetings, teams and plans.
+
+### Business
+
+- Business mode (https://bettereveryday.study/business/): Switch BetterEveryDay to Business mode for a hub with team tiers, small teams, meetings, payroll, bills, budget and invoices, on the same account.
+- Business Hub and Meetings (https://bettereveryday.study/business/hub/): The front page of your company or group: what's coming up, meetings for everyone or one team, and join links that land on everyone's calendar.
+- Team, Tiers and Small Teams (https://bettereveryday.study/business/team/): Invite people by @username or email, give each tier its own access to every area, and split your group into small teams.
+- Payroll Tracking (https://bettereveryday.study/business/payroll/): Track who gets paid, how much and when. Upcoming pay dates show on the Hub and count against the month's money.
+- Bills (https://bettereveryday.study/business/bills/): List the bills you need to pay with due dates, mark them paid, and see monthly totals by category.
+- Budget (https://bettereveryday.study/business/budget/): Set money on hand and monthly income, plan budget lines by category, and see what's left. Unspent money carries over.
+- Invoices (https://bettereveryday.study/business/invoices/): Make an invoice, fill in the lines, and export it as a PDF to send to your client.
+
+### How it fits with the rest of BetterEveryDay
+
+BetterEveryDay is one account with two sides. The personal side (tasks, notebook, calendar, journeys) is where you get your own work done. The business side (a hub for your company or group, team tiers, meetings and money) is where people work together. A meeting your group plans lands on your own calendar, and the tasks you plan for the group sit next to your own. Each side makes the other more useful, so you don't need a second app for the team.
+
+## Congruence
+
+Address: https://bettereveryday.study/features/congruence/
+
+Congruence is the alignment of who you are, who you want to be, and what you do every day. Instead of one long task list, it shows you the work that fits the energy you actually have right now.
+
+### Three workspace states
+
+Focus is for deep work and turns the workspace a calm blue. Planning is for organising and scheduling and uses an energising orange. Recharge is for low-energy moments and lighter tasks, in a deep green.
+
+What you see shapes how you feel about your work, so every background can be changed in Appearance settings.
+
+### How it works
+
+1. Open Congruence and pick the state that matches how you're showing up today.
+2. BetterEveryDay brings forward the tasks that suit that state, and the background shifts to match.
+3. Work from that list, and switch states whenever your energy changes.
+
+### How it fits with the rest of BetterEveryDay
+
+Congruence reads the same tasks as your Task List, Calendar and notebook pages, so a task you add anywhere can show up here at the right moment.
+
+## Task List
+
+Address: https://bettereveryday.study/features/task-list/
+
+The Task List holds every task you have in one place. A task has a title, a due date, a checklist, notes, a mood and a priority.
+
+### Working with tasks
+
+1. Create a task from the Task List, or on any notebook page with Create New Task or by typing /task.
+2. A task on a page is the same task you see in the list and on the Calendar. Tick a step in one place and it's ticked everywhere.
+3. Unfinished tasks carry forward to today, so nothing quietly disappears.
+
+### How it fits with the rest of BetterEveryDay
+
+Tasks feed Congruence, the Calendar and your Journeys. In Business mode the same task cards sit beside your group's meetings and plans.
+
+## Calendar
+
+Address: https://bettereveryday.study/features/calendar/
+
+Plan your day, week, month and life. The Calendar shows your tasks on the day they're due. Pick a day to see everything on it.
+
+### Tasks over time
+
+Tasks remember when they were created, when they're due and when they were finished. Anything you don't finish rolls over, so overdue work stays in sight, and you can look back at your progress over time.
+
+### Meetings from your group
+
+In Business mode the Calendar also shows your group's meetings in the group's colour, with the time and a join link. A meeting planned for one team only shows for the people in that team.
+
+### How it fits with the rest of BetterEveryDay
+
+Your personal tasks and your team's meetings share one calendar, so you plan your own time around what the group needs.
+
+## Notebook
+
+Address: https://bettereveryday.study/features/notebook/
+
+The Notebook is where free-form writing happens. Notebooks hold pages, and each page is built from blocks: text, headings, lists, checklists, dividers and tasks that you can mix and rearrange.
+
+### Tasks inside your notes
+
+Type /task or press Create New Task on a page and the task lives right there in your notes. It's the same task as in your Task List and Calendar, so ticking it on the page ticks it everywhere.
+
+### Pages that connect
+
+Type [[ and a name, like [[Piano]], and the page joins that node. Pages on the same topic come together wherever they live.
+
+### How it fits with the rest of BetterEveryDay
+
+Notes, tasks and nodes are one system. A study note can hold its to-dos, and a team's meeting notes can hold the actions that come out of them.
+
+## Knowledge Nodes
+
+Address: https://bettereveryday.study/features/nodes/
+
+A node is a topic. Pages on the same node show up together, wherever they live, and Graph view shows everything you know and how it connects.
+
+### Making and connecting nodes
+
+1. On any page, type [[ and a name, like [[Piano]]. The page joins that node.
+2. Use Create New Node, Add Node or Add Subnode at the top of a page.
+3. Give a node a parent (Music is the parent of Piano) or mark two nodes as related.
+4. Switch to Graph view to see how it all connects.
+
+### Sharing
+
+Nodes start private. Publish one and it shows in the Community, where others can read the public pages on it.
+
+### How it fits with the rest of BetterEveryDay
+
+Nodes work across your personal pages and your group's pages, so knowledge a team builds up stays organised by topic.
+
+## Journeys
+
+Address: https://bettereveryday.study/features/journeys/
+
+A Journey is a space for a longer project or goal. Each Journey has its own notebook, so the plan, the notes and the history of your work live in one place.
+
+### Sessions
+
+Work inside a Journey happens in timed sessions. Over time you see how long things really take, which makes you better at estimating your own time.
+
+### How it fits with the rest of BetterEveryDay
+
+Journeys are built from the same task cards and pages as the rest of the app, so a project's tasks also show on your Calendar and in Congruence.
+
+## Community
+
+Address: https://bettereveryday.study/features/community/
+
+The Community is where public pages and nodes live, along with the Feedback Board where you tell us what to fix and build next. The people in it shape what BetterEveryDay becomes.
+
+### The sections
+
+1. BetterEveryDay: a short tour of the app, a graph of how it connects, and What's New.
+2. Feedback Board: post an idea or a problem, reply, and like what you agree with.
+3. Knowledge Nodes: every public node and its pages, as a list or a graph.
+4. Open groups: groups anyone can find and ask to join.
+
+### How it fits with the rest of BetterEveryDay
+
+Nothing of yours shows in the Community until you publish it. Open groups are the doorway from the Community into the business side.
+
+## Open Groups
+
+Address: https://bettereveryday.study/features/open-groups/
+
+Open groups are groups that anyone can find in the Community and join, like a study group, a job-search circle or a creator collective.
+
+### How joining works
+
+1. Browse open groups without an account to see what each one is for.
+2. Create a free account and join the group you want.
+3. You get the group's meetings on your Calendar and can be added to its small teams.
+
+### How it fits with the rest of BetterEveryDay
+
+An open group runs on the business side (hub, tiers, teams, meetings) while every member keeps their own personal tasks and notes.
+
+## Business mode
+
+Address: https://bettereveryday.study/business/
+
+Business mode switches the focus of BetterEveryDay from your own work to your group's. It's the same account and the same tasks and notes, with a hub for your company or group on top.
+
+### A company or a group
+
+A company keeps track of pay, bills, budget and invoices. A group, like a study group or a job-search circle, is about people: members, small teams and meetings. Pick one under "What this is for" and switch any money page back on at any time.
+
+### How it fits with the rest of BetterEveryDay
+
+BetterEveryDay is one account with two sides. The personal side (tasks, notebook, calendar, journeys) is where you get your own work done. The business side (a hub for your company or group, team tiers, meetings and money) is where people work together. A meeting your group plans lands on your own calendar, and the tasks you plan for the group sit next to your own. Each side makes the other more useful, so you don't need a second app for the team.
+
+## Business Hub and Meetings
+
+Address: https://bettereveryday.study/business/hub/
+
+The Hub is the front page of your company or group: what's coming up, meetings, and the settings for what it's for.
+
+### Meetings
+
+1. Choose Plan a meeting and give it a title, a day, a start time and a length.
+2. Pick who it's for: everyone, or one team.
+3. Add a place or a link. A link shows as "Join link" on everyone's Calendar.
+4. The person who planned it, the owner and anyone who can edit the team can change or cancel it.
+
+### How it fits with the rest of BetterEveryDay
+
+Meetings you plan here appear on each member's personal Calendar, right next to their own tasks.
+
+## Team, Tiers and Small Teams
+
+Address: https://bettereveryday.study/business/team/
+
+Everyone in your company or group, the tiers that decide what each person can do, and the small teams inside it.
+
+### Tiers
+
+Each tier has a rank (1 is the top) and an access level for each area: None, Add only, View or Edit. Higher tiers manage lower ones.
+
+### Small teams and invites
+
+1. Make a team, like Interview Practice or Marketing, and add people to it. A person can be in more than one team.
+2. Invite people by @username or by any email address. They accept from their Teams page.
+3. Plan meetings just for one team from the Hub.
+
+### How it fits with the rest of BetterEveryDay
+
+Every member keeps their own personal workspace, so joining a team adds to their day instead of replacing their tools.
+
+## Payroll Tracking
+
+Address: https://bettereveryday.study/business/payroll/
+
+Payroll tracks who gets paid, how much and when. It doesn't send money; it keeps the plan clear.
+
+### How it works
+
+1. Turn on payroll for a person on the Team page and set their pay and how often.
+2. Coming pay dates show on Payroll and the Hub, and count against the month's budget.
+
+### How it fits with the rest of BetterEveryDay
+
+Payroll feeds the Budget, so the month's money always includes what you owe your people.
+
+## Bills
+
+Address: https://bettereveryday.study/business/bills/
+
+Bills you need to pay, with due dates, and totals for each month by category.
+
+### How it works
+
+1. Add a bill with who it's to, the amount and the due date.
+2. Press Mark paid when it's done. It keeps the due date and the day it was paid.
+3. People with Add only access can add bills without seeing the whole list.
+
+### How it fits with the rest of BetterEveryDay
+
+Bills count toward the Budget, and their due dates sit alongside the rest of your plans.
+
+## Budget
+
+Address: https://bettereveryday.study/business/budget/
+
+How much you plan to spend each month, how much you have, and what's left.
+
+### How it works
+
+1. Set the money on hand and your monthly income.
+2. Add budget lines by category. Unspent money carries over.
+3. Recurring payments, payroll and anything outside the budget show in their own rows.
+
+### How it fits with the rest of BetterEveryDay
+
+Payroll and Bills feed the Budget, so the numbers stay current without double entry.
+
+## Invoices
+
+Address: https://bettereveryday.study/business/invoices/
+
+Make an invoice, fill in the lines, and export it as a PDF to send.
+
+### How it fits with the rest of BetterEveryDay
+
+Invoices live in the same business hub as your team, bills and budget.
+
+## About BetterEveryDay
+
+Address: https://bettereveryday.study/about/
+
+BetterEveryDay was born from the frustration of juggling several subscriptions, working around missing features, and carrying your information from one app to another. It brings those tools together so your work keeps moving.
+
+### What it is
+
+BetterEveryDay (bettereveryday.study) is a web app with two sides on one account. The personal side holds your tasks, notebook, calendar and journeys. The business side is a hub for a company or group, with team tiers, meetings, payroll tracking, bills, budget and invoices.
+
+### Who builds it
+
+BetterEveryDay is designed and built by Shaquille Codrington, an independent developer. Feedback from the people who use it decides what gets fixed and built next, through the Feedback Board in the Community.
+
+### Open source
+
+The code is public on GitHub under the AGPL-3.0 license. It is built with React, TypeScript, Vite and Firebase.
+
+### Not the same as other Better Every Day brands
+
+Many products use the words Better Every Day. This one is the app at bettereveryday.study, and it is not affiliated with the others.
+
+### Get started
+
+Start with the feature list, or open the app and try it free. Your personal side and your group's side live on the same account.
+
+## Questions people ask
+
+### What is BetterEveryDay?
+
+BetterEveryDay is a personal and business productivity ecosystem. You get a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with, on one account. It is open source.
+
+### Is BetterEveryDay free?
+
+Yes. BetterEveryDay is free during beta. You sign up at bettereveryday.study and use it in your browser.
+
+### Is BetterEveryDay open source?
+
+Yes. The code is public on GitHub under the AGPL-3.0 license.
+
+### Does BetterEveryDay work on a phone?
+
+Yes. BetterEveryDay is a web app, so it runs in the browser on a computer, tablet or phone.
+
+### Can a one-person business use BetterEveryDay?
+
+Yes. A business can be one person. Business mode gives you a hub, a budget, bills and invoices, while your personal tasks and calendar stay on the personal side of the same account.
+
+### Does BetterEveryDay pay employees?
+
+No. Payroll in BetterEveryDay tracks who gets paid, how much and when. It does not move money.
+
+### Who makes BetterEveryDay?
+
+BetterEveryDay is built by Shaquille Codrington, an independent developer. It is not affiliated with other products or brands that use the words Better Every Day.

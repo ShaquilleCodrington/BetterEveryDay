@@ -22,7 +22,10 @@ import type { Block, Page } from "../notes/types";
 export type SharedAccess = "view" | "edit";
 
 export type SharedTask = { status: string; dueDate: string; priority: string; notes: string; checklist: ChecklistItem[] };
-export type SharedPageBlock = { type: "text" | "heading" | "list" | "checklist" | "divider" | "task"; text: string };
+// 2026-12-14 (Shaq): each block carries who made it (by) and, once someone
+// else changes it, who that was (editedBy), shown under the block. Small
+// first: names only; times and a full history can come later.
+export type SharedPageBlock = { type: "text" | "heading" | "list" | "checklist" | "divider" | "task"; text: string; by?: string; editedBy?: string };
 export type SharedPage = { blocks: SharedPageBlock[] };
 
 export interface SharedItem {
@@ -38,6 +41,9 @@ export interface SharedItem {
     page: SharedPage | null;
     updatedAt: string;
     updatedBy: string;
+    // 2026-12-13 (Shaq): the name under each change, Git-style ownership.
+    // Missing on items saved before this.
+    updatedByName?: string;
 }
 
 const sharedCol = (businessId: string) => collection(database, "businesses", businessId, "shared");
@@ -46,7 +52,9 @@ export function taskSnapshot(t: Task): SharedTask {
     return { status: t.status, dueDate: t.dueDate, priority: t.priority, notes: t.notes, checklist: t.checklist };
 }
 
-export function pageSnapshot(page: Page, blocks: Block[], tasks: Task[]): SharedPage {
+// ownerName: who shared it (the maker of every block). before: the copy
+// already shared, so a block nobody changed since keeps its editor's name.
+export function pageSnapshot(page: Page, blocks: Block[], tasks: Task[], ownerName = "", before?: SharedPage | null): SharedPage {
     const byId = new Map(blocks.map((b) => [b.id, b]));
     const out: SharedPageBlock[] = [];
     for (const id of page.blockIds) {
@@ -69,7 +77,14 @@ export function pageSnapshot(page: Page, blocks: Block[], tasks: Task[]): Shared
             }
         }
     }
-    return { blocks: out };
+    // 2026-12-14: names under the blocks.
+    return {
+        blocks: out.map((b, i) => {
+            const old = before?.blocks[i];
+            const keep = old && old.type === b.type && old.text === b.text ? old : null;
+            return { ...b, by: keep?.by || ownerName, ...(keep?.editedBy ? { editedBy: keep.editedBy } : {}) };
+        }),
+    };
 }
 
 // Your own small teams, from your own team record. A member whose tier
@@ -82,11 +97,11 @@ export async function readMyTeamIds(businessId: string, uid: string): Promise<st
     return me.exists() ? ((me.data().teamIds as string[] | undefined) ?? []) : [];
 }
 
-export async function shareItem(businessId: string, item: Omit<SharedItem, "id" | "ownerUid" | "updatedAt" | "updatedBy">): Promise<string> {
+export async function shareItem(businessId: string, item: Omit<SharedItem, "id" | "ownerUid" | "updatedAt" | "updatedBy" | "updatedByName">): Promise<string> {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error("Sign in to share.");
     const ref = doc(sharedCol(businessId));
-    await setDoc(ref, { ...item, ownerUid: uid, updatedAt: new Date().toISOString(), updatedBy: uid });
+    await setDoc(ref, { ...item, ownerUid: uid, updatedAt: new Date().toISOString(), updatedBy: uid, updatedByName: item.ownerName });
     return ref.id;
 }
 
@@ -95,16 +110,16 @@ export function unshareItem(businessId: string, id: string): Promise<void> {
 }
 
 // Content changes, by the owner or by someone with edit access.
-export function updateSharedContent(businessId: string, id: string, patch: { task?: SharedTask; page?: SharedPage; title?: string }): Promise<void> {
+export function updateSharedContent(businessId: string, id: string, patch: { task?: SharedTask; page?: SharedPage; title?: string }, myName = ""): Promise<void> {
     const uid = auth.currentUser?.uid ?? "";
-    return updateDoc(doc(sharedCol(businessId), id), { ...patch, updatedAt: new Date().toISOString(), updatedBy: uid });
+    return updateDoc(doc(sharedCol(businessId), id), { ...patch, updatedAt: new Date().toISOString(), updatedBy: uid, updatedByName: myName });
 }
 
 // One field at a time ("task.status", "task.checklist", "page.blocks"),
 // so two people changing different parts at once don't undo each other.
-export function updateSharedField(businessId: string, id: string, path: "task.status" | "task.checklist" | "page.blocks", value: unknown): Promise<void> {
+export function updateSharedField(businessId: string, id: string, path: "task.status" | "task.checklist" | "page.blocks", value: unknown, myName = ""): Promise<void> {
     const uid = auth.currentUser?.uid ?? "";
-    return updateDoc(doc(sharedCol(businessId), id), { [path]: value, updatedAt: new Date().toISOString(), updatedBy: uid });
+    return updateDoc(doc(sharedCol(businessId), id), { [path]: value, updatedAt: new Date().toISOString(), updatedBy: uid, updatedByName: myName });
 }
 
 export function setSharedAccess(businessId: string, id: string, access: SharedAccess): Promise<void> {

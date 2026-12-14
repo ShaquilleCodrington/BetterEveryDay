@@ -60,6 +60,8 @@ import { nodeIdsOnPages } from "../../Features/notes/utils/knowledgeRules";
 // 2026-12-09: a solo business travels with your snapshot.
 import type { BusinessData } from "../../Features/business/types";
 import { adoptTeamBusiness, loadBusiness, loadParkedSolo, saveBusinessAsIs, saveParkedSolo } from "../../Features/business/businessStorage";
+// 2026-12-14: your own budget.
+import { loadPersonalMoney, savePersonalMoney } from "../../Features/business/personalMoney";
 
 export interface ReconcileOptions {
     baseline?: unknown;
@@ -254,6 +256,13 @@ function restoreBusiness(saved: BusinessData | null | undefined): void {
     if (local?.solo && local.id === saved.id) adoptTeamBusiness(local, saved.ownerUid);
 }
 
+// 2026-12-14: your own budget from another device, when it's newer.
+function restorePersonalMoney(saved: BusinessData | null | undefined): void {
+    if (!saved) return;
+    const here = loadPersonalMoney();
+    if (!here || (saved.updatedAt ?? "") > (here.updatedAt ?? "")) savePersonalMoney(saved, true);
+}
+
 // A solo business set aside on another device, unless it's open here.
 function restoreParked(saved: BusinessData | null | undefined): void {
     if (!saved || loadBusiness()?.id === saved.id) return;
@@ -427,6 +436,10 @@ export function reconcileSnapshots(
 
         parkedBusiness:
             newerBusiness(localSnapshot.parkedBusiness ?? null, cloudSnapshot.parkedBusiness ?? null),
+
+        // 2026-12-14: your own budget; the newer save wins.
+        personalMoney:
+            newerBusiness(localSnapshot.personalMoney ?? null, cloudSnapshot.personalMoney ?? null),
 
         // ★★★★★ CHANGED 10/25/2026 ★★★★★ — NEW: save the merged list,
         // minus anything older than the retention period.
@@ -757,6 +770,7 @@ export async function restoreSnapshotToLocalStorage(
     // 2026-12-09
     restoreBusiness(snapshot.business);
     restoreParked(snapshot.parkedBusiness);
+    restorePersonalMoney(snapshot.personalMoney);
 
     saveCurrentSnapshot(
         restoredSnapshot

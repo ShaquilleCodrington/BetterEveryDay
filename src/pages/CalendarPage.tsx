@@ -1,3 +1,5 @@
+// 2026-12-14: your own budget on the Calendar.
+import { PERSONAL_COLOR, usePersonalMoney } from "../Features/business/personalMoney";
 import { useMemo, useState } from "react";
 import type { Task } from "../Data/tasks";
 import type { ChecklistItem } from "../Components/Checklist";
@@ -121,20 +123,24 @@ export default function CalendarPage({
   // 2026-12-08: Business mode adds money items for the 6 weeks shown.
   const [mode] = useWorkspaceMode();
   const { business, tier } = useBusiness();
+  // 2026-12-14 (Shaq): your own budget's bills and money in show in both
+  // modes, in their own colour, apart from the business's items.
+  const { personal } = usePersonalMoney();
   const paymentsByDate = useMemo(() => {
-    if (mode !== "business" || !business || calendarDays.length === 0) {
+    if (calendarDays.length === 0) {
       return new Map<CalendarDate, ReturnType<typeof paymentsBetween>>();
     }
-    return groupPaymentsByDate(
-      paymentsBetween(
-        business,
-        getInvoices(),
-        calendarDays[0].date,
-        calendarDays[calendarDays.length - 1].date
-      // 2026-12-09: only what your tier may see (no pay dates without payroll).
-      ).filter((item) => canSeePayment(tier, item.kind))
-    );
-  }, [mode, business, tier, calendarDays]);
+    const from = calendarDays[0].date;
+    const to = calendarDays[calendarDays.length - 1].date;
+    const mine = paymentsBetween(personal, [], from, to)
+      .map((item) => ({ ...item, id: `personal:${item.id}`, personal: true }));
+    const theirs = mode === "business" && business
+      ? paymentsBetween(business, getInvoices(), from, to)
+        // 2026-12-09: only what your tier may see (no pay dates without payroll).
+        .filter((item) => canSeePayment(tier, item.kind))
+      : [];
+    return groupPaymentsByDate([...mine, ...theirs].sort((a, b) => a.date.localeCompare(b.date)));
+  }, [mode, business, tier, calendarDays, personal]);
 
   // 2026-12-10: meetings in the business or group (yours and your teams').
   const meetingsByDate = useMemo(() => {
@@ -202,7 +208,10 @@ export default function CalendarPage({
     <section
       className="calendar-page"
       // 2026-12-08: business items' colour, picked in the Business Hub.
-      style={{ ["--business-color" as string]: business?.color ?? DEFAULT_BUSINESS_COLOR }}
+      style={{
+        ["--business-color" as string]: business?.color ?? DEFAULT_BUSINESS_COLOR,
+        ["--personal-color" as string]: personal.color ?? PERSONAL_COLOR,
+      }}
     >
       <div className="calendar-page__header">
         <button onClick={handlePreviousMonth}>Previous</button>
@@ -367,8 +376,8 @@ export default function CalendarPage({
                   {visiblePayments.map((item) => (
                     <span
                       key={item.id}
-                      className="calendar-page__event calendar-page__event--business"
-                      title={`${item.label} ${formatMoney(item.amountCents)}`}
+                      className={`calendar-page__event calendar-page__event--business${item.personal ? " calendar-page__event--personal" : ""}`}
+                      title={`${item.personal ? "My budget: " : ""}${item.label} ${formatMoney(item.amountCents)}`}
                     >
                       {item.label}
                     </span>
@@ -489,9 +498,9 @@ export default function CalendarPage({
               {selectedPayments.map((item) => (
                 <li
                   key={item.id}
-                  className="calendar-page__payment"
+                  className={`calendar-page__payment${item.personal ? " calendar-page__payment--personal" : ""}`}
                 >
-                  <span>{item.label}</span>
+                  <span>{item.personal ? "My budget · " : ""}{item.label}</span>
                   <span>
                     {item.direction === "in" ? "+" : "−"}
                     {formatMoney(item.amountCents)}

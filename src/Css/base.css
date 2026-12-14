@@ -235,33 +235,41 @@ hr { border: none; border-top: 1px solid var(--border-hr); margin: var(--space-m
 
 p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; }
 
-/* ════ LIGHT MODE COLOURS (2026-12-12, Shaq) ═════════════════════════════
-   Every light-mode surface in Personal AND Business comes from these four
-   lines. Change a hex code, save, and the dev server updates the page.
-     --light-pages  : the pages themselves: calendar, notebook page, task
-                      list, cards and panels (the warm white)    #FFFFF6
-     --light-around : the space around the pages, behind the
-                      cards (was the page white)                 #FCFCFD
-     --light-accent : sidebar, toolbar, folder tabs, and the
-                      colour a card turns on hover (bluish)      #F2F8FC
-     --light-extra  : a spare white, not used right now          #FDFDFC
-     --light-ink    : the text colour (H S% L%)
-   Dec 12 swap: the warm white moved from behind the cards onto the pages,
-   and the old page white moved behind them. */
+/* ════ LIGHT MODE COLOURS (2026-12-12, Shaq; 2026-12-14 update) ═════════
+   Light mode is dark mode turned inside out: same buttons, same text and
+   border styling, same layout. Only these colours change. Change a hex
+   code, save, and the dev server updates the page.
+     --light-pages   : the paper the work sits on: calendar, notebook page,
+                       task list, cards and panels                  #FFFFF6
+     --light-grad-1/2: 2026-12-14 (Shaq): the silver-to-white background.
+                       These are the two colours of the SAME gradient as
+                       Appearance > Gradient (public/gradient-bg.js), so
+                       light mode paints them there. Between them the
+                       gradient passes through #F2F4F7 and #F9FAFB.
+                                                  #E4E7EC -> #FCFCFD, 158deg
+     --light-around  : the white behind everything (page edge)      #FCFCFD
+     --light-purple  : 2026-12-14 (Shaq): the sidebar, toolbar and tabs, a
+                       solid soft periwinkle                        #9984D4
+     --light-ink     : the text colour (H S% L%) */
 :root {
   --light-pages:  #FFFFF6;
+  --light-grad-1: #E4E7EC;
+  --light-grad-2: #FCFCFD;
+  --light-angle:  158deg;
   --light-around: #FCFCFD;
-  --light-accent: #F2F8FC;
-  --light-extra:  #FDFDFC;
+  --light-purple:         #9984D4;   /* 2026-12-14 (Shaq): soft periwinkle: sidebar, toolbar, tabs */
+  --light-purple-toolbar: #9984D4;
   --light-ink: 25 20% 11%;
 
   /* What the rest of the CSS reads (no need to touch). */
   --light-bg:      var(--light-around);
   --light-card:    var(--light-pages);
-  --light-card-hover: var(--light-accent);
-  --light-sidebar: var(--light-accent);
-  --light-toolbar: var(--light-accent);
-  --light-gradient: var(--light-around);
+  --light-card-hover: var(--light-pages);
+  --light-sidebar: var(--light-purple);
+  --light-toolbar: var(--light-purple-toolbar);
+  /* The gradient itself is painted by public/gradient-bg.js behind the
+     app; this is only the fallback before it runs. */
+  --light-gradient: linear-gradient(var(--light-angle), var(--light-grad-1), var(--light-grad-2));
 }
 
 /* ════ Light theme (2026-12-08) ════ */
@@ -280,7 +288,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --bg-solid:         var(--light-bg);
   --bg-menu:          var(--light-pages);
   color-scheme: light;
-  --light-page:       var(--light-gradient);
+  --light-page:       transparent;   /* 2026-12-14: gradient-bg.js paints the silver-to-white behind */
   --bg-sidebar:       var(--light-sidebar);
   --bg-toolbar:       var(--light-toolbar);
   --bg-panel:         var(--light-card);
@@ -333,6 +341,49 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --shadow-btn-primary-hover: 0 2px 10px rgba(0, 113, 227, 0.16);
 }
 
+/* 2026-12-14 (Shaq): the sidebar, toolbar and the tabs' strip are the
+   periwinkle (#9984D4) in light mode, so everything on them keeps dark
+   mode's own text, button and border styling, with the white text a little
+   stronger so it reads on the lighter purple. */
+:root[data-theme="light"] .sidebar,
+:root[data-theme="light"] .toolbar,
+:root[data-theme="light"] .focus-tabs {
+  --text-base:        rgba(255, 255, 255, 0.97);
+  --text-muted:       rgba(255, 255, 255, 0.92);
+  --text-faint:       rgba(255, 255, 255, 0.80);
+  --text-label:       rgba(255, 255, 255, 0.88);
+  --text-heading:     #ffffff;
+  --text-logo:        #ffffff;
+  --text-sidebar:        rgba(255, 255, 255, 0.92);
+  --text-sidebar-active: #ffffff;
+  --bg-input:         rgba(255, 255, 255, 0.07);
+  --bg-input-focus:   rgba(255, 255, 255, 0.10);
+  --bg-btn:           rgba(255, 255, 255, 0.14);
+  --bg-btn-hover:     rgba(255, 255, 255, 0.24);
+  --bg-btn-active:    rgba(255, 255, 255, 0.30);
+  --bg-btn-primary:   rgba(255, 255, 255, 0.26);
+  --border-sidebar:   rgba(255, 255, 255, 0.30);
+  --border-toolbar:   rgba(255, 255, 255, 0.30);
+  --border-input:     rgba(255, 255, 255, 0.18);
+  --border-input-focus: rgba(160, 200, 255, 0.55);
+  --border-btn:       rgba(255, 255, 255, 0.55);
+  --border-btn-hover: rgba(255, 255, 255, 0.85);
+  --border-btn-primary: rgba(160, 200, 255, 0.50);
+  --border-hr:        rgba(255, 255, 255, 0.12);
+  --accent-glow-btn:      rgba(120, 160, 255, 0.08);
+  --accent-glow-btn-hover: rgba(120, 160, 255, 0.20);
+  --accent-text-btn:      #ffffff;
+  --accent-sidebar-btn-hover-bg: rgba(140, 170, 255, 0.14);
+  --accent-sidebar-btn-hover-border: rgba(160, 195, 255, 0.25);
+  --accent-sidebar-btn-hover-glow: rgba(120, 160, 255, 0.10);
+  color: var(--text-base);
+}
+/* Tabs: purple like the toolbar; the open tab is the paper, so its words
+   go back to the light-mode ink. */
+:root[data-theme="light"] .focus-tabs { --tab-face: var(--light-purple); }
+:root[data-theme="light"] .focus-tabs__tab--active { color: hsl(var(--light-ink)); }
+:root[data-theme="light"] .focus-tabs__close { color: hsl(var(--light-ink) / 0.64); }
+
 /* A soft light wash over the starfield, behind the app. */
 :root[data-theme="light"] .app-shell {
   /* 2026-12-09 (Shaq): the light background is the lightest tone of the
@@ -346,6 +397,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
 #star-canvas,
 #city-canvas { transition: opacity 0.5s ease; }
 
+:root[data-theme="light"] #screen-tint { opacity: 0 !important; }
+
 :root[data-theme="light"] #star-canvas,
 :root[data-theme="light"] #city-canvas,
 :root[data-mode="business"] #star-canvas,
@@ -355,7 +408,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   color: var(--text-base);
 }
 
-html[data-theme="light"] { background: var(--light-bg); }
+html[data-theme="light"] { background: var(--light-bg) var(--light-gradient) fixed; }
 
 /* Light mode: text that is set to a fixed light colour in the feature
    files (kept as is for dark) switches to the theme's text colours. */

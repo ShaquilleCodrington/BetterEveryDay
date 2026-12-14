@@ -35,7 +35,14 @@ export function hiddenPageIds(business: BusinessData | null | undefined): Set<st
 
 // What to call the hub.
 export function hubLabel(business: BusinessData | null | undefined): string {
-    return spaceKind(business) === "group" ? "Group Hub" : "Business Hub";
+    return spaceKind(business) === "group" ? "Team Hub" : "Business Hub";
+}
+
+// 2026-12-12 (Shaq, round 9): the word people see for each kind. The kind
+// stored is still "group" (no data change); on screen it's a "team": all the
+// people and connected features, no money pages. A business adds the money.
+export function kindWord(business: BusinessData | null | undefined): "team" | "business" {
+    return spaceKind(business) === "group" ? "team" : "business";
 }
 
 // The teams someone is in; null = sees everything (the owner, or a
@@ -67,4 +74,15 @@ export function clockTime(hhmm: string): string {
     const [h, m] = hhmm.split(":").map(Number);
     const d = new Date(2000, 0, 1, h, m);
     return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+// 2026-12-12 (Shaq, round 9): a deleted business can be recovered by its
+// owner for this many days; after that it's gone.
+export const DELETE_DAYS = 30;
+
+// Days left to recover (0 = too late), or null when it isn't deleted.
+export function recoverDaysLeft(deletedAt: string | null | undefined, now = Date.now()): number | null {
+    if (!deletedAt) return null;
+    const left = DELETE_DAYS - (now - Date.parse(deletedAt)) / 86400000;
+    return Math.max(0, Math.ceil(left));
 }

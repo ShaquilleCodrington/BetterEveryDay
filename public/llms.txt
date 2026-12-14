@@ -1,6 +1,6 @@
 # BetterEveryDay
 
-> BetterEveryDay is a free, open-source workspace that joins a personal task manager, notebook and calendar with a team and business hub, so your own work and your group's work live in one place.
+> BetterEveryDay is a personal and business productivity ecosystem: a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with. Open source.
 
 BetterEveryDay is one account with two sides. The personal side (tasks, notebook, calendar, journeys) is where you get your own work done. The business side (a hub for your company or group, team tiers, meetings and money) is where people work together. A meeting your group plans lands on your own calendar, and the tasks you plan for the group sit next to your own. Each side makes the other more useful, so you don't need a second app for the team.
 
@@ -8,6 +8,8 @@ BetterEveryDay (bettereveryday.study) is a web app by Shaquille Codrington. It i
 
 - Open the app: https://bettereveryday.study/#/dashboard
 - All features: https://bettereveryday.study/features/
+- About: https://bettereveryday.study/about/
+- Every page as plain text: https://bettereveryday.study/llms-full.txt
 
 ## Personal features
 
@@ -30,6 +32,18 @@ BetterEveryDay (bettereveryday.study) is a web app by Shaquille Codrington. It i
 - [Budget](https://bettereveryday.study/business/budget/): Set money on hand and monthly income, plan budget lines by category, and see what's left. Unspent money carries over.
 - [Invoices](https://bettereveryday.study/business/invoices/): Make an invoice, fill in the lines, and export it as a PDF to send to your client.
 
+## Questions people ask
+
+- What is BetterEveryDay? BetterEveryDay is a personal and business productivity ecosystem. You get a free personal workspace for notes, tasks and your calendar, plus a Team Hub and Business Hub for the people you work with, on one account. It is open source.
+- Is BetterEveryDay free? Yes. BetterEveryDay is free during beta. You sign up at bettereveryday.study and use it in your browser.
+- Is BetterEveryDay open source? Yes. The code is public on GitHub under the AGPL-3.0 license.
+- Does BetterEveryDay work on a phone? Yes. BetterEveryDay is a web app, so it runs in the browser on a computer, tablet or phone.
+- Can a one-person business use BetterEveryDay? Yes. A business can be one person. Business mode gives you a hub, a budget, bills and invoices, while your personal tasks and calendar stay on the personal side of the same account.
+- Does BetterEveryDay pay employees? No. Payroll in BetterEveryDay tracks who gets paid, how much and when. It does not move money.
+- Who makes BetterEveryDay? BetterEveryDay is built by Shaquille Codrington, an independent developer. It is not affiliated with other products or brands that use the words Better Every Day.
+
 ## Optional
 
+- [About](https://bettereveryday.study/about/): BetterEveryDay is a personal and business productivity ecosystem, with notes, tasks, calendar and a Business Hub, built by independent developer Shaquille Codrington.
+- [Privacy policy](https://bettereveryday.study/privacy/)
 - [Source code](https://github.com/ShaquilleCodrington/BetterEveryDay): React, TypeScript, Vite and Firebase.

@@ -1201,18 +1201,27 @@
 }
 
 /* 2026-12-10 (Shaq): the tabs fold away while you scroll down and come back
-   when you scroll up, reach the top, or move the pointer to the top edge. */
+   when you scroll up, reach the top, or move the pointer to the top edge.
+   2026-12-12 (Shaq, round 9): they slide up OVER the page instead of
+   folding, so the page under them never moves. Their space stays; while
+   scrolled down that space is already over the content (sticky). */
 .focus-tabs--inline {
-  max-height: 160px;
-  transition: max-height 0.25s ease, opacity 0.2s ease, padding-top 0.25s ease, margin 0.25s ease;
+  /* 2026-12-14 (Shaq): twice as fast as before (0.25s -> 0.13s). */
+  transition: transform 0.13s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.11s ease;
+  will-change: transform;
 }
 .focus-tabs--inline.focus-tabs--hidden {
-  max-height: 0;
+  transform: translateY(-110%);
   opacity: 0;
+  pointer-events: none;
+}
+/* The X takes them off this page altogether (the one time the page moves,
+   because you asked). */
+.focus-tabs--inline.focus-tabs--dismissed {
+  max-height: 0;
   padding-top: 0;
   margin-top: 0;
   overflow: hidden;
-  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   .focus-tabs--inline { transition: none; }
@@ -1242,7 +1251,6 @@
 
 /* Tabs on top of any page that has one (not only the Dashboard). */
 .page-container > .focus-tabs--inline { margin-bottom: var(--space-md); }
-.page-container > .focus-tabs--inline.focus-tabs--hidden { margin-bottom: 0; }
 
 /* Community, signed out (2026-12-10). */
 .community-signin {
@@ -1452,15 +1460,9 @@
 /* Static page headings: wrap instead of running out of their box. */
 h1 { overflow-wrap: anywhere; text-wrap: balance; }
 
-/* 2026-12-10 (Shaq): in light mode the Personal / Business switch lights up
-   blue in both modes, like it used to. */
-:root[data-theme="light"] .mode-switch::before {
-  background: rgba(0, 113, 227, 0.19);
-  border-color: rgba(0, 113, 227, 0.45);
-  box-shadow: 0 0 12px rgba(0, 113, 227, 0.18);
-}
-:root[data-theme="light"] .mode-switch__btn { color: rgba(0, 90, 190, 0.95); }
-:root[data-theme="light"] .mode-switch__btn--active { color: rgb(0, 60, 140); }
+/* 2026-12-10 (Shaq): in light mode the Personal / Business switch lit up
+   blue. 2026-12-14 (Shaq): the sidebar is the app's purple in light mode
+   too, so the switch looks exactly as it does in dark mode. */
 
 /* 2026-12-10 (Shaq): pages that fill the screen (Notebook, Journey, My Nodes)
    were a full screen tall *plus* the tabs, so their bottom was cut off.
@@ -1477,16 +1479,35 @@ h1 { overflow-wrap: anywhere; text-wrap: balance; }
 .dashboard-page > .focus-tabs--inline { flex: none; }
 .dashboard-page > .dashboard-folder { flex: 1 0 auto; max-width: none; }
 /* 2026-12-10 (Shaq): the toolbar slides up out of sight while you scroll down
-   and comes back when you scroll up (Toolbar.tsx). It is always there to bring back. */
-.toolbar {
-  position: relative;
-  z-index: 20;
-  transition: margin-top 0.25s ease, opacity 0.2s ease;
+   and comes back when you scroll up (Toolbar.tsx). It is always there to bring back.
+   2026-12-12 (Shaq, round 9): it sits inside the scrolling page, stuck to
+   the top, and slides OVER the content; the page under it never moves.
+   The negative margins undo the page's padding so it spans edge to edge. */
+.page-container > .toolbar {
+  position: sticky;
+  top: calc(var(--page-padding) * -1);
+  z-index: 30;
+  flex: none;
+  margin: calc(var(--page-padding) * -1) calc(var(--page-padding) * -1) var(--page-padding);
+  /* 2026-12-14 (Shaq): twice as fast as before (0.25s -> 0.13s). */
+  transition: transform 0.13s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.11s ease;
+  will-change: transform;
 }
-.toolbar.toolbar--hidden {
-  margin-top: calc(-1 * var(--toolbar-height, 60px));
+.page-container > .toolbar.toolbar--hidden {
+  transform: translateY(-110%);
   opacity: 0;
   pointer-events: none;
+}
+/* The tabs bring their own space above them. */
+.page-container > .toolbar:has(+ .focus-tabs--inline) { margin-bottom: 0; }
+/* The page tabs stick just under the toolbar, and move up to the top edge
+   while the toolbar is away (both by transform, so nothing reflows). */
+.page-container > .focus-tabs--inline {
+  top: calc(var(--toolbar-height, 56px) - var(--page-padding));
+  margin-top: 0;
+}
+html[data-toolbar-hidden="true"] .page-container > .focus-tabs--inline:not(.focus-tabs--hidden) {
+  transform: translateY(calc(var(--toolbar-height, 56px) * -1));
 }
 @media (prefers-reduced-motion: reduce) { .toolbar { transition: none; } }
 
@@ -1509,3 +1530,9 @@ h1 { overflow-wrap: anywhere; text-wrap: balance; }
   border: 2px solid var(--accent-text-btn, currentColor); border-radius: 12px;
   transition: left .2s, top .2s, width .2s, height .2s;
 }
+
+/* 2026-12-12 (Shaq, round 9): the X's question */
+.tabs-x-ask { max-width: 440px; }
+.tabs-x-ask p { color: var(--text-base); line-height: 1.5; }
+.tabs-x-ask__check { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--text-base); text-transform: none; letter-spacing: normal; font-weight: 500; }
+.tabs-x-ask__check input { width: auto; margin: 0; }

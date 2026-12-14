@@ -117,6 +117,14 @@ export interface BusinessData {
     // People the owner removed from an open group, so they can't join
     // again by themselves. The owner can let them back in.
     blocked?: BlockedPerson[];
+    // 2026-12-12 (Shaq, round 9): the owner deleted it (ISO time). It's gone
+    // for everyone, and the owner can recover it for 30 days (DELETE_DAYS).
+    // People's own notes, tasks and pages are never part of it, so they keep them.
+    deletedAt?: string | null;
+    // 2026-12-12 (Shaq, round 9): false while the first-time setup (team or
+    // business, then name and logo) hasn't been finished. Missing = done
+    // (businesses made before the setup existed).
+    setupDone?: boolean;
 }
 
 // 2026-12-11: what anyone can see about an open group, README-style.
@@ -188,4 +196,7 @@ export interface PaymentItem {
     direction: "out" | "in";
     paid: boolean;
     sourceId: string;
+    // 2026-12-14 (Shaq): from your own budget (personalMoney.ts), shown in
+    // its own colour, never the business's.
+    personal?: boolean;
 }

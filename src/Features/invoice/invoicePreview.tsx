@@ -3,7 +3,9 @@ import type { InvoiceData } from "./types";
 import { useLayoutEffect, useRef, useState } from "react";
 import { applyTheme } from "./invoiceTheme";
 // 2026-12-04: templates and the shared sums.
-import { formatMoney, getDrawTheme, getTemplateId, invoiceTotal, lineTotal } from "./invoiceTemplates";
+import { formatMoney, getDrawTheme, getTemplateId, lineTotal } from "./invoiceTemplates";
+// 2026-12-12 (Shaq, round 9): arranged sections, details, totals.
+import { contactLines, detailRows, labelOf, totalRows, visibleSections } from "./invoiceFields";
 
 // 2026-12-04: the invoice as a document: a white letter-size sheet,
 // laid out by its template (Classic, Modern or Minimal) with the
@@ -57,8 +59,6 @@ export default function InvoicePreview({
         return () => observer.disconnect();
     }, [fit]);
 
-    const total = invoiceTotal(invoice);
-
     const article = (
         <article
             ref={sheet}
@@ -73,13 +73,11 @@ export default function InvoicePreview({
                         <img className="invoice-logo" src={logo} alt="" />
                     )}
                     <div className="invoice-person-name">{invoice.business.name}</div>
-                    <div>{invoice.business.address}</div>
-                    <div>{invoice.business.city}</div>
-                    <div>{invoice.business.number}</div>
+                    {contactLines(invoice.business).map((line, i) => <div key={i}>{line}</div>)}
                 </div>
 
                 <div className="invoice-information">
-                    <h1>INVOICE</h1>
+                    <h1>{labelOf(invoice, "title")}</h1>
 
                     <div>
                         Invoice #{invoice.invoiceNumber}
@@ -91,49 +89,76 @@ export default function InvoicePreview({
                 </div>
             </header>
 
-            {/* Receiver */}
-            <section className="invoice-receiver">
-                <div className="invoice-section-label">
-                    {template === "classic" ? "TO:" : "Bill to"}
-                </div>
+            {/* 2026-12-12 (Shaq, round 9): the parts under the header, in
+                the order the user arranged them (invoiceFields.ts). */}
+            {visibleSections(invoice).map((section, index) => {
+                if (section === "to") return (
+                    <section key="to" className={index === 0 ? "invoice-receiver" : "invoice-receiver invoice-receiver--later"}>
+                        <div className="invoice-section-label">
+                            {invoice.layout?.labels?.to?.trim() || (template === "classic" ? "TO:" : labelOf(invoice, "to"))}
+                        </div>
 
-                <div className="invoice-person-name">{invoice.customer.name}</div>
-                <div>{invoice.customer.address}</div>
-                <div>{invoice.customer.city}</div>
-                <div>{invoice.customer.number}</div>
-            </section>
+                        <div className="invoice-person-name">{invoice.customer.name}</div>
+                        {contactLines(invoice.customer).map((line, i) => <div key={i}>{line}</div>)}
+                    </section>
+                );
 
-            {/* Items */}
-            <table className="invoice-items">
-                <thead>
-                    <tr>
-                        <th>Description</th>
-                        <th>Quantity</th>
-                        <th>Unit Price</th>
-                        <th>Amount</th>
-                    </tr>
-                </thead>
+                if (section === "details") return (
+                    <section key="details" className="invoice-details">
+                        <div className="invoice-section-label">{labelOf(invoice, "details")}</div>
+                        <dl>
+                            {detailRows(invoice).map((row, i) => (
+                                <div key={i} className="invoice-details__row">
+                                    <dt>{row.label}</dt>
+                                    <dd>{row.value}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </section>
+                );
 
-                <tbody>
-                    {invoice.items.map((item) => (
-                        <tr key={item.id}>
-                            <td>{item.description}</td>
-                            <td>{item.quantity}</td>
-                            <td>{formatMoney(item.unitPrice)}</td>
-                            <td>
-                                {formatMoney(lineTotal(item))}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
+                if (section === "notes" || section === "payment") return (
+                    <section key={section} className={`invoice-note invoice-note--${section}`}>
+                        <div className="invoice-section-label">{labelOf(invoice, section)}</div>
+                        <p>{section === "notes" ? invoice.notes : invoice.paymentDetails}</p>
+                    </section>
+                );
 
-                <tfoot>
-                    <tr>
-                         <td colSpan={3}>Total</td>
-                        <td>{formatMoney(total)}</td>
-                    </tr>
-                </tfoot>
-            </table>
+                return (
+                    <table key="items" className="invoice-items">
+                        <thead>
+                            <tr>
+                                <th>{labelOf(invoice, "description")}</th>
+                                <th>{labelOf(invoice, "quantity")}</th>
+                                <th>{labelOf(invoice, "unitPrice")}</th>
+                                <th>{labelOf(invoice, "amount")}</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {invoice.items.map((item) => (
+                                <tr key={item.id}>
+                                    <td>{item.description}</td>
+                                    <td>{item.quantity}</td>
+                                    <td>{formatMoney(item.unitPrice)}</td>
+                                    <td>
+                                        {formatMoney(lineTotal(item))}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+
+                        <tfoot>
+                            {totalRows(invoice).map((row) => (
+                                <tr key={row.label} className={row.total ? "invoice-total-row" : "invoice-sum-row"}>
+                                    <td colSpan={3}>{row.label}</td>
+                                    <td>{formatMoney(row.value)}</td>
+                                </tr>
+                            ))}
+                        </tfoot>
+                    </table>
+                );
+            })}
         </article>
     );
 

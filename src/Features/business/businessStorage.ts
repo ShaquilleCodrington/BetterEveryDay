@@ -152,6 +152,24 @@ export function soloName(name: string): string {
     return first ? `${first}'s business` : "My business";
 }
 
+// 2026-12-12 (Shaq, round 9): leave a business that's been deleted (or
+// start over after deleting your own). The business is closed on this
+// device and taken off your profile; your own notes, tasks and pages are
+// untouched. Your solo business comes back if one was set aside; otherwise
+// the Hub makes a fresh one.
+export async function closeDeletedBusiness(): Promise<void> {
+    const current = loadBusiness();
+    stopWatchingBusiness();
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage off */ }
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+    if (current) {
+        const profile = await getProfile();
+        await saveProfile({ ...profile, businesses: profile.businesses.filter((b) => b.businessId !== current.id) });
+        window.dispatchEvent(new Event("profile-update"));
+    }
+    if (loadParkedSolo()) await openSoloBusiness();
+}
+
 let creatingSolo: Promise<BusinessData> | null = null;
 
 export function ensureSoloBusiness(): Promise<BusinessData> {
@@ -182,6 +200,7 @@ export function ensureSoloBusiness(): Promise<BusinessData> {
             bills: [],
             budget: [],
             solo: true,
+            setupDone: false, // 2026-12-12 (round 9): asks team or business first
         };
         // Someone else made it in the meantime (another tab, a sync).
         const raced = loadBusiness();
@@ -377,10 +396,16 @@ export function stopWatchingBusiness() {
 }
 
 async function refreshFromCloud(businessId: string, uid: string) {
-    if (pendingBase || auth.currentUser?.uid !== uid) return;
+    if (auth.currentUser?.uid !== uid) return;
+    // 2026-12-12 (round 9): never replace what's being typed. Try again
+    // once the box is left and the change has gone out.
+    if (pendingBase || typingInABox()) {
+        refreshWaiting = { businessId, uid }; // run after the next save moment, no timer
+        return;
+    }
     try {
         const [pulled, member] = await Promise.all([pullBusiness(businessId), readMyMembership(businessId, uid)]);
-        if (!pulled || pendingBase) return;
+        if (!pulled || pendingBase || typingInABox()) return;
         const tier = pulled.tiers.find((t) => t.id === member?.tierId) ?? null;
         let cloud = pulled;
         // Expenses handed in by "add only" tiers, folded in by whoever may edit the budget.
@@ -410,30 +435,87 @@ async function refreshFromCloud(businessId: string, uid: string) {
 // Typing in a field changes the business on every key, so cloud writes
 // wait until things settle for a moment, then send everything since the
 // last write in one go.
+// 2026-12-12 (Shaq, round 9): the name box "fought" while typing: a save
+// went out mid-word, the team's copy came back and replaced what was
+// typed after it. Now saving follows the same moments as syncing:
+//   - while you type in a box, nothing is sent; leaving the box sends it
+//   - a click that finishes something (Mark paid, add a person, a tier
+//     change) sends straight away
+//   - changing page, hiding the tab, logging out or closing sends it too
+// And the team's copy never replaces yours while a box is being typed in
+// or a change is still waiting.
 let pendingBase: BusinessData | null = null;
 let pendingTimer: number | undefined;
+// A team update that arrived while you were typing; pulled after your save.
+let refreshWaiting: { businessId: string; uid: string } | null = null;
+
+function runWaitingRefresh() {
+    const waiting = refreshWaiting;
+    refreshWaiting = null;
+    if (waiting) void refreshFromCloud(waiting.businessId, waiting.uid);
+}
+
+function typingInABox(): boolean {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.tagName === "TEXTAREA") return true;
+    if (el.tagName !== "INPUT") return false;
+    const type = (el as HTMLInputElement).type;
+    return ["text", "search", "email", "number", "tel", "url", ""].includes(type);
+}
 
 function queueCloudPush(before: BusinessData, after: BusinessData, tier: BusinessTier | null) {
     if (!pendingBase) pendingBase = before;
-    setSyncState("saving");
-    window.clearTimeout(pendingTimer);
     lastTier = tier;
-    pendingTimer = window.setTimeout(() => {
-        const base = pendingBase;
-        pendingBase = null;
-        const user = auth.currentUser;
-        if (!user || !base) return;
-        pushBusiness(base, loadBusiness() ?? after, tier, user.uid)
-            .then(() => setSyncState("saved"))
-            .catch((error) => {
-                // 2026-12-09: keep what didn't go out, and try again when the
-                // connection comes back or the next change is made.
-                console.error("[business] save failed", error);
-                if (!pendingBase) pendingBase = base;
-                lastTier = tier;
-                setSyncState("error");
-            });
-    }, 700);
+    window.clearTimeout(pendingTimer);
+    if (typingInABox()) {
+        // Sent when the box is left (focusout below), the page changes or
+        // the tab is hidden.
+        return;
+    }
+    // One short beat so a click that changes several things goes as one write.
+    pendingTimer = window.setTimeout(() => void sendPending(), 50);
+    void after;
+}
+
+async function sendPending(): Promise<void> {
+    window.clearTimeout(pendingTimer);
+    const base = pendingBase;
+    if (!base) return;
+    pendingBase = null;
+    const user = auth.currentUser;
+    const current = loadBusiness();
+    if (!user || !current) return;
+    setSyncState("saving");
+    try {
+        await pushBusiness(base, current, lastTier, user.uid);
+        setSyncState("saved");
+        runWaitingRefresh();
+    } catch (error) {
+        // 2026-12-09: keep what didn't go out, and try again on the next
+        // save moment.
+        console.error("[business] save failed", error);
+        if (!pendingBase) pendingBase = base;
+        setSyncState("error");
+    }
+}
+
+// The save moments.
+if (typeof window !== "undefined") {
+    // Leaving a text box: send what was typed in it.
+    document.addEventListener("focusout", () => {
+        // Wait a tick: focus may be moving to another box in the same form.
+        window.setTimeout(() => {
+            if (typingInABox()) return;
+            if (pendingBase) void sendPending();
+            else runWaitingRefresh();
+        }, 0);
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && pendingBase) void sendPending();
+    });
+    window.addEventListener("hashchange", () => { if (pendingBase) void sendPending(); });
 }
 
 let lastTier: BusinessTier | null = null;
@@ -441,21 +523,7 @@ let lastTier: BusinessTier | null = null;
 // 2026-12-09: send a waiting business change now (logout, closing the app)
 // instead of after the usual short pause.
 export async function flushBusinessSave(): Promise<void> {
-    if (!pendingBase) return;
-    window.clearTimeout(pendingTimer);
-    const base = pendingBase;
-    pendingBase = null;
-    const user = auth.currentUser;
-    const current = loadBusiness();
-    if (!user || !current) return;
-    try {
-        await pushBusiness(base, current, lastTier, user.uid);
-        setSyncState("saved");
-    } catch (error) {
-        console.error("[business] save on leaving failed", error);
-        pendingBase = base;
-        setSyncState("error");
-    }
+    if (pendingBase) await sendPending();
 }
 window.addEventListener("online", () => {
     const current = loadBusiness();

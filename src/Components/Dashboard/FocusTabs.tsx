@@ -36,6 +36,9 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { tabsForMode, useWorkspaceMode } from "../../Data/workspaceMode";
 import { useBusiness } from "../../Features/business/businessStorage";
 import { toggleResearch } from "../../Features/research/researchStorage";
+import { createPortal } from "react-dom";
+import { makeScrollUpTimer } from "../../Data/scrollReveal";
+import { saveXAnswer, savedXAnswer, setPageTabsOff, usePageTabsOff } from "../../Data/pageTabsSetting";
 
 interface FocusTabsProps {
     // "reveal": tucked away until the pointer reaches the top strip.
@@ -57,6 +60,10 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const [mode] = useWorkspaceMode();
     const { business } = useBusiness();
     const [revealed, setRevealed] = useState(false);
+    // 2026-12-12 (Shaq, round 9): switched off for good from the X or Settings.
+    const tabsOff = usePageTabsOff();
+    const [askingX, setAskingX] = useState(false);
+    const [dontAsk, setDontAsk] = useState(false);
     const inline = variant === "inline";
     const open = inline || revealed;
     const tabsRef = useRef<HTMLDivElement>(null);
@@ -125,13 +132,18 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     useEffect(() => {
         if (!inline) return;
         const last = new WeakMap<EventTarget, number>();
-        let lockedUntil = 0;
         let travel = 0;
+        // 2026-12-12 (Shaq, round 9): the tabs now slide over the page
+        // instead of folding (the page never moves), so there's no jump to
+        // ignore. A short flick up doesn't bring them back; a long, steady
+        // scroll up does (about half a screen).
+        // 2026-12-14 (Shaq): measured in time instead: about 2 seconds of
+        // scrolling up (scrollReveal.ts, the same rule as the toolbar).
+        const upTimer = makeScrollUpTimer();
         const set = (next: boolean) => {
             if (hiddenRef.current === next) return;
-            // The page shifts when the tabs fold away; ignore the scroll that causes.
-            lockedUntil = performance.now() + 350;
             travel = 0;
+            upTimer.reset();
             setHidden(next);
         };
         const onScroll = (event: Event) => {
@@ -142,16 +154,16 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             const top = element.scrollTop;
             const before = last.get(element) ?? 0;
             last.set(element, top);
-            if (performance.now() < lockedUntil) return;
             // Smooth scrolling arrives in small steps: add them up per direction.
             const step = top - before;
             travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
-            // On a touch screen there's no pointer to bring them back, so after
-            // the X, scrolling up brings them back there.
-            if (dismissedRef.current && window.matchMedia("(hover: hover)").matches) return;
+            // 2026-12-12 (Shaq): after the X, scrolling never brings them back
+            // on this page (the pointer at the top edge still can).
+            const heldUp = upTimer.step(step);
+            if (dismissedRef.current) return;
             if (top <= 4) set(false);
             else if (travel > 24 && top > 48) set(true);
-            else if (travel < -24) set(false);
+            else if (heldUp) set(false);
         };
         const onPointerMove = (event: PointerEvent) => {
             if (!hiddenRef.current) return;
@@ -227,10 +239,13 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         );
     };
 
+    // Switched off: the page shows no tabs (the Sidebar still has every page).
+    if (inline && tabsOff && !askingX) return null;
+
     return (
         <div
             ref={tabsRef}
-            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}${hidden ? " focus-tabs--hidden" : ""}`}
+            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}${hidden ? " focus-tabs--hidden" : ""}${dismissed ? " focus-tabs--dismissed" : ""}`}
             onPointerEnter={inline ? undefined : () => setRevealed(true)}
         >
             {ordered.map((row, rowIndex) => {
@@ -255,12 +270,53 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
                     title="Hide the tabs (move the pointer to the top edge to bring them back)"
                     data-no-fit
                     onClick={() => {
+                        const answer = savedXAnswer();
+                        if (answer === "everywhere") { setPageTabsOff(true); return; }
                         setDismissed(true);
                         setHidden(true);
+                        // 2026-12-12 (Shaq): ask once whether they should stay
+                        // away on every page, unless "Don't ask again" was ticked.
+                        if (answer === "") setAskingX(true);
                     }}
                 >
                     ×
                 </button>
+            )}
+            {askingX && createPortal(
+                <div className="popup-overlay" onPointerDown={(e) => e.stopPropagation()}>
+                    <div className="glass-panel popup-window tabs-x-ask" role="dialog" aria-label="Hide the tabs">
+                        <h2>Hide the tabs on every page?</h2>
+                        <p>
+                            They're hidden on this page now. You can also keep them off everywhere.
+                            To bring them back later, go to <b>Settings &gt; Appearance &gt; Page tabs</b>.
+                        </p>
+                        <label className="tabs-x-ask__check">
+                            <input type="checkbox" checked={dontAsk} onChange={(e) => setDontAsk(e.target.checked)} />
+                            Don't ask again
+                        </label>
+                        <div className="popup-actions">
+                            <button
+                                className="btn-primary"
+                                onClick={() => {
+                                    if (dontAsk) saveXAnswer("everywhere");
+                                    setAskingX(false);
+                                    setPageTabsOff(true);
+                                }}
+                            >
+                                Hide on every page
+                            </button>
+                            <button
+                                onClick={() => {
+                                    if (dontAsk) saveXAnswer("thisPage");
+                                    setAskingX(false);
+                                }}
+                            >
+                                Just this page
+                            </button>
+                        </div>
+                    </div>
+                </div>,
+                document.body,
             )}
             {/* The strip that brings the tabs in. */}
             {!inline && <div className="focus-tabs__reveal" aria-hidden="true" />}

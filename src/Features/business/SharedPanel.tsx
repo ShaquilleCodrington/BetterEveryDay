@@ -28,6 +28,9 @@ import {
     type SharedItem,
 } from "./sharedItems";
 import { TASK_STATUSES } from "../../Data/tasks";
+import CommentThread from "./CommentThread";
+import { removeCommentsOn } from "./teamComments";
+import { canModerateComments, myCommentName } from "./TeamTalkPanel";
 
 const STATUSES = TASK_STATUSES; // 2026-12-12: the one shared list
 
@@ -55,6 +58,20 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
     const [teamId, setTeamId] = useState("");
     const [access, setAccess] = useState<SharedAccess>("edit");
     const [busy, setBusy] = useState(false);
+    // 2026-12-13: which items have their comments open.
+    const [openComments, setOpenComments] = useState<Set<string>>(() => new Set());
+    const myName = myCommentName(business, user);
+    const canModerate = canModerateComments(business, user.uid);
+    const toggleComments = (id: string) => setOpenComments((prev) => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
+    async function stopSharing(item: SharedItem) {
+        // Its comments go first, while the item still says who shared it.
+        await removeCommentsOn(business.id, item.id, item.teamId).catch((e) => console.error("[comments] clear failed", e));
+        await unshareItem(business.id, item.id);
+    }
 
     const pages = useMemo(() => loadPages().filter((p) => p.title.trim()), []);
 
@@ -71,7 +88,6 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
         setBusy(true);
         setError("");
         try {
-            const myName = business.employees.find((e) => e.uid === user.uid)?.name || user.displayName || "Someone";
             if (kind === "task") {
                 const t = tasks.find((x) => x.id === sourceId);
                 if (!t) return;
@@ -79,7 +95,7 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
             } else {
                 const p = pages.find((x) => x.id === sourceId);
                 if (!p) return;
-                await shareItem(business.id, { kind, sourceId, ownerName: myName, teamId, access, title: p.title, task: null, page: pageSnapshot(p, loadBlocks(), tasks) });
+                await shareItem(business.id, { kind, sourceId, ownerName: myName, teamId, access, title: p.title, task: null, page: pageSnapshot(p, loadBlocks(), tasks, myName) });
             }
             setSourceId("");
         } catch (e) {
@@ -92,7 +108,7 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
 
     function refreshPage(item: SharedItem) {
         const p = loadPages().find((x) => x.id === item.sourceId);
-        if (p) void updateSharedContent(business.id, item.id, { title: p.title, page: pageSnapshot(p, loadBlocks(), tasks) });
+        if (p) void updateSharedContent(business.id, item.id, { title: p.title, page: pageSnapshot(p, loadBlocks(), tasks, item.ownerName, item.page) }, myName);
     }
 
     return (
@@ -143,7 +159,7 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                                     aria-label={`Status of ${item.title}`}
                                     value={item.task.status}
                                     disabled={!canEdit}
-                                    onChange={(e) => void updateSharedField(business.id, item.id, "task.status", e.target.value)}
+                                    onChange={(e) => void updateSharedField(business.id, item.id, "task.status", e.target.value, myName)}
                                 >
                                     {STATUSES.map((s) => <option key={s}>{s}</option>)}
                                 </select>
@@ -155,7 +171,7 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                                             checked={c.checked}
                                             disabled={!canEdit}
                                             onChange={() => void updateSharedField(business.id, item.id, "task.checklist",
-                                                item.task!.checklist.map((x) => (x.id === c.id ? { ...x, checked: !x.checked } : x)))}
+                                                item.task!.checklist.map((x) => (x.id === c.id ? { ...x, checked: !x.checked } : x)), myName)}
                                         />
                                         {c.text}
                                     </label>
@@ -166,31 +182,53 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                         {item.page && (
                             <div className="shared-page">
                                 {item.page.blocks.map((b, i) =>
-                                    b.type === "divider" ? <hr key={i} /> :
-                                    !mine && item.access === "edit" && (b.type === "text" || b.type === "heading" || b.type === "list") ? (
-                                        <textarea
-                                            key={i}
-                                            className={`shared-page__${b.type}`}
-                                            aria-label={`Shared page text ${i + 1}`}
-                                            defaultValue={b.text}
-                                            rows={Math.max(1, b.text.split("\n").length)}
-                                            onBlur={(e) => {
-                                                if (e.target.value === b.text) return;
-                                                const blocks = item.page!.blocks.map((x, j) => (j === i ? { ...x, text: e.target.value } : x));
-                                                void updateSharedField(business.id, item.id, "page.blocks", blocks);
-                                            }}
-                                        />
-                                    ) : (
-                                        <p key={i} className={`shared-page__${b.type}`}>{b.text}</p>
+                                    b.type === "divider" ? <hr key={i} /> : (
+                                        <div key={i} className="shared-block">
+                                            {!mine && item.access === "edit" && (b.type === "text" || b.type === "heading" || b.type === "list") ? (
+                                                <textarea
+                                                    className={`shared-page__${b.type}`}
+                                                    aria-label={`Shared page text ${i + 1}`}
+                                                    defaultValue={b.text}
+                                                    rows={Math.max(1, b.text.split("\n").length)}
+                                                    onBlur={(e) => {
+                                                        if (e.target.value === b.text) return;
+                                                        // 2026-12-14: the editor's name goes next to the maker's.
+                                                        const blocks = item.page!.blocks.map((x, j) => (j === i ? { ...x, text: e.target.value, editedBy: myName } : x));
+                                                        void updateSharedField(business.id, item.id, "page.blocks", blocks, myName);
+                                                    }}
+                                                />
+                                            ) : (
+                                                <p className={`shared-page__${b.type}`}>{b.text}</p>
+                                            )}
+                                            {/* 2026-12-14 (Shaq): who made the block, then who changed it. */}
+                                            <span className="shared-block__names">
+                                                {b.by || item.ownerName}
+                                                {b.editedBy && b.editedBy !== (b.by || item.ownerName) && <> · edited by {b.editedBy}</>}
+                                            </span>
+                                        </div>
                                     ),
                                 )}
                             </div>
                         )}
 
-                        {item.updatedBy !== item.ownerUid && (
-                            <p className="shared-item__edited business-muted">
-                                Last changed by {item.updatedBy === user.uid ? "you" : business.employees.find((e) => e.uid === item.updatedBy)?.name ?? "a teammate"}
-                            </p>
+                        {/* 2026-12-13 (Shaq): who made the last change, and when. */}
+                        <p className="shared-item__edited business-muted">
+                            Last changed by {item.updatedBy === user.uid ? "you" : item.updatedByName || business.employees.find((e) => e.uid === item.updatedBy)?.name || "a teammate"}
+                            {" · "}{new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                        </p>
+
+                        <button type="button" className="shared-item__comments-toggle" aria-expanded={openComments.has(item.id)} onClick={() => toggleComments(item.id)}>
+                            {openComments.has(item.id) ? "Hide comments" : "Comments"}
+                        </button>
+                        {openComments.has(item.id) && (
+                            <CommentThread
+                                businessId={business.id}
+                                place={{ on: "shared", sharedId: item.id, teamId: item.teamId }}
+                                myUid={user.uid}
+                                myName={myName}
+                                canModerate={canModerate}
+                                placeholder={`Comment on ${item.title}…`}
+                            />
                         )}
 
                         {(mine || isOwner) && (
@@ -201,7 +239,7 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                                         Make {item.access === "edit" ? "view only" : "editable"}
                                     </button>
                                 )}
-                                <button onClick={() => void unshareItem(business.id, item.id)}>Stop sharing</button>
+                                <button onClick={() => void stopSharing(item)}>Stop sharing</button>
                             </div>
                         )}
                     </article>
