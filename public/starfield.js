@@ -793,7 +793,11 @@
   // scrollSpeed (px/s) is converted to a normalised per-frame delta
   // by dividing by W, keeping the existing wrapping math intact.
   let t   = 0;
-  const DT = 0.016; // fixed timestep (~60fps), matches original
+  // 2026-12-15 (Shaq): the background is ambiance, so everything that
+  // moves (drift, twinkle, black hole) runs at half its old speed. The
+  // speed setting still works; it is halved too. Was 0.016.
+  const AMBIENT_PACE = 0.5;
+  const DT = 0.016 * AMBIENT_PACE; // fixed timestep (~60fps) x pace
 
   function draw() {
     t += DT;

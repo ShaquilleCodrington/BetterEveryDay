@@ -12,9 +12,11 @@ type CreateTaskPopupProps = {
   onCreate: (task: Task) => void;
   // 2026-10-18 — Optional starting due date (used when creating from the calendar)
   initialDueDate?: string;
+  // 2026-12-14 (Shaq): made from an hour of the calendar's hour view.
+  initialSchedule?: Schedule;
 };
 
-export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: CreateTaskPopupProps)
+export default function CreateTaskPopup({ onClose, onCreate, initialDueDate, initialSchedule }: CreateTaskPopupProps)
 { const  currentUser  = useAuthConnector();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
@@ -22,7 +24,7 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate }: C
   const [status, setStatus] = useState("Not Started");
   const [priority, setPriority] = useState("Medium");
   const [dueDate, setDueDate] = useState(initialDueDate ?? "");
-  const [schedule, setSchedule] = useState<Schedule | undefined>(undefined);
+  const [schedule, setSchedule] = useState<Schedule | undefined>(initialSchedule);
   // 2026-12-12: linked reminders (their own records, see Data/reminders.ts).
   const [reminderIds, setReminderIds] = useState<string[]>([]);
   

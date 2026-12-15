@@ -161,7 +161,8 @@ const BUSINESS_PAGES: ModePage[] = [
     { id: "notebook", label: "Notebook", icon: NotebookTabs, path: "/notebook" },
     { id: "journey", label: "Journey", icon: Road, path: "/journey" },
     { id: "nodes", label: "My Nodes", icon: Network, path: "/nodes" },
-    { id: "teams", label: "Teams", icon: Handshake, path: "/teams", tab: false },
+    // 2026-12-14 (Shaq): no separate Teams page in Business. Talk, people and
+    // your teams and invites are all on Team.
 ];
 
 // 2026-12-10: pass the open business so money pages it has switched off

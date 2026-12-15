@@ -307,20 +307,42 @@ export function MeetingsPanel({ business, tier, update }: Props) {
 }
 
 // ── Teams inside the group ───────────────────────────────────────────────
+// 2026-12-14 (Shaq): the icons a new team can pick from.
+export const TEAM_ICONS = ["💬", "🎯", "📣", "🛠️", "📚", "🎨", "🌱", "⭐", "🤝", "💼"];
+
 export function SmallTeams({ business, tier, update }: Props) {
     const canName = business.solo || business.ownerUid === myUid() || tier?.rank === 1;
     const canAssign = canName || can(tier, "team", "edit");
     const teams = business.teams ?? [];
     const people = business.employees;
-    if (teams.length === 0 && !canName) return null;
 
     function rename(id: string, name: string) {
         update((current) => ({ ...current, teams: (current.teams ?? []).map((t) => (t.id === id ? { ...t, name } : t)) }));
     }
+    // 2026-12-14 (Shaq): making a team is just an icon and a name. Then it
+    // asks if there's anyone to add (skippable); people can be added any
+    // time after, and their tier decides what they can do.
+    const [making, setMaking] = useState<{ icon: string; name: string } | null>(null);
+    const [askingFor, setAskingFor] = useState<string | null>(null);
+    const [picked, setPicked] = useState<string[]>([]);
     function addTeam() {
-        const team: SmallTeam = { id: crypto.randomUUID(), name: "" };
+        if (!making) return;
+        const team: SmallTeam = { id: crypto.randomUUID(), name: making.name.trim(), icon: making.icon };
         update((current) => ({ ...current, teams: [...(current.teams ?? []), team] }));
+        setMaking(null);
+        setPicked([]);
+        setAskingFor(team.id);
     }
+    function addPicked(teamId: string) {
+        update((current) => ({
+            ...current,
+            employees: current.employees.map((e) =>
+                picked.includes(e.id) ? { ...e, teamIds: [...new Set([...(e.teamIds ?? []), teamId])] } : e),
+        }));
+        setAskingFor(null);
+        setPicked([]);
+    }
+    if (teams.length === 0 && !canName) return null;
     function removeTeam(id: string) {
         update((current) => ({
             ...current,
@@ -355,6 +377,7 @@ export function SmallTeams({ business, tier, update }: Props) {
                     return (
                         <div key={team.id} className="small-team">
                             <div className="small-team__head">
+                                <span className="small-team__icon" aria-hidden="true">{team.icon || TEAM_ICONS[0]}</span>
                                 {canName ? (
                                     <input
                                         className="small-team__name"
@@ -365,9 +388,43 @@ export function SmallTeams({ business, tier, update }: Props) {
                                 ) : (
                                     <b>{team.name || "Unnamed team"}</b>
                                 )}
-                                <span className="business-muted">{members.length} {members.length === 1 ? "person" : "people"}</span>
+                                <span className="business-muted">{members.length} {members.length === 1 ? "member" : "members"}</span>
                                 {canName && <button onClick={() => removeTeam(team.id)}>Remove team</button>}
                             </div>
+                            {askingFor === team.id && (
+                                <div className="small-team__ask" role="group" aria-label={`Who to add to ${team.name || "this team"}`}>
+                                    {others.length > 0 ? (
+                                        <>
+                                            <p>Is there anyone you want to add to {team.name || "this team"}?</p>
+                                            <div className="small-team__pick">
+                                                {others.map((p) => (
+                                                    <label key={p.id} className="business-chip">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={picked.includes(p.id)}
+                                                            onChange={(e) => setPicked((now) => e.target.checked ? [...now, p.id] : now.filter((x) => x !== p.id))}
+                                                        />
+                                                        {p.name || p.email || "Unnamed"}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                            <div className="small-team__ask-actions">
+                                                <button onClick={() => { setAskingFor(null); setPicked([]); }}>Skip for now</button>
+                                                <button className="btn-primary" disabled={picked.length === 0} onClick={() => addPicked(team.id)}>
+                                                    Add {picked.length || ""} {picked.length === 1 ? "member" : "members"}
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <p>No one else is here yet. Add members under Members, then put them in this team any time.</p>
+                                            <div className="small-team__ask-actions">
+                                                <button onClick={() => setAskingFor(null)}>OK</button>
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            )}
                             <div className="small-team__people">
                                 {members.map((person) => (
                                     <span key={person.id} className="business-chip">
@@ -397,7 +454,38 @@ export function SmallTeams({ business, tier, update }: Props) {
                     );
                 })}
             </div>
-            {canName && <button className="business-link" onClick={addTeam}>+ New team</button>}
+            {canName && !making && (
+                <button className="business-link" onClick={() => setMaking({ icon: TEAM_ICONS[0], name: "" })}>+ New team</button>
+            )}
+            {making && (
+                <div className="small-team small-team--new">
+                    <div className="small-team__icons" role="radiogroup" aria-label="Team icon">
+                        {TEAM_ICONS.map((icon) => (
+                            <button
+                                key={icon}
+                                type="button"
+                                data-no-fit
+                                role="radio"
+                                aria-checked={making.icon === icon}
+                                className={`small-team__icon-btn${making.icon === icon ? " small-team__icon-btn--on" : ""}`}
+                                onClick={() => setMaking({ ...making, icon })}
+                            >{icon}</button>
+                        ))}
+                    </div>
+                    <input
+                        autoFocus
+                        className="small-team__name"
+                        placeholder="Team name, e.g. Interview practice"
+                        value={making.name}
+                        onChange={(e) => setMaking({ ...making, name: e.target.value })}
+                        onKeyDown={(e) => { if (e.key === "Enter" && making.name.trim()) addTeam(); }}
+                    />
+                    <div className="small-team__ask-actions">
+                        <button onClick={() => setMaking(null)}>Cancel</button>
+                        <button className="btn-primary" disabled={!making.name.trim()} onClick={addTeam}>Make the team</button>
+                    </div>
+                </div>
+            )}
         </section>
     );
 }

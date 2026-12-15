@@ -22,7 +22,11 @@
 import { PERSONAL_COLOR, PERSONAL_TIER, personalMoneySetUp, usePersonalMoney } from "../Features/business/personalMoney";
 import FocusTabs from "../Components/Dashboard/FocusTabs";
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
+import TeamTalkPanel from "../Features/business/TeamTalkPanel";
+import SharedPanel, { SharedFullPage } from "../Features/business/SharedPanel";
+import { YourTeams } from "./TeamsPage";
+import type { Task } from "../Data/tasks";
 import { FileDown } from "lucide-react";
 import { closeDeletedBusiness, ensureSoloBusiness, makeTeamBusiness, useBusiness } from "../Features/business/businessStorage";
 import {
@@ -62,7 +66,7 @@ import { FirstSetup, MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings }
 import { DELETE_DAYS, featureOn, kindWord, recoverDaysLeft, spaceKind } from "../Features/business/features";
 import type { MoneyFeature } from "../Features/business/types";
 
-type Section = "payroll" | "bills" | "budget" | "team";
+type Section = "payroll" | "bills" | "budget" | "team" | "shared";
 
 const FREQUENCY_LABELS: Record<PayFrequency, string> = {
     weekly: "Weekly",
@@ -107,7 +111,7 @@ interface TabProps {
 
 export default function BusinessPage() {
     const { business, tier, update } = useBusiness();
-    const { section } = useParams<{ section?: Section }>();
+    const { section, itemId } = useParams<{ section?: Section; itemId?: string }>();
 
     // 2026-12-09 (Shaq): no set-up step. The first visit makes a business
     // that is just you (ensureSoloBusiness); you can make it a team later.
@@ -166,6 +170,7 @@ export default function BusinessPage() {
                         and planning first; the money follows. */}
                     {/* 2026-12-14 (Shaq): the first thing you do is set up your own budget. */}
                     <StartWithYourBudget />
+                    <TalkOnTheHub business={business} />
                     <MeetingsPanel {...props} />
                     {can(tier, "budget", "view") && featureOn(business, "budget") && (
                         <section className="glass-panel business-panel">
@@ -184,7 +189,10 @@ export default function BusinessPage() {
             {section === "bills" && (featureOn(business, "bills") ? <BillsTab {...props} /> : <SwitchedOff feature="bills" {...props} />)}
             {/* 2026-12-14 (Shaq): your own budget first, the business's beside it. */}
             {section === "budget" && <BudgetChooser {...props} />}
-            {section === "team" && <><TeamTab {...props} /><SmallTeams {...props} /></>}
+            {/* 2026-12-14 (Shaq): one Team page: the talk first, the people beside it. */}
+            {section === "team" && <TeamSpace {...props} />}
+            {/* 2026-12-14 (Shaq): a shared page or task opens full size; /business/shared is all of them. */}
+            {section === "shared" && <SharedSpace {...props} itemId={itemId} />}
         </div>
         </div>
     );
@@ -1474,7 +1482,7 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
         setInviteNote("");
         let found: PersonCard | null = null;
         if (byUsername && !online) {
-            setInviteNote("Sign in to add people by username.");
+            setInviteNote("Sign in to add members by username.");
             return;
         }
         if (online && who) {
@@ -1562,16 +1570,16 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
 
     return (
         <>
-        {business.solo && <MakeTeam business={business} />}
         <section className="glass-panel business-panel">
             {/* 2026-12-12 (Shaq, round 9): the heading and intro follow the kind,
-                and a team is told it can become a business later. */}
-            <h2>{spaceKind(business) === "group" ? "Your team" : "Your business's people"}</h2>
+                and a team is told it can become a business later.
+                2026-12-14 (Shaq): it sits beside the talk now, so it's "Members". */}
+            <h2>Members</h2>
             <p className="business-muted">
                 {spaceKind(business) === "group"
                     ? "A team gives you all the people and connected features: members, small teams, meetings, a shared calendar, and shared pages and tasks. It has no payroll or budgeting. You can turn it into a business any time from the Hub."
                     : "Each level of the business is a tier, and everyone in a tier has the same access. Higher tiers manage the ones below."}
-                {" "}Add people by @username or email; they join when they accept.
+                {" "}Add members by @username or email; they join when they accept.
             </p>
 
             <div className="team-pyramid">
@@ -1763,6 +1771,72 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
         </section>
         </>
     );
+}
+
+// 2026-12-14 (Shaq): the Team page is one of the first things on the Hub.
+function TalkOnTheHub({ business }: { business: BusinessData }) {
+    const navigate = useNavigate();
+    if (business.solo || !business.ownerUid || !auth.currentUser) return null;
+    return (
+        <section className="glass-panel business-panel hub-talk">
+            <h2>Talk with your team</h2>
+            <p className="business-muted">
+                Talk with everyone in {business.name || "your team"}, share pages and tasks, and see who's on the team, all on one page.
+            </p>
+            <button className="btn-primary" onClick={() => navigate("/business/team")}>Open Team</button>
+        </section>
+    );
+}
+
+// ── The Team page (2026-12-14, Shaq) ─────────────────────────────────────
+// Talking and setting up who you talk to are one page, side by side: the
+// words first (team talk, then what's shared), the people beside them
+// (people and tiers, small teams, your other teams and invites). There's
+// no separate structure page to keep coming back to.
+function TeamSpace(props: TabProps) {
+    const { business } = props;
+    const { tasks } = useOutletContext<{ tasks: Task[] }>();
+    const user = auth.currentUser;
+    const online = !!user && !!business.ownerUid && !business.solo;
+    return (
+        <div className="team-space">
+            <div className="team-space__talk">
+                {online && user ? (
+                    <>
+                        <TeamTalkPanel business={business} user={user} />
+                        <SharedPanel business={business} user={user} tasks={tasks} />
+                    </>
+                ) : business.solo ? (
+                    <MakeTeam business={business} />
+                ) : (
+                    <section className="glass-panel business-panel">
+                        <h2>Talk</h2>
+                        <p className="business-muted">Sign in to talk with your team and share pages and tasks.</p>
+                    </section>
+                )}
+            </div>
+            <div className="team-space__people">
+                <TeamTab {...props} />
+                <SmallTeams {...props} />
+                {user && <YourTeams compact />}
+            </div>
+        </div>
+    );
+}
+
+// 2026-12-14 (Shaq): what's shared, full size: one item, or everything.
+function SharedSpace({ business, itemId }: TabProps & { itemId?: string }) {
+    const { tasks } = useOutletContext<{ tasks: Task[] }>();
+    const user = auth.currentUser;
+    if (!user || !business.ownerUid || business.solo) {
+        return (
+            <section className="glass-panel business-panel">
+                <h2>Shared</h2>
+                <p className="business-muted">Sign in to see what your team shared.</p>
+            </section>
+        );
+    }
+    return <SharedFullPage business={business} user={user} tasks={tasks} itemId={itemId} />;
 }
 
 // ── Recurring payments (2026-12-09) ──────────────────────────────────────

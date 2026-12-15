@@ -47,6 +47,8 @@ const COLLECTIONS: {
     { key: "knowledgeMentions", getId: item => item.id },
     // 2026-12-12
     { key: "reminders", getId: item => item.id },
+    // 2026-12-14
+    { key: "dayBlocks", getId: item => item.id },
 ];
 
 export interface HistorySummary {

@@ -1,7 +1,8 @@
 // ======================================================
 // TeamTalkPanel.tsx
 // ------------------------------------------------------
-// 2026-12-13 (Shaq): the team's comment space on the Teams page. People
+// 2026-12-13 (Shaq): the team's comment space. 2026-12-14: on the Team page,
+// first, beside the people. People
 // in the open business or group talk to each other here: one space for
 // everyone, and one for each small team you're in (the owner sees every
 // team's). Same comment block as shared pages (CommentThread.tsx).
@@ -35,7 +36,7 @@ export default function TeamTalkPanel({ business, user }: { business: BusinessDa
     }, [business.id, user.uid]);
 
     const spaces = [
-        { id: "", name: "Everyone" },
+        { id: "", name: "Everyone", icon: "" },
         ...(business.teams ?? []).filter((t) => isOwner || teamIds.includes(t.id)),
     ];
     const [teamId, setTeamId] = useState("");
@@ -58,7 +59,7 @@ export default function TeamTalkPanel({ business, user }: { business: BusinessDa
                             className={`team-talk__tab${s.id === current.id ? " team-talk__tab--on" : ""}`}
                             onClick={() => setTeamId(s.id)}
                         >
-                            {s.name}
+                            {s.icon ? `${s.icon} ` : ""}{s.name || "Unnamed team"}
                         </button>
                     ))}
                 </div>

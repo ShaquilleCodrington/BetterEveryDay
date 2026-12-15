@@ -33,8 +33,10 @@
   flex-direction: column;
   padding: var(--sidebar-padding);
   background: var(--bg-sidebar);
-  backdrop-filter: blur(var(--blur-sidebar));
+  /* 2026-12-14: prefixed line first. In the other order the build kept
+     only the -webkit- line, so Chrome drew no blur at all. */
   -webkit-backdrop-filter: blur(var(--blur-sidebar));
+  backdrop-filter: blur(var(--blur-sidebar));
   border-right: 1px solid var(--border-sidebar);
   box-shadow: inset -1px 0 0 rgba(255,255,255,0.04), var(--shadow-sidebar);
   box-sizing: border-box;
@@ -215,8 +217,10 @@
   row-gap: var(--space-sm); 
   padding: var(--toolbar-padding);
   background: var(--bg-toolbar);
-  backdrop-filter: blur(var(--blur-toolbar));
+  /* 2026-12-14: prefixed line first. In the other order the build kept
+     only the -webkit- line, so Chrome drew no blur at all. */
   -webkit-backdrop-filter: blur(var(--blur-toolbar));
+  backdrop-filter: blur(var(--blur-toolbar));
   border-bottom: 1px solid var(--border-toolbar);
   box-shadow: 0 1px 0 rgba(255,255,255,0.04), var(--shadow-toolbar);
   flex-shrink: 0;
@@ -1188,10 +1192,10 @@
   z-index: 10;
   margin-top: calc(var(--page-padding) * -1);
   padding-top: var(--page-padding);
-  /* Content scrolling up passes behind a frosted strip, not between the
-     tabs; with nothing behind it the strip can't be seen. */
+  /* 2026-12-15 (Shaq): no frosted strip any more; it hid the page.
+     The strip is clear, so you see the page under it, and only the
+     tabs themselves cover anything. */
   background: transparent;
-  backdrop-filter: blur(18px);
 }
 
 .dashboard-folder {
@@ -1506,7 +1510,15 @@ h1 { overflow-wrap: anywhere; text-wrap: balance; }
   top: calc(var(--toolbar-height, 56px) - var(--page-padding));
   margin-top: 0;
 }
-html[data-toolbar-hidden="true"] .page-container > .focus-tabs--inline:not(.focus-tabs--hidden) {
+/* 2026-12-14: the Dashboard's and Business pages' own tabs (inside
+   .dashboard-page) stick under the toolbar too, instead of sliding under
+   it, which showed through the see-through light toolbar. */
+.page-container > .focus-tabs--inline,
+.page-container > .dashboard-page > .focus-tabs--inline {
+  top: calc(var(--toolbar-height, 56px) - var(--page-padding));
+}
+html[data-toolbar-hidden="true"] .page-container > .focus-tabs--inline:not(.focus-tabs--hidden),
+html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs--inline:not(.focus-tabs--hidden) {
   transform: translateY(calc(var(--toolbar-height, 56px) * -1));
 }
 @media (prefers-reduced-motion: reduce) { .toolbar { transition: none; } }

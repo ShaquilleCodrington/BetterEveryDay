@@ -327,7 +327,7 @@ const dashboardBody: ReactNode = (
     <Part title="Getting around">
       <Steps items={[
         "The folder tabs across the top open every page. They slide away when you scroll down and come back when you scroll up.",
-        "The X on the tabs hides them. Move the pointer to the top edge (or tap it on a phone) to bring them back.",
+        "The X on the tabs takes them off that page. They're back when you open another page, or turn them off everywhere in Settings > Appearance > Page tabs.",
         "Take the tour from the card at the bottom to see how the pieces connect.",
       ]} />
     </Part>
@@ -350,6 +350,9 @@ const tasksBody: ReactNode = (
 const calendarBody: ReactNode = (
   <>
     <p>Your tasks on the day they're due. Pick a day to see everything on it.</p>
+    <Part title="Hour by hour">
+      <p>Click a day you've already picked (or "See it hour by hour") to open it by the hour: All day, then 12 AM to 11 PM. Click an hour to add words, a checklist, a reminder or a task there.</p>
+    </Part>
     <Part title="In Business mode">
       <p>The Calendar also shows your group's meetings in the group's colour, with the time and a join link. A meeting for one team only shows for the people in that team.</p>
     </Part>
@@ -406,15 +409,18 @@ const hubBody: ReactNode = (
 
 const teamBody: ReactNode = (
   <>
-    <p>Everyone in your company or group, the tiers that decide what each person can do, and small teams.</p>
-    <Part title="Tiers">
-      <p>Each tier has a rank (1 is the top) and an access level for each area: None, Add only, View or Edit. Higher tiers manage lower ones. Only people who can edit the team see the tiers.</p>
+    <p>One page for your team: talk first, and the members beside it.</p>
+    <Part title="Talk">
+      <p>Write to everyone, or to one small team you're in. Pages and tasks shared with the team sit under the talk, with their own comments.</p>
+    </Part>
+    <Part title="Members and tiers">
+      <p>Add members by @username or email; they join when they accept. Each tier has a rank (1 is the top) and an access level for each area: None, Add only, View or Edit. Higher tiers manage lower ones.</p>
     </Part>
     <Part title="Small teams">
       <Steps items={[
-        "Make a team, like Interview Practice or Marketing.",
-        "Add people to it with + Add someone. A person can be in more than one team.",
-        "Plan meetings just for that team from the Hub.",
+        "Press + New team, pick an icon and give it a name.",
+        "Pick anyone you want to add, or skip and add them later.",
+        "Plan meetings just for that team from the Hub, and talk in its own space.",
       ]} />
     </Part>
   </>
@@ -422,7 +428,7 @@ const teamBody: ReactNode = (
 
 const teamsBody: ReactNode = (
   <>
-    <p>Your teams across BetterEveryDay: the ones you're in, invites waiting for you, and invites you sent.</p>
+    <p>Your teams across BetterEveryDay: the ones you're in, invites waiting for you, and invites you sent. Talking, sharing and the members of a team are on its Team page in Business.</p>
     <Part title="Inviting people">
       <Steps items={[
         "Invite by @username (the main way) or by any email address.",
@@ -489,7 +495,7 @@ export const pageHelpContent: Record<string, PageHelpEntry> = {
   "/community/bettereveryday": { anchorId: "tour", icon: "✨", title: "BetterEveryDay tour", subtitle: "How the app fits together, and what's new", body: tourBody },
   "/teams": { anchorId: "teams", icon: "🤝", title: "Teams", subtitle: "Your teams and invites", body: teamsBody },
   "/business": { anchorId: "hub", icon: "💼", title: "Hub", subtitle: "Your company or group: meetings and what it's for", body: hubBody },
-  "/business/team": { anchorId: "team", icon: "👥", title: "Team", subtitle: "People, tiers and small teams", body: teamBody },
+  "/business/team": { anchorId: "team", icon: "👥", title: "Team", subtitle: "Talk, members, tiers and small teams", body: teamBody },
   "/business/payroll": { anchorId: "payroll", icon: "💵", title: "Payroll", subtitle: "Who gets paid, how much and when", body: payrollBody },
   "/business/bills": { anchorId: "bills", icon: "🧾", title: "Bills", subtitle: "What's due and what's paid", body: billsBody },
   "/business/budget": { anchorId: "budget", icon: "🐷", title: "Budget", subtitle: "Plan the month's money", body: budgetBody },

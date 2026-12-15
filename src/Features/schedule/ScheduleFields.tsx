@@ -90,12 +90,10 @@ export default function ScheduleFields({ kind, value, onChange }: Props) {
                     <input type="checkbox" checked={s.allDay} onChange={(e) => set({ allDay: e.target.checked })} />
                     All day
                 </label>
+                {/* 2026-12-15 (Shaq): a task has ONE time, like a reminder (no
+                    "to" time). Google still gets a 30-minute event. */}
                 {!s.allDay && (
-                    <>
-                        <input type="time" aria-label="Start time" value={s.start} onChange={(e) => set({ start: e.target.value })} />
-                        <span className="schedule-to">to</span>
-                        <input type="time" aria-label="End time" value={s.end} onChange={(e) => set({ end: e.target.value })} />
-                    </>
+                    <input type="time" aria-label="Time" value={s.start} onChange={(e) => set({ start: e.target.value, end: "" })} />
                 )}
             </div>
             <div className="schedule-row">

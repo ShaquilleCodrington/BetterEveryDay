@@ -123,9 +123,9 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const [hidden, setHidden] = useState(false);
     const hiddenRef = useRef(false);
     hiddenRef.current = hidden;
-    // 2026-12-10 (Shaq): the X puts the tabs away until you ask for them
-    // (pointer at the top edge) or open another page; scrolling up won't
-    // bring them back in the meantime.
+    // 2026-12-10 (Shaq): the X puts the tabs away. 2026-12-15 (Shaq): they're
+    // gone from this page until you open another page; neither scrolling up
+    // nor the pointer at the top edge brings them back.
     const [dismissed, setDismissed] = useState(false);
     const dismissedRef = useRef(false);
     dismissedRef.current = dismissed;
@@ -158,7 +158,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             const step = top - before;
             travel = Math.sign(step) === Math.sign(travel) ? travel + step : step;
             // 2026-12-12 (Shaq): after the X, scrolling never brings them back
-            // on this page (the pointer at the top edge still can).
+            // on this page (2026-12-15: nor does the pointer at the top edge).
             const heldUp = upTimer.step(step);
             if (dismissedRef.current) return;
             if (top <= 4) set(false);
@@ -167,6 +167,9 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         };
         const onPointerMove = (event: PointerEvent) => {
             if (!hiddenRef.current) return;
+            // 2026-12-15 (Shaq): after the X the tabs are gone from this page;
+            // the top edge doesn't bring them back. Another page does.
+            if (dismissedRef.current) return;
             // The strip along the top of the page (under the toolbar), a
             // little deeper than the page's own padding so it's easy to hit.
             const page = tabsRef.current?.closest(".page-container") ?? tabsRef.current?.parentElement;
@@ -267,7 +270,7 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
                     type="button"
                     className="focus-tabs__close"
                     aria-label="Hide the tabs"
-                    title="Hide the tabs (move the pointer to the top edge to bring them back)"
+                    title="Hide the tabs on this page"
                     data-no-fit
                     onClick={() => {
                         const answer = savedXAnswer();

@@ -161,6 +161,7 @@ export type MoneyFeature = "payroll" | "bills" | "budget" | "invoices";
 export interface SmallTeam {
     id: string;
     name: string;
+    icon?: string; // 2026-12-14 (Shaq): a team starts as just an icon and a name
 }
 
 // 2026-12-10: a meeting everyone in the business or group sees on the

@@ -56,6 +56,7 @@ import {
 } from "../../Features/notes/storage/knowledgeStorage";
 import { pickTaskCopy, type Task } from "../../Data/tasks";
 import { loadReminders, saveReminders } from "../../Data/reminders";
+import { loadDayBlocks, saveDayBlocks } from "../../Data/dayBlocks";
 import { nodeIdsOnPages } from "../../Features/notes/utils/knowledgeRules";
 // 2026-12-09: a solo business travels with your snapshot.
 import type { BusinessData } from "../../Features/business/types";
@@ -430,6 +431,15 @@ export function reconcileSnapshots(
                 byId
             ),
 
+        // 2026-12-14
+        dayBlocks:
+            reconcileCollection(
+                localSnapshot.dayBlocks ?? [],
+                cloudSnapshot.dayBlocks ?? [],
+                deleted.dayBlocks,
+                byId
+            ),
+
         // 2026-12-09: the newer save of the business wins.
         business:
             newerBusiness(localSnapshot.business ?? null, cloudSnapshot.business ?? null),
@@ -561,6 +571,15 @@ export async function restoreSnapshotToLocalStorage(
             byId
         );
 
+    // 2026-12-14
+    const restoredDayBlocks =
+        reconcileCollection(
+            loadDayBlocks(),
+            snapshot.dayBlocks ?? [],
+            deleted.dayBlocks,
+            byId
+        );
+
     const mergedNotebooks =
         reconcileCollection(
             currentNotebooks,
@@ -649,6 +668,7 @@ export async function restoreSnapshotToLocalStorage(
     saveNodePages(restoredNodePages);
     saveMentions(restoredMentions);
     saveReminders(restoredReminders);
+    saveDayBlocks(restoredDayBlocks);
 
     saveTasks(
         restoredTasks
@@ -749,6 +769,11 @@ export async function restoreSnapshotToLocalStorage(
 
         reminders:
             restoredReminders.filter(
+                item => item.userId === snapshot.userId
+            ),
+
+        dayBlocks:
+            restoredDayBlocks.filter(
                 item => item.userId === snapshot.userId
             ),
 

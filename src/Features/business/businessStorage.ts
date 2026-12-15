@@ -399,13 +399,21 @@ async function refreshFromCloud(businessId: string, uid: string) {
     if (auth.currentUser?.uid !== uid) return;
     // 2026-12-12 (round 9): never replace what's being typed. Try again
     // once the box is left and the change has gone out.
-    if (pendingBase || typingInABox()) {
+    if (pendingBase || sending || typingInABox()) {
         refreshWaiting = { businessId, uid }; // run after the next save moment, no timer
         return;
     }
+    // 2026-12-14: a change made while this pull was on its way (adding people
+    // to a new team right after making it) must not be replaced by the
+    // older copy that comes back. Pull again after that change has gone out.
+    const editsAtStart = localEdits;
     try {
         const [pulled, member] = await Promise.all([pullBusiness(businessId), readMyMembership(businessId, uid)]);
-        if (!pulled || pendingBase || typingInABox()) return;
+        if (!pulled) return;
+        if (pendingBase || sending || typingInABox() || localEdits !== editsAtStart) {
+            refreshWaiting = { businessId, uid };
+            return;
+        }
         const tier = pulled.tiers.find((t) => t.id === member?.tierId) ?? null;
         let cloud = pulled;
         // Expenses handed in by "add only" tiers, folded in by whoever may edit the budget.
@@ -446,6 +454,10 @@ async function refreshFromCloud(businessId: string, uid: string) {
 // or a change is still waiting.
 let pendingBase: BusinessData | null = null;
 let pendingTimer: number | undefined;
+// 2026-12-14: counts your own changes, and marks a save on its way, so a
+// pull from the cloud that started before them doesn't undo them.
+let localEdits = 0;
+let sending = false;
 // A team update that arrived while you were typing; pulled after your save.
 let refreshWaiting: { businessId: string; uid: string } | null = null;
 
@@ -466,6 +478,7 @@ function typingInABox(): boolean {
 }
 
 function queueCloudPush(before: BusinessData, after: BusinessData, tier: BusinessTier | null) {
+    localEdits += 1;
     if (!pendingBase) pendingBase = before;
     lastTier = tier;
     window.clearTimeout(pendingTimer);
@@ -488,11 +501,16 @@ async function sendPending(): Promise<void> {
     const current = loadBusiness();
     if (!user || !current) return;
     setSyncState("saving");
+    sending = true;
     try {
         await pushBusiness(base, current, lastTier, user.uid);
+        sending = false;
         setSyncState("saved");
+        // Something else changed while this went out: send that too first.
+        if (pendingBase) { void sendPending(); return; }
         runWaitingRefresh();
     } catch (error) {
+        sending = false;
         // 2026-12-09: keep what didn't go out, and try again on the next
         // save moment.
         console.error("[business] save failed", error);

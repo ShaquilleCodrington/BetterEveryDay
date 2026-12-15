@@ -19,8 +19,10 @@
 /* ── Business look: black and white gradient ───────────────────────── */
 :root[data-mode="business"] {
   --bg-solid:         #0a0a0a;
-  --bg-sidebar:       rgba(0, 0, 0, 0.72);
-  --bg-toolbar:       rgba(0, 0, 0, 0.45);
+  /* 2026-12-14 (Shaq): too much black; Business dark uses the same
+     #0a002c at 60% as Personal. */
+  --bg-sidebar:       rgba(10, 0, 44, 0.60);
+  --bg-toolbar:       rgba(10, 0, 44, 0.60);
   --bg-panel:         rgba(0, 0, 0, 0.55);
   --bg-panel-hover:   rgba(60, 60, 60, 0.45);
   --bg-btn:           rgba(255, 255, 255, 0.08);
@@ -1063,3 +1065,63 @@
 /* 2026-12-14 (Shaq): the name of who made a shared block, and who edited it. */
 .shared-block { display: flex; flex-direction: column; gap: 2px; }
 .shared-block__names { font-size: 11px; color: var(--text-faint); }
+/* 2026-12-14 (Shaq): the Team page lists what's shared one row each;
+   hover a page for a preview, click to open it full size. */
+.shared-rows { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.shared-row { position: relative; }
+.shared-row__link { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 9px 12px; border: 1px solid var(--border-panel); border-radius: 10px; background: var(--bg-panel); color: var(--text-base); text-decoration: none; }
+.shared-row__link:hover, .shared-row__link:focus-visible { background: var(--bg-panel-hover); }
+.shared-row__link strong { color: var(--text-heading); font-size: 14px; }
+.shared-row__status { font-size: 12px; color: var(--text-label); }
+.shared-row__who { font-size: 11px; margin-left: auto; }
+.shared-row__preview { display: none; position: absolute; z-index: 30; top: calc(100% + 4px); left: 12px; width: min(380px, 90vw); max-height: 300px; overflow: hidden; padding: 12px 14px; border: 1px solid var(--border-panel); border-radius: 10px; background: var(--bg-menu); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); pointer-events: none; }
+.shared-row__preview p { margin: 4px 0 0; white-space: pre-wrap; font-size: 13px; color: var(--text-base); }
+.shared-row__preview .shared-page__heading { font-weight: 700; }
+@media (hover: hover) { .shared-row__link:hover + .shared-row__preview { display: block; } }
+.shared-panel__all { display: inline-block; margin-top: 10px; font-size: 13px; color: var(--accent-text-btn); text-decoration: none; }
+.shared-panel__all:hover { text-decoration: underline; }
+.shared-full__nav { display: flex; gap: 16px; margin-bottom: 8px; font-size: 13px; }
+.shared-full__nav a { display: inline-flex; align-items: center; gap: 4px; color: var(--accent-text-btn); text-decoration: none; }
+
+/* ── The Team page (2026-12-14, Shaq) ───────────────────────────────────
+   One page: the talk first (wider), the people beside it. Stacks on
+   narrow screens, talk on top. Inside the side column the tier levels
+   read as a list (full width, left-aligned), not a pyramid. */
+.team-space {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  gap: var(--space-md);
+  align-items: start;
+}
+.team-space__talk,
+.team-space__people { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.team-space__talk > .business-panel,
+.team-space__people > .business-panel,
+.team-space__people .teams-page > .business-panel { margin: 0; }
+.team-space__people .teams-page--compact { display: flex; flex-direction: column; gap: var(--space-md); }
+.team-space .team-pyramid { align-items: stretch; gap: var(--space-sm); padding: var(--space-xs) 0; }
+.team-space .team-pyramid__level { width: 100%; align-items: flex-start; }
+.team-space .team-pyramid__level + .team-pyramid__level::before { display: none; }
+.team-space .team-pyramid__people { justify-content: flex-start; }
+@media (max-width: 1000px) {
+  .team-space { grid-template-columns: 1fr; }
+}
+
+/* A new small team: an icon and a name, then "anyone to add?". */
+.small-team__icon { font-size: 1.2rem; line-height: 1; }
+.small-team--new { gap: var(--space-sm); }
+.small-team--new .small-team__name { flex: none; width: 100%; }
+.small-team__icons { display: flex; flex-wrap: wrap; gap: 6px; }
+.small-team__icon-btn { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; font-size: 1.1rem; border-radius: 10px; }
+.small-team__icon-btn--on { border-color: var(--border-btn-hover); background: var(--bg-btn-active); box-shadow: 0 0 0 2px var(--border-btn-hover); }
+.small-team__ask { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm); border-radius: 8px; background: var(--bg-input); }
+.small-team__ask p { margin: 0; color: var(--text-base); }
+.small-team__pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.small-team__pick label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.small-team__ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* The Hub's way in to the Team page. */
+.hub-talk { display: flex; flex-direction: column; align-items: flex-start; }
+.hub-talk .btn-primary { width: auto; }
+.hub-talk h2 { margin-bottom: 4px; }
+.hub-talk p { margin: 0 0 var(--space-sm); }

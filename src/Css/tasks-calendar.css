@@ -809,3 +809,154 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
    colour (personalMoney.ts, PERSONAL_COLOR), apart from the business. */
 .calendar-page__event--personal,
 .calendar-page__payment--personal { --business-color: var(--personal-color, #7040e8); }
+
+/* ── 2026-12-14 (Shaq): a day hour by hour ─────────────────────────────
+   Click a date to pick it, click it again for this view (like Notion
+   Calendar's day column): All day, then 12 AM to 11 PM. Each hour starts
+   empty; click one to add words, a checklist, a reminder or a task. */
+.calendar-page__selected-date .calendar-page__hours-open { width: auto; align-self: flex-start; text-align: center; }
+
+.day-hours-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90; /* under the task and reminder pop-ups (100) */
+  display: flex;
+  justify-content: center;
+  align-items: stretch;
+  padding: clamp(8px, 3vh, 32px) clamp(0px, 2vw, 24px);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.day-hours {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--border-panel);
+  border-radius: 14px;
+  background: var(--bg-menu);
+  color: var(--text-base);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.day-hours__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-hr);
+}
+.day-hours__head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.day-hours__weekday { color: var(--text-label); font-weight: 500; }
+.day-hours__date {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 18px;
+}
+.day-hours__date--today { background: var(--bg-btn-primary); border: 1px solid var(--border-btn-primary); color: var(--text-heading); }
+.day-hours__month { color: var(--text-faint); font-weight: 400; font-size: 13px; }
+.day-hours__step { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; }
+.day-hours__close { margin-left: auto; font-size: 13px; padding: 6px 12px; }
+.day-hours__hint { margin: 0; padding: 6px 16px; font-size: 12px; color: var(--text-faint); border-bottom: 1px solid var(--border-hr); }
+
+.day-hours__list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+
+.day-hours__row {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  min-height: 52px;
+  border-bottom: 1px solid var(--border-hr);
+}
+.day-hours__row--allday { min-height: 44px; border-bottom-width: 2px; }
+.day-hours__row--now .day-hours__label { color: var(--accent-text-btn); font-weight: 600; }
+.day-hours__label {
+  padding: 6px 10px 0 0;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  border-right: 1px solid var(--border-hr);
+}
+.day-hours__slot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 5px 8px 8px;
+  cursor: pointer;
+}
+.day-hours__slot:hover { background: hsl(0 0% 50% / 0.06); }
+
+.day-hours__item {
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border-left: 3px solid var(--text-label);
+  background: hsl(0 0% 50% / 0.10);
+  font-size: 12px;
+  text-align: left;
+  cursor: default;
+}
+button.day-hours__item { cursor: pointer; width: auto; }
+.day-hours__item--meeting,
+.day-hours__item--money { border-left-color: var(--business-color); }
+.day-hours__item--personal { border-left-color: var(--personal-color, #7040e8); }
+.day-hours__item--reminder { border-left-color: #8a5cf6; } /* same as on the month */
+.day-hours__item--task { border-left-color: var(--border-btn-primary); }
+.day-hours__status { margin-left: 8px; color: var(--text-faint); font-size: 11px; }
+
+.day-hours__block {
+  position: relative;
+  width: 100%;
+  padding: 4px 28px 4px 8px;
+  border-radius: 8px;
+  background: hsl(0 0% 50% / 0.07);
+  cursor: auto;
+}
+.day-hours__words {
+  width: 100%;
+  border: none;
+  background: transparent;
+  resize: none;
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  padding: 2px 0;
+}
+.day-hours__words:focus { outline: none; }
+.day-hours__remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  opacity: 0;
+}
+.day-hours__block:hover .day-hours__remove,
+.day-hours__remove:focus-visible { opacity: 1; }
+@media (hover: none) { .day-hours__remove { opacity: 0.7; } }
+
+.day-hours__add { display: flex; flex-wrap: wrap; gap: 6px; cursor: auto; }
+.day-hours__add button { font-size: 12px; padding: 4px 10px; width: auto; }
+
+@media (max-width: 600px) {
+  .day-hours-overlay { padding: 0; }
+  .day-hours { border-radius: 0; border: none; }
+  .day-hours__row { grid-template-columns: 52px 1fr; }
+  .day-hours__month { display: none; }
+  .day-hours__close { padding: 6px 10px; }
+}

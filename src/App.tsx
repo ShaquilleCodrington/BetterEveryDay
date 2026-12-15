@@ -318,7 +318,7 @@ function MainApplication({
         <Route path="/congruence" element={<CongruencePage />} />
         {/* 2026-12-08: invoices and the Business hub are Business features. */}
         <Route path="/invoice" element={<BusinessOnly><InvoicePage /></BusinessOnly>} />
-        <Route path="/business/:section?" element={<BusinessOnly><BusinessPage /></BusinessOnly>} />
+        <Route path="/business/:section?/:itemId?" element={<BusinessOnly><BusinessPage /></BusinessOnly>} />
         {/* 2026-12-09: Teams (your teams and invites); invite emails still land on /join. */}
         <Route path="/teams" element={<TeamsPage />} />
         <Route path="/join" element={<TeamsPage />} />

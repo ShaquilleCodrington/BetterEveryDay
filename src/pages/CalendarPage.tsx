@@ -12,6 +12,9 @@ import { useReminders } from "../Features/schedule/useReminders";
 import ReminderPopup from "../Features/schedule/ReminderPopup";
 // 2026-10-18 — Create Task popup, reused from the Task List page
 import CreateTaskPopup from "../Components/CreateTaskPopup";
+// 2026-12-14 (Shaq): click a picked date again to see it hour by hour.
+import DayHours from "../Features/Calendar/DayHours";
+import { defaultSchedule, type Schedule } from "../Features/schedule/schedule";
 import {
   changeCalendarMonth,
   // 2026-10-18 — today's date as the default for a new task
@@ -92,6 +95,21 @@ export default function CalendarPage({
   // 2026-10-18 — Create Task popup visibility (UI state only, no task data)
   const [showCreateTaskPopup, setShowCreateTaskPopup] =
     useState(false);
+
+  // 2026-12-14 (Shaq): the hour view of the picked date, and the time a
+  // task made from one of its hours starts at.
+  const [hoursOpen, setHoursOpen] = useState(false);
+  const [newTaskSchedule, setNewTaskSchedule] =
+    useState<Schedule | undefined>(undefined);
+
+  // First click picks a date; a click on the picked date opens its hours.
+  const pickDate = (date: CalendarDate) => {
+    if (date === selectedDate) {
+      setHoursOpen(true);
+      return;
+    }
+    setSelectedDate(date);
+  };
 
   const calendarDays = useMemo(
     () => getCalendarMonthDays(calendarMonth),
@@ -295,7 +313,7 @@ export default function CalendarPage({
               aria-pressed={isSelected}
               className={dayClassName}
               onClick={() =>
-                setSelectedDate(calendarDay.date)
+                pickDate(calendarDay.date)
               }
               onKeyDown={(event) => {
                 // Ignore keys pressed on a title chip inside the day.
@@ -308,7 +326,7 @@ export default function CalendarPage({
                   event.key === " "
                 ) {
                   event.preventDefault();
-                  setSelectedDate(calendarDay.date);
+                  pickDate(calendarDay.date);
                 }
               }}
             >
@@ -456,6 +474,14 @@ export default function CalendarPage({
               day: "numeric",
             })}
           </h2>
+          {/* 2026-12-14 (Shaq): the hour view opens from a second click. */}
+          <button
+            type="button"
+            className="calendar-page__hours-open"
+            onClick={() => setHoursOpen(true)}
+          >
+            See it hour by hour
+          </button>
 
           {/* 2026-12-12: reminders on this day; click one to change it. */}
           {selectedReminders.length > 0 && (
@@ -566,17 +592,59 @@ export default function CalendarPage({
         />
       )}
 
+      {hoursOpen && selectedDate && (
+        <DayHours
+          day={selectedDate}
+          style={{
+            ["--business-color" as string]: business?.color ?? DEFAULT_BUSINESS_COLOR,
+            ["--personal-color" as string]: personal.color ?? PERSONAL_COLOR,
+          }}
+          tasks={selectedEvents
+            .map((calendarEvent) => tasksById.get(calendarEvent.taskId))
+            .filter((task): task is Task => task !== undefined)}
+          reminders={selectedReminders}
+          meetings={selectedMeetings}
+          payments={selectedPayments}
+          onChangeDay={(step) => {
+            const next = parseCalendarDate(selectedDate);
+            next.setDate(next.getDate() + step);
+            const nextDate = createCalendarDate(next);
+            setSelectedDate(nextDate);
+            // Keep the month behind it on the same day.
+            setCalendarMonth({ year: next.getFullYear(), month: next.getMonth() });
+          }}
+          onClose={() => setHoursOpen(false)}
+          onOpenTask={(task) => setEditingTask(task)}
+          onOpenReminder={(reminder) => setEditingReminder({ reminder, isNew: false })}
+          onNewReminder={(hour) => setEditingReminder({
+            reminder: newReminder("", selectedDate, defaultReminderSchedule(`${String(Math.max(0, hour)).padStart(2, "0")}:00`), auth.currentUser?.uid ?? null),
+            isNew: true,
+          })}
+          onNewTask={(hour) => {
+            setNewTaskSchedule(hour === -1
+              ? { ...defaultSchedule(), allDay: true }
+              : { ...defaultSchedule(), start: `${String(hour).padStart(2, "0")}:00` });
+            setShowCreateTaskPopup(true);
+          }}
+        />
+      )}
+
       {/* 2026-10-18 — New task starts on the selected day, or today */}
       {showCreateTaskPopup && (
         <CreateTaskPopup
           initialDueDate={
             selectedDate ?? createCalendarDate(new Date())
           }
+          initialSchedule={newTaskSchedule}
           onCreate={(newTask) => {
             onCreateTask(newTask);
             setShowCreateTaskPopup(false);
+            setNewTaskSchedule(undefined);
           }}
-          onClose={() => setShowCreateTaskPopup(false)}
+          onClose={() => {
+            setShowCreateTaskPopup(false);
+            setNewTaskSchedule(undefined);
+          }}
         />
       )}
     </section>

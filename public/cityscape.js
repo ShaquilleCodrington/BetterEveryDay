@@ -704,9 +704,12 @@
   // ── MAIN LOOP ─────────────────────────────────────────────────────────
   let scrollX=0, t=0, lastNow=performance.now();
   const MAX_DT = 1/20;
+  const AMBIENT_PACE = 0.5;
 
   function draw(now) {
-    const dt=Math.min((now-lastNow)/1000, MAX_DT);
+    // 2026-12-15 (Shaq): ambiance, not traffic: the city (clouds, planes,
+    // twinkling) moves at half its old speed, whatever the speed setting.
+    const dt=Math.min((now-lastNow)/1000, MAX_DT) * AMBIENT_PACE;
     lastNow=now;
     t+=dt;
 

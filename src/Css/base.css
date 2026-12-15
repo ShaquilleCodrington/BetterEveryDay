@@ -26,8 +26,10 @@
      (near-black in dark, the page white in light), never dark purple. */
   --bg-menu:          #121016;
   color-scheme: dark;
-  --bg-sidebar:       rgba(7, 4, 26, 0.65);
-  --bg-toolbar:       rgba(7, 4, 26, 0.40);
+  /* 2026-12-14 (Shaq): sidebar and toolbar are #0a002c at 60% (less
+     black, the background shows through). */
+  --bg-sidebar:       rgba(10, 0, 44, 0.60);
+  --bg-toolbar:       rgba(10, 0, 44, 0.60);
   --bg-panel:         rgba(0, 0, 0, 0.65);
   --bg-panel-hover:   rgba(50, 30, 110, 0.44);
   --bg-input:         rgba(255, 255, 255, 0.07);
@@ -248,8 +250,8 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
                        gradient passes through #F2F4F7 and #F9FAFB.
                                                   #E4E7EC -> #FCFCFD, 158deg
      --light-around  : the white behind everything (page edge)      #FCFCFD
-     --light-purple  : 2026-12-14 (Shaq): the sidebar, toolbar and tabs, a
-                       soft lavender with black words               #AE9FD6
+     --light-purple  : 2026-12-14 (Shaq): the sidebar and toolbar, the
+                       app purple with black words, 40% opaque      #795CFF
      --light-ink     : the text colour (H S% L%) */
 :root {
   --light-pages:  #FFFFF6;
@@ -257,8 +259,12 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --light-grad-2: #FCFCFD;
   --light-angle:  158deg;
   --light-around: #FCFCFD;
-  --light-purple:         #AE9FD6;   /* 2026-12-14 (Shaq): sidebar, toolbar, tabs (was #A69BC2) */
-  --light-purple-toolbar: #AE9FD6;
+  /* 2026-12-14 (Shaq): #795CFF at 40%, so the background shows through
+     the sidebar and toolbar. The tabs stay solid: #C2B7FA is what #795CFF
+     at 40% looks like over the silver, so they match the toolbar. */
+  --light-purple-solid:   #C2B7FA;
+  --light-purple:         rgba(121, 92, 255, 0.40);    /* sidebar */
+  --light-purple-toolbar: rgba(121, 92, 255, 0.40);    /* toolbar */
   --light-ink: 25 20% 11%;
 
   /* What the rest of the CSS reads (no need to touch). */
@@ -379,7 +385,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   color: var(--text-base);
 }
 /* Tabs: the same colour as the toolbar; the open tab is the paper. */
-:root[data-theme="light"] .focus-tabs { --tab-face: var(--light-purple); }
+:root[data-theme="light"] .focus-tabs { --tab-face: var(--light-purple-solid); }
 :root[data-theme="light"] .focus-tabs__tab--active { color: hsl(var(--light-ink)); }
 :root[data-theme="light"] .focus-tabs__close { color: hsl(var(--light-ink) / 0.64); }
 

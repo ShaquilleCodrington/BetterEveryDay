@@ -78,11 +78,12 @@ function clockLabel(hhmm: string): string {
     return m ? `${h12}:${String(m).padStart(2, "0")} ${suffix}` : `${h12} ${suffix}`;
 }
 
-// A task's time: "3 pm–3:30 pm".
+// A task's time: "3 pm". 2026-12-15 (Shaq): one time, no "to" time
+// (was "3 pm–3:30 pm").
 export function timeLabel(s: Schedule | undefined): string {
     if (!s) return "";
     if (s.allDay) return "All day";
-    return `${clockLabel(s.start)}–${clockLabel(endTime(s))}`;
+    return clockLabel(s.start);
 }
 
 // A reminder goes off at one moment, like an alarm: "3 pm".

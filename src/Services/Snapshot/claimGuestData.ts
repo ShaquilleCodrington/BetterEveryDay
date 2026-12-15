@@ -25,6 +25,8 @@ const OWNED_LISTS = [
     "knowledge.mentions",
     // 2026-12-12
     "bettereveryday:reminders",
+    // 2026-12-14
+    "bettereveryday:dayBlocks",
 ];
 
 export function claimGuestData(userId: string): number {

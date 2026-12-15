@@ -2,6 +2,8 @@ import type  { Task }  from "../../Data/tasks";
 import { loadTasks } from "../../Data/taskStorage";
 // 2026-12-12: reminders are their own records and sync like tasks.
 import { loadReminders, type Reminder } from "../../Data/reminders";
+// 2026-12-14: blocks on the hours of a calendar day sync the same way.
+import { loadDayBlocks, type DayBlock } from "../../Data/dayBlocks";
 import type { Notebook, NotebookFolder, 
         Page, Block,
         // 2026-11-28
@@ -68,6 +70,8 @@ export interface DeletedItems {
     knowledgeMentions: Record<string, string>;
     // 2026-12-12
     reminders: Record<string, string>;
+    // 2026-12-14
+    dayBlocks: Record<string, string>;
 }
 
 export type DeletedCollection = keyof DeletedItems;
@@ -110,6 +114,10 @@ export interface Snapshot {
     // snapshots; normalizeSnapshot() fills in [].
     reminders?: Reminder[];
 
+    // 2026-12-14 (Shaq): blocks on the hours of a calendar day
+    // (Data/dayBlocks.ts). Missing in older snapshots.
+    dayBlocks?: DayBlock[];
+
     // 2026-12-09 (Shaq): your business on this device. A solo business
     // (just you) is saved only here, like your notes. Once it's a team the
     // shared database holds it, and this copy only tells your other devices
@@ -144,6 +152,7 @@ export function emptyDeleted(): DeletedItems {
         knowledgeNodePages: {},
         knowledgeMentions: {},
         reminders: {},
+        dayBlocks: {},
     };
 }
 
@@ -168,6 +177,7 @@ export function normalizeDeleted(
         knowledgeNodePages: { ...(deleted?.knowledgeNodePages ?? {}) },
         knowledgeMentions: { ...(deleted?.knowledgeMentions ?? {}) },
         reminders: { ...(deleted?.reminders ?? {}) },
+        dayBlocks: { ...(deleted?.dayBlocks ?? {}) },
     };
 }
 // Union of two deletion records. A deletion known to either side is kept.
@@ -262,6 +272,8 @@ function recordDeletions(
     mark("knowledgeMentions", before.knowledgeMentions ?? [], after.knowledgeMentions ?? [], cloud?.knowledgeMentions ?? [], item => item.id);
     // 2026-12-12
     mark("reminders", before.reminders ?? [], after.reminders ?? [], cloud?.reminders ?? [], item => item.id);
+    // 2026-12-14
+    mark("dayBlocks", before.dayBlocks ?? [], after.dayBlocks ?? [], cloud?.dayBlocks ?? [], item => item.id);
 
     return result;
 }
@@ -413,6 +425,9 @@ export async function createSnapshot(
         // 2026-12-12
         reminders:
             loadReminders().filter(item => item.userId === userId),
+        // 2026-12-14
+        dayBlocks:
+            loadDayBlocks().filter(item => item.userId === userId),
         business: loadBusiness(),
         parkedBusiness: loadParkedSolo(),
         personalMoney: loadPersonalMoney(),
@@ -494,6 +509,8 @@ export function normalizeSnapshot(
             snapshot.knowledgeMentions ?? [],
         reminders:
             snapshot.reminders ?? [],
+        dayBlocks:
+            snapshot.dayBlocks ?? [],
 
         business:
             snapshot.business ?? null,
@@ -1027,7 +1044,7 @@ export function updateCommentLikeSnapshot(
 // knowledge collections.
 function updateOwnedCollection<
     K extends "knowledgeNodes" | "knowledgeLinks" |
-        "knowledgeNodePages" | "knowledgeMentions" | "reminders"
+        "knowledgeNodePages" | "knowledgeMentions" | "reminders" | "dayBlocks"
 >(
     snapshot: Snapshot,
     key: K,
@@ -1143,6 +1160,10 @@ export async function updateCurrentSnapshot(
     // 2026-12-12
     updatedSnapshot =
         updateOwnedCollection(updatedSnapshot, "reminders", loadReminders());
+
+    // 2026-12-14
+    updatedSnapshot =
+        updateOwnedCollection(updatedSnapshot, "dayBlocks", loadDayBlocks());
 
     // 2026-12-09
     updatedSnapshot =

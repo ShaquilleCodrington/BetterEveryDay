@@ -12,6 +12,10 @@
 //     haven't joined yet (if your tier can see the team).
 // Joining puts the business on your own profile, so it's
 // the same you in both modes.
+// 2026-12-14 (Shaq): talk, shared pages and the people of the
+// open business moved to its Team page (one page, side by
+// side). This page keeps your teams and invites, and the same
+// list sits at the bottom of the Team page (YourTeams compact).
 // ======================================================
 
 import { useEffect, useState } from "react";
@@ -31,10 +35,7 @@ import {
 } from "../Features/business/businessCloud";
 import type { Invite } from "../Features/business/businessCloud";
 import { loadBusiness, loadParkedSolo, openSoloBusiness, syncBusinessOnSignIn } from "../Features/business/businessStorage";
-import SharedPanel from "../Features/business/SharedPanel";
 import { recoverDaysLeft } from "../Features/business/features";
-import TeamTalkPanel from "../Features/business/TeamTalkPanel";
-import type { Task } from "../Data/tasks";
 
 interface TeamRow {
     id: string;
@@ -47,7 +48,12 @@ interface TeamRow {
 }
 
 export default function TeamsPage() {
-    const { currentUser, tasks } = useOutletContext<{ currentUser: User | null; tasks: Task[] }>();
+    return <YourTeams />;
+}
+
+// compact: inside the Team page, without the page heading.
+export function YourTeams({ compact = false }: { compact?: boolean }) {
+    const { currentUser } = useOutletContext<{ currentUser: User | null }>();
     const navigate = useNavigate();
     const [teams, setTeams] = useState<TeamRow[] | null>(null);
     const [invites, setInvites] = useState<Invite[] | null>(null);
@@ -156,8 +162,8 @@ export default function TeamsPage() {
     const waitingCount = invites?.length ?? 0;
 
     return (
-        <div className="business-page teams-page">
-            <header className="teams-header">
+        <div className={compact ? "teams-page teams-page--compact" : "business-page teams-page"}>
+            {!compact && <header className="teams-header">
                 <span className="teams-header__icon" aria-hidden="true"><Briefcase size={22} /></span>
                 <div className="teams-header__text">
                     <h1>Teams</h1>
@@ -166,7 +172,7 @@ export default function TeamsPage() {
                 {waitingCount > 0 && (
                     <span className="teams-header__badge">{waitingCount} invite{waitingCount === 1 ? "" : "s"} waiting</span>
                 )}
-            </header>
+            </header>}
 
             {!currentUser && (
                 <section className="glass-panel business-panel">
@@ -258,29 +264,17 @@ export default function TeamsPage() {
                                     </span>
                                 </div>
                                 <div className="teams-row__actions">
-                                    <button
+                                    {!(compact && team.isOpen) && <button
                                         className={team.isOpen ? undefined : "btn-primary"}
                                         disabled={busy}
-                                        onClick={() => (team.isOpen ? navigate("/business") : void openTeam(team.id))}
+                                        onClick={() => (team.isOpen ? (setWorkspaceMode("business"), navigate("/business/team")) : void openTeam(team.id))}
                                     >
-                                        {team.isOpen ? "Go to it" : "Open"}
-                                    </button>
+                                        {team.isOpen ? "Talk and members" : "Open"}
+                                    </button>}
                                 </div>
                             </div>
                         ))}
                     </section>
-
-                    {/* 2026-12-12: pages and tasks shared in the open business or group. */}
-                    {currentUser && (() => {
-                        const open = loadBusiness();
-                        // 2026-12-13 (Shaq): the team's comment space sits above what's shared.
-                        return open && !open.solo && open.ownerUid ? (
-                            <>
-                                <TeamTalkPanel business={open} user={currentUser} />
-                                <SharedPanel business={open} user={currentUser} tasks={tasks} />
-                            </>
-                        ) : null;
-                    })()}
 
                     {sent.length > 0 && (
                         <section className="glass-panel business-panel">
