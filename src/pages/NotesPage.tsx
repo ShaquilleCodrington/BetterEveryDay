@@ -16,6 +16,8 @@ import { NotebookTabs, PanelLeft } from "lucide-react";
 import ResizeDivider from "../Components/ResizeDivider";
 // 2026-11-30
 import ViewAsToggle, { type ViewAs } from "../Components/ViewAsToggle";
+import { OPEN_PAGE_BROWSER_EVENT } from "../Components/ThumbButton";
+import DeletePageButton from "../Components/DeletePageButton";
 import { useStoredSize } from "../Data/useStoredSize";
 // 2026-12-07: the same collapsible divider as Journey pages.
 import CollapsibleDivider from "../Components/CollapsibleDivider";
@@ -130,6 +132,24 @@ useEffect(() => {
 // 2026-11-10: local selectedPage (pages.find) removed — provided by useNotesPageFunctions
 const [notebookBrowserCollapsed, setNotebookBrowserCollapsed] =
     useState(false);
+
+// 2026-12-16 (Shaq, round 17): opening a page folds this page browser (the
+// app's sidebar stays as it was). Arriving on a plain visit leaves it open
+// so you can pick; a link to a page, or picking one, folds it.
+const lastOpenedPage = useRef<string | null | undefined>(undefined);
+useEffect(() => {
+    const before = lastOpenedPage.current;
+    lastOpenedPage.current = selectedPageId;
+    if (!selectedPageId || before === selectedPageId) return;
+    if (before === undefined && !new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("pageId")) return;
+    setNotebookBrowserCollapsed(true);
+}, [selectedPageId]);
+// The round button's middle shortcut opens this browser again.
+useEffect(() => {
+    const open = () => setNotebookBrowserCollapsed(false);
+    window.addEventListener(OPEN_PAGE_BROWSER_EVENT, open);
+    return () => window.removeEventListener(OPEN_PAGE_BROWSER_EVENT, open);
+}, []);
 
        
 const notebookBrowserBasis = "22%";
@@ -349,8 +369,12 @@ useEffect(() => {
 
                             {/* 2026-11-30 */}
                             {/* 2026-12-03: right-aligned, also when it wraps. */}
-                            <div style={{ marginLeft: "auto" }}>
+                            <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "8px" }}>
                                 <ViewAsToggle value={viewAs} onChange={setViewAs} />
+                                {/* 2026-12-16 (Shaq, round 17): delete from the page itself. */}
+                                {viewAs === "me" && selectedPage && (
+                                    <DeletePageButton title={selectedPage.title} onDelete={() => handleDeletePage(selectedPage.id)} />
+                                )}
                             </div>
                         </div>
 

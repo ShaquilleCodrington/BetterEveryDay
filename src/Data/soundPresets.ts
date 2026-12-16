@@ -30,6 +30,30 @@ export function getAudioContext(): AudioContext {
     return sharedContext;
 }
 
+// 2026-12-16 (Shaq, round 17): phones (iPhone Safari above all) only let a
+// page make sound after a tap. On the first tap or key press anywhere, wake
+// the sound up with a silent blip, so a reminder that goes off later can
+// actually be heard while the app is open.
+export function unlockAudioOnFirstTouch(): void {
+    if (typeof window === "undefined") return;
+    const events = ["pointerdown", "touchend", "keydown"] as const;
+    const unlock = () => {
+        try {
+            const ctx = getAudioContext();
+            if (ctx.state === "suspended") ctx.resume().catch(() => {});
+            const buffer = ctx.createBuffer(1, 1, 22050);
+            const source = ctx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(ctx.destination);
+            source.start(0);
+        } catch {
+            // No sound on this device; nothing to unlock.
+        }
+        events.forEach((name) => window.removeEventListener(name, unlock, true));
+    };
+    events.forEach((name) => window.addEventListener(name, unlock, { capture: true, passive: true }));
+}
+
 function makeMasterGain(ctx: AudioContext, volume: number): GainNode {
     const gain = ctx.createGain();
     gain.gain.value = Math.max(0, Math.min(1, volume));

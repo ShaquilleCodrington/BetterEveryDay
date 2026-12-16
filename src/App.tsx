@@ -465,15 +465,10 @@ function MainLayout({
   // path changes and when MainLayout unmounts.
   const location = useLocation();
 
-  // 2026-12-16 (Shaq): opening a page closes the sidebar, so the page gets
-  // the whole width. The toolbar's sidebar button or the thumb button
-  // brings it back. (Not on the first page the app opens on.)
-  const firstPath = useRef(location.pathname);
-  useEffect(() => {
-    if (location.pathname === firstPath.current) return;
-    firstPath.current = "";
-    setSidebarState("closed");
-  }, [location.pathname]);
+  // 2026-12-16 (Shaq, round 17): changing pages leaves the sidebar as it
+  // was (open, icons only, or closed). Opening a notebook page folds the
+  // notebook's page browser instead (NotesPage/JourneyPage). The thumb
+  // button can still open the sidebar.
   useEffect(() => {
     const open = () => setSidebarState("open");
     window.addEventListener(OPEN_SIDEBAR_EVENT, open);

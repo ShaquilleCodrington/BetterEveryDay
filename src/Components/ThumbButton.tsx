@@ -17,8 +17,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Moon, PanelLeft, PanelTop, Search, SearchCode, Settings, Sun, Timer, X } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowUp, House, LibraryBig, Moon, PanelLeft, PanelTop, Search, SearchCode, Settings, Sun, Timer, X } from "lucide-react";
 import { QUICK_FIND_EVENT } from "./QuickFind";
 import { pagesForMode, useTheme, useWorkspaceMode, type ModePage } from "../Data/workspaceMode";
 import { openTimer } from "./Timer/openTimer";
@@ -28,6 +28,8 @@ import { GENERAL_SETTINGS_KEYS } from "../Data/generalSettings";
 const KEY = "bettereveryday:thumbButton";
 export const THUMB_CHANGED = "bettereveryday:thumbButtonChange";
 export const OPEN_SIDEBAR_EVENT = "bettereveryday:openSidebar";
+// 2026-12-16 (Shaq, round 17): opens a notebook's or journey's page browser.
+export const OPEN_PAGE_BROWSER_EVENT = "bettereveryday:openPageBrowser";
 export const SHOW_TOOLBAR_EVENT = "bettereveryday:showToolbar";
 
 type ThumbSettings = {
@@ -36,7 +38,10 @@ type ThumbSettings = {
     right: number;   // px from the right edge
     bottom: number;  // px from the bottom edge
 };
-const DEFAULTS: ThumbSettings = { on: true, presets: ["toolbar", "sidebar", "find"], right: 20, bottom: 24 };
+// 2026-12-16 (Shaq, round 17): left to right, Home (Dashboard, or the Team
+// Hub in Business), the page browser in a notebook or the sidebar anywhere
+// else, and Find on this page.
+const DEFAULTS: ThumbSettings = { on: true, presets: ["home", "browser", "find"], right: 20, bottom: 24 };
 
 export function loadThumb(): ThumbSettings {
     try {
@@ -74,11 +79,13 @@ function allPages(): ModePage[] {
 
 export function thumbChoices(): Choice[] {
     return [
+        { id: "home", label: "Home (Dashboard, or Team Hub in Business)", icon: <House size={ICON} aria-hidden="true" /> },
+        { id: "browser", label: "Pages in a notebook, the sidebar elsewhere", icon: <LibraryBig size={ICON} aria-hidden="true" /> },
         { id: "toolbar", label: "Bring back the toolbar", icon: <PanelTop size={ICON} aria-hidden="true" /> },
         { id: "sidebar", label: "Open the sidebar", icon: <PanelLeft size={ICON} aria-hidden="true" /> },
         { id: "find", label: "Find on this page", icon: <Search size={ICON} aria-hidden="true" /> },
         // 2026-12-16 (Shaq): Ctrl+K quick find, from the round button too.
-        { id: "quick", label: "Quick find (everything)", icon: <SearchCode size={ICON} aria-hidden="true" /> },
+        { id: "quick", label: "Find in everything", icon: <SearchCode size={ICON} aria-hidden="true" /> },
         { id: "back", label: "Back", icon: <ArrowLeft size={ICON} aria-hidden="true" /> },
         { id: "theme", label: "Dark or light", icon: <Moon size={ICON} aria-hidden="true" /> },
         { id: "timer", label: "Timer", icon: <Timer size={ICON} aria-hidden="true" /> },
@@ -164,6 +171,7 @@ export default function ThumbButton() {
     const settings = useThumbSettings();
     const navigate = useNavigate();
     const [mode] = useWorkspaceMode();
+    const location = useLocation();
     const [theme, setTheme] = useTheme();
     const typing = useTyping();
     const touchOnly = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
@@ -206,6 +214,9 @@ export default function ThumbButton() {
         if (id === "toolbar") window.dispatchEvent(new Event(SHOW_TOOLBAR_EVENT));
         else if (id === "settings") navigate("/settings/general#thumb-button");
         else if (id === "sidebar") window.dispatchEvent(new Event(OPEN_SIDEBAR_EVENT));
+        else if (id === "home") navigate(mode === "business" ? "/business" : "/dashboard");
+        else if (id === "browser") window.dispatchEvent(new Event(
+            /^\/(notebook|journey)/.test(location.pathname) ? OPEN_PAGE_BROWSER_EVENT : OPEN_SIDEBAR_EVENT));
         else if (id === "find") setFinding(true);
         else if (id === "quick") window.dispatchEvent(new Event(QUICK_FIND_EVENT));
         else if (id === "back") navigate(-1);
@@ -215,7 +226,7 @@ export default function ThumbButton() {
             const page = allPages().find((p) => `page:${p.id}` === id);
             if (page?.path) navigate(page.path);
         }
-    }, [navigate, setTheme, theme]);
+    }, [navigate, setTheme, theme, mode, location.pathname]);
 
     if (!settings.on) return finding ? <FindBar onClose={() => setFinding(false)} /> : null;
 
@@ -354,11 +365,11 @@ export function ThumbButtonSettings() {
     const set = (patch: Partial<ThumbSettings>) => saveThumb({ ...settings, ...patch });
     return (
         <div id="thumb-button" className="glass-panel thumb-settings" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
-            <h2>Thumb button</h2>
+            <h2>Back to the top button</h2>
             <hr />
             <label className="thumb-settings__row">
                 <input type="checkbox" checked={settings.on} onChange={(e) => set({ on: e.target.checked })} />
-                Show the round button that takes you back to the top
+                Show the back to the top button
             </label>
             <p className="thumb-settings__help">
                 Click it to go back to the top. Hover or right-click it on a computer, or hold it on a phone,

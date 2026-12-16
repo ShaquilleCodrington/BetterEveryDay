@@ -13,7 +13,7 @@
 // ======================================================
 import { useState, useCallback, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { GENERAL_SETTINGS_KEYS, GENERAL_SETTINGS_DEFAULTS } from "../Data/generalSettings";
+import { GENERAL_SETTINGS_KEYS, GENERAL_SETTINGS_DEFAULTS, TOOLBAR_SETTING_EVENT } from "../Data/generalSettings";
 import { SMOOTH_SCROLL_CHANGE_EVENT } from "../Data/useSmoothScroll";
 import { auth } from "../Services/firebase/config";
 import { ThumbButtonSettings } from "../Components/ThumbButton";
@@ -83,6 +83,16 @@ export default function GeneralSettingsPage() {
     // Wrap the setter so other mounted pages (e.g. Help's quick-nav, any
     // open accordion) pick up the change immediately instead of only on
     // next visit/reload.
+    // 2026-12-16 (Shaq, round 17): the toolbar stays unless you turn this on.
+    const [hideToolbar, setHideToolbarRaw] = useLocalSetting(
+        GENERAL_SETTINGS_KEYS.hideToolbarOnScroll,
+        GENERAL_SETTINGS_DEFAULTS.hideToolbarOnScroll
+    );
+    function setHideToolbar(v: string) {
+        setHideToolbarRaw(v);
+        window.dispatchEvent(new Event(TOOLBAR_SETTING_EVENT));
+    }
+
     function setSmoothScroll(v: string) {
         setSmoothScrollRaw(v);
         window.dispatchEvent(new CustomEvent(SMOOTH_SCROLL_CHANGE_EVENT));
@@ -132,6 +142,12 @@ export default function GeneralSettingsPage() {
                     description="Animate scrolling to a section (like the Help page's quick-nav) and the opening of accordions and dropdowns, instead of having them snap into place instantly"
                     checked={smoothScroll === "true"}
                     onChange={v => setSmoothScroll(String(v))}
+                />
+                <ToggleRow
+                    label="Hide the toolbar while scrolling"
+                    description="Slide the toolbar away as you scroll down a page, and bring it back when you scroll up or point at the top edge. Off keeps the toolbar on show all the time"
+                    checked={hideToolbar === "true"}
+                    onChange={v => setHideToolbar(String(v))}
                 />
             </div>
         </div>

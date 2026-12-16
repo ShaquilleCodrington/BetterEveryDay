@@ -604,6 +604,9 @@
   width: 100%;
   text-align: left;
 }
+/* 2026-12-16 (round 18): task cards under the day keep their own button
+   sizes (More was stretched across the card). */
+.calendar-page__selected-date .task-card-right button { width: auto; }
 
 /* 10/05/2026: Expand when the calendar itself has room (560px+).
    Only token values and visibility change. The grid and weekday row set
@@ -801,6 +804,17 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 .calendar-page__reminder-open { background: none; border: none; box-shadow: none; padding: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .calendar-page__reminder-open:hover b { text-decoration: underline; }
 
+/* 2026-12-16 (Shaq, round 18): reminder and meeting rows under the picked
+   day: the time on the left on one line ("9:00 AM"), the words fill the
+   rest of the row. A "9:00 AM – 10:30 AM" range breaks between the two
+   times only when the row is too narrow. */
+.calendar-page__reminder,
+.calendar-page__meeting { justify-content: flex-start; align-items: baseline; flex-wrap: wrap; column-gap: var(--space-md); }
+.calendar-page__when { flex: 0 1 auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.calendar-page__when > span { white-space: nowrap; }
+.calendar-page__reminder .calendar-page__reminder-open,
+.calendar-page__what { flex: 1 1 12rem; width: auto; min-width: 0; }
+
 /* ════ Task card: open handle, small buttons (2026-12-12, Shaq) ════════ */
 .task-card-toggle {
   /* round 8: sits right after the Mood chip (TaskCard.tsx) */
@@ -896,7 +910,7 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 
 .day-hours__row {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  grid-template-columns: 72px 1fr;
   min-height: 52px;
   border-bottom: 1px solid var(--border-hr);
 }
@@ -905,6 +919,7 @@ select.task-chip__field option { background: var(--bg-menu); color: var(--text-b
 .day-hours__label {
   padding: 6px 10px 0 0;
   text-align: right;
+  white-space: nowrap; /* 2026-12-16 (Shaq, round 18): "9:00 AM" on one line */
   font-size: 11px;
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
@@ -978,7 +993,7 @@ button.day-hours__item { cursor: pointer; width: auto; }
 @media (max-width: 600px) {
   .day-hours-overlay { padding: 0; }
   .day-hours { border-radius: 0; border: none; }
-  .day-hours__row { grid-template-columns: 52px 1fr; }
+  .day-hours__row { grid-template-columns: 62px 1fr; }
   .day-hours__month { display: none; }
   .day-hours__close { padding: 6px 10px; }
 }

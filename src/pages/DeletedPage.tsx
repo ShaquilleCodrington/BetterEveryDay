@@ -36,6 +36,8 @@ import {
     restoreFromHistory,
 } from "../Services/Snapshot/syncManager";
 import { loadTasks, saveTasks } from "../Data/taskStorage";
+import { loadTrash, putBackFromTrash, removeFromTrash, TRASH_DAYS, type TrashEntry } from "../Data/trash";
+import { auth } from "../Services/firebase/config";
 
 // Carries the success message across the reload.
 const RESTORE_MESSAGE_KEY = "deletedPageMessage";
@@ -79,11 +81,11 @@ function itemLabel(match: DeletedMatch): string {
     return match.id;
 }
 
-function daysLeft(deletedAt: string): number {
+function daysLeft(deletedAt: string, keepDays: number = DELETED_RETENTION_DAYS): number {
     const ageDays =
         (Date.now() - Date.parse(deletedAt)) / (24 * 60 * 60 * 1000);
 
-    return Math.max(0, Math.ceil(DELETED_RETENTION_DAYS - ageDays));
+    return Math.max(0, Math.ceil(keepDays - ageDays));
 }
 
 function formatDate(iso: string): string {
@@ -301,6 +303,9 @@ export default function DeletedPage() {
                 <p style={{ color: "var(--text-base)", fontSize: "13px" }}>{message}</p>
             )}
 
+            {/* 2026-12-16 (Shaq, round 17): the Trash. */}
+            <TrashPanel />
+
             {/* ── Recently deleted ─────────────────────────────────────── */}
             <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "600px" }}>
                 <h2>Recently deleted</h2>
@@ -489,6 +494,64 @@ export default function DeletedPage() {
                     </div>
                 ))}
             </div>
+        </div>
+    );
+}
+
+// ── Trash (2026-12-16, Shaq, round 17) ──────────────────────────────────
+// Pages you deleted, kept whole for 30 days. "Put it back" returns the page
+// to its notebook (and the notebook too, if it was deleted with it).
+function TrashPanel() {
+    const [entries, setEntries] = useState<TrashEntry[]>(() => loadTrash());
+    const [busy, setBusy] = useState(false);
+    const [note, setNote] = useState("");
+
+    async function putBack(entry: TrashEntry) {
+        setBusy(true);
+        setNote("");
+        try {
+            const where = await putBackFromTrash(entry, auth.currentUser?.uid ?? null);
+            finishRestore(`"${entry.title}" is back in ${where}.`);
+        } catch (error) {
+            console.error("[trash] put back failed", error);
+            setNote(error instanceof Error ? error.message : "Couldn't put it back. Try again.");
+            setBusy(false);
+        }
+    }
+
+    function forget(entry: TrashEntry) {
+        removeFromTrash(entry.id);
+        setEntries(loadTrash());
+    }
+
+    return (
+        <div id="trash" className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "600px" }}>
+            <h2>Trash</h2>
+            <hr />
+            <p style={{ margin: "0 0 12px", fontSize: "12px", color: "var(--text-faint)" }}>
+                Pages you delete stay here for {TRASH_DAYS} days. Put one back and it returns to its notebook.
+            </p>
+            {note && <p style={{ color: "var(--text-base)", fontSize: "13px" }}>{note}</p>}
+            {entries.length === 0 && (
+                <p style={{ color: "var(--text-faint)", fontSize: "13px" }}>The Trash is empty.</p>
+            )}
+            {entries.map((entry) => (
+                <div
+                    key={entry.id}
+                    style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "6px 0" }}
+                >
+                    <div style={{ minWidth: 0 }}>
+                        <p style={{ margin: 0, color: "var(--text-base)", fontSize: "13px" }}>{entry.title}</p>
+                        <p style={{ margin: "2px 0 0", fontSize: "11px", color: "var(--text-faint)" }}>
+                            From {entry.notebookTitle}{entry.notebook ? " (deleted with it)" : ""} · deleted {formatDate(entry.deletedAt)} · {daysLeft(entry.deletedAt, TRASH_DAYS)} day(s) left
+                        </p>
+                    </div>
+                    <span style={{ display: "flex", gap: "6px", flexShrink: 0 }}>
+                        <button disabled={busy} onClick={() => void putBack(entry)}>Put it back</button>
+                        <button disabled={busy} onClick={() => forget(entry)} title="Remove it from the Trash for good">Delete forever</button>
+                    </span>
+                </div>
+            ))}
         </div>
     );
 }

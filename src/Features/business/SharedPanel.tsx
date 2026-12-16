@@ -47,6 +47,7 @@ import { TASK_STATUSES } from "../../Data/tasks";
 import CommentThread from "./CommentThread";
 import { removeCommentsOn } from "./teamComments";
 import { canModerateComments, myCommentName } from "./TeamTalkPanel";
+import ExpandToPage from "../../Components/ExpandToPage";
 
 const STATUSES = TASK_STATUSES; // 2026-12-12: the one shared list
 
@@ -219,7 +220,9 @@ export default function SharedPanel({ business, user, tasks, onCreateTask, compa
         : folders.map((f) => ({ id: f.id, label: f.title || "Untitled folder" }));
 
     return (
-        <section className="glass-panel business-panel shared-panel">
+        <section className={`glass-panel business-panel shared-panel${compact ? "" : " has-expand"}`}>
+            {/* 2026-12-16 (Shaq, round 18): Expand opens the full Shared page. */}
+            {!compact && <ExpandToPage to="/business/shared" what="Shared" />}
             <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> {compact ? "Make or share something" : `Shared in ${business.name || "this space"}`}</h2>
 
             <div className="shared-mode" role="group" aria-label="Make or choose">

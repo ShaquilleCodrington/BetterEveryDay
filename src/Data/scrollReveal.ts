@@ -16,7 +16,9 @@ const PAUSE_MS = 450;
 // Feed it every scroll step (positive = down, negative = up). It returns
 // true once the scroll up has lasted SCROLL_UP_HOLD_MS without a pause or
 // a step down.
-export function makeScrollUpTimer() {
+// 2026-12-16 (Shaq, round 18): holdMs lets the page tabs ask for longer
+// on phones, where they should be very hard to bring up.
+export function makeScrollUpTimer(holdMs = SCROLL_UP_HOLD_MS) {
     let startedAt = 0;
     let lastUpAt = 0;
     return {
@@ -24,7 +26,7 @@ export function makeScrollUpTimer() {
             if (delta >= 0) { startedAt = 0; return false; }
             if (!startedAt || now - lastUpAt > PAUSE_MS) startedAt = now;
             lastUpAt = now;
-            return now - startedAt >= SCROLL_UP_HOLD_MS;
+            return now - startedAt >= holdMs;
         },
         reset() { startedAt = 0; lastUpAt = 0; },
     };

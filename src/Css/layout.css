@@ -1210,15 +1210,46 @@
    folding, so the page under them never moves. Their space stays; while
    scrolled down that space is already over the content (sticky). */
 .focus-tabs--inline {
-  /* 2026-12-14 (Shaq): twice as fast as before (0.25s -> 0.13s). */
-  transition: transform 0.13s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.11s ease;
+  /* 2026-12-16 (Shaq, round 18): slower and smooth, no "boom". Coming in
+     uses Microsoft Fluent's decelerate curve (fast start, long soft
+     landing, like Apple's ease-out); going away uses a gentle accelerate
+     curve and is a little quicker, so it gets out of the way. */
+  --tabs-in: 0.45s cubic-bezier(0.1, 0.9, 0.2, 1);
+  --tabs-out: 0.3s cubic-bezier(0.4, 0, 1, 1);
+  transition: transform var(--tabs-in), opacity var(--tabs-in), margin-bottom var(--tabs-in), padding-top var(--tabs-in);
   will-change: transform;
 }
 .focus-tabs--inline.focus-tabs--hidden {
   transform: translateY(-110%);
   opacity: 0;
   pointer-events: none;
+  transition: transform var(--tabs-out), opacity var(--tabs-out), margin-bottom var(--tabs-out), padding-top var(--tabs-out);
 }
+/* 2026-12-16 (Shaq, round 18): away while the page is scrolled, their space
+   folds so the page uses it (no empty band on Notebook and Journey).
+   Coming back they unfold and push the page down a little, slowly. */
+:root .focus-tabs--inline.focus-tabs--folded {
+  margin-bottom: calc(var(--tabs-height, 48px) * -1);
+}
+/* Over a scrolled page the tabs are see-through: no fill and no blur, so
+   the page under them reads in full. Their outlines and a line along the
+   top show where they are. */
+:root .focus-tabs--inline.focus-tabs--floating {
+  /* A faint wash, just enough to see each tab's outline. */
+  --tab-face: hsl(0 0% 50% / 0.12);
+  --tab-face-back: hsl(0 0% 50% / 0.12);
+  --tab-page: hsl(0 0% 50% / 0.22);
+  box-shadow: inset 0 1px 0 var(--tab-edge);
+  /* Compact over the page: only the tabs' own height, so the push is small. */
+  padding-top: 6px;
+}
+.focus-tabs--floating .focus-tabs__tab {
+  color: var(--text-heading);
+  /* No shadow or outline filter: it thickened the words. The faint wash
+     shows each tab's shape. */
+  filter: none;
+}
+.focus-tabs--floating .focus-tabs__tab::before { backdrop-filter: none; }
 /* The X takes them off this page altogether (the one time the page moves,
    because you asked). */
 .focus-tabs--inline.focus-tabs--dismissed {
@@ -1228,7 +1259,7 @@
   overflow: hidden;
 }
 @media (prefers-reduced-motion: reduce) {
-  .focus-tabs--inline { transition: none; }
+  .focus-tabs--inline, .focus-tabs--inline.focus-tabs--hidden { transition: none; }
 }
 /* The X at the right end of the tabs (2026-12-10). */
 .focus-tabs--inline { position: sticky; }
@@ -1630,3 +1661,9 @@ html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs
 .quick-find__icon { display: inline-flex; color: var(--text-muted); }
 .quick-find__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .quick-find__where { font-size: var(--font-size-xs); color: var(--text-muted); white-space: nowrap; }
+
+/* 2026-12-16 (Shaq, round 18): Expand icon, top-right of a block that has its own page (Components/ExpandToPage.tsx). */
+.has-expand { position: relative; }
+.has-expand > h2 { padding-right: 34px; }
+.expand-to-page { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; }
+.expand-to-page:hover, .expand-to-page:focus-visible { color: var(--text-base); background: var(--bg-btn-hover); border-color: var(--border-btn); }

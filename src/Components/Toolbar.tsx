@@ -7,6 +7,7 @@ import Tooltip from "./Tooltip";
 // 2026-12-04: the timer opens on the web too (not only in Electron).
 import { openTimer } from "./Timer/openTimer";
 import { SHOW_TOOLBAR_EVENT } from "./ThumbButton";
+import { getHideToolbarOnScroll, TOOLBAR_SETTING_EVENT } from "../Data/generalSettings";
 import { sync } from "../Services/Snapshot/syncManager";
 import type { User } from "firebase/auth";
 import { Moon, PanelLeft, Sun } from "lucide-react";
@@ -83,6 +84,8 @@ function ProfileButton() {
 // Scrolling down a page slides it up; scrolling up, reaching the top, or
 // moving the pointer to the top edge of the window brings it back. There is
 // no way to close it for good. Same feel as the page tabs.
+// 2026-12-16 (Shaq, round 17): only when Settings > General > "Hide the
+// toolbar while scrolling" is on. By default it stays on show.
 function useToolbarHidden(): boolean {
   const location = useLocation();
   const [hidden, setHidden] = useState(false);
@@ -104,6 +107,8 @@ function useToolbarHidden(): boolean {
       setHidden(next);
     };
     const onScroll = (event: Event) => {
+      // 2026-12-16 (Shaq, round 17): stays on show unless Settings says hide.
+      if (!getHideToolbarOnScroll()) return;
       const target = event.target;
       const element = target instanceof Document ? target.scrollingElement : target instanceof Element ? target : null;
       if (!element || element.closest(".toolbar, .sidebar, .focus-tabs")) return;
@@ -128,10 +133,12 @@ function useToolbarHidden(): boolean {
     // 2026-12-16 (Shaq): the thumb button's "Bring back the toolbar".
     const onShow = () => set(false);
     window.addEventListener(SHOW_TOOLBAR_EVENT, onShow);
+    window.addEventListener(TOOLBAR_SETTING_EVENT, onShow);
     document.addEventListener("scroll", onScroll, true);
     document.addEventListener("pointermove", onPointerMove);
     return () => {
       window.removeEventListener(SHOW_TOOLBAR_EVENT, onShow);
+      window.removeEventListener(TOOLBAR_SETTING_EVENT, onShow);
       document.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("pointermove", onPointerMove);
     };

@@ -1009,3 +1009,6 @@
   .page-actions__row:first-child > .tooltip-wrapper { flex: 0 1 calc(50% - 5px); }
   /* every button is half the width on a phone, also one left on its own */
 }
+
+/* 2026-12-16 (Shaq, round 17): the X at the top right of a page. */
+.page-delete-x { width: 32px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; flex-shrink: 0; }

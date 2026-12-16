@@ -66,6 +66,7 @@ import { createCalendarDate, parseCalendarDate } from "../Features/Calendar/cale
 import { FirstSetup, MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings } from "../Features/business/GroupPanels";
 import { DELETE_DAYS, featureOn, kindWord, recoverDaysLeft, spaceKind } from "../Features/business/features";
 import type { MoneyFeature } from "../Features/business/types";
+import ExpandToPage from "../Components/ExpandToPage";
 
 type Section = "payroll" | "bills" | "budget" | "team" | "shared";
 
@@ -174,7 +175,8 @@ export default function BusinessPage() {
                     <TalkOnTheHub business={business} />
                     <MeetingsPanel {...props} />
                     {can(tier, "budget", "view") && featureOn(business, "budget") && (
-                        <section className="glass-panel business-panel">
+                        <section className="glass-panel business-panel has-expand">
+                            <ExpandToPage to="/business/budget" what="Budget" />
                             <h2>This month</h2>
                             <MonthSummary business={business} invoices={getInvoices()} />
                         </section>
@@ -1364,7 +1366,9 @@ function InvoicesTab({ tier }: TabProps) {
     }
 
     return (
-        <section className="glass-panel business-panel">
+        <section className="glass-panel business-panel has-expand">
+            {/* 2026-12-16 (Shaq, round 18): Expand opens Invoices. */}
+            <ExpandToPage to="/invoice" what="Invoices" />
             <h2>Invoices</h2>
             <p className="business-muted">
                 Every invoice you've saved. Download any of them as a PDF, or open Invoices to make a new one.
@@ -1767,7 +1771,8 @@ function TalkOnTheHub({ business }: { business: BusinessData }) {
     const navigate = useNavigate();
     if (business.solo || !business.ownerUid || !auth.currentUser) return null;
     return (
-        <section className="glass-panel business-panel hub-talk">
+        <section className="glass-panel business-panel hub-talk has-expand">
+            <ExpandToPage to="/business/team" what="Team" />
             <h2>Talk with your team</h2>
             <p className="business-muted">
                 Talk with everyone in {business.name || "your team"}, share pages and tasks, and see who's on the team, all on one page.

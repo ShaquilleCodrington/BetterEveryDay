@@ -22,12 +22,13 @@ import { LATEST_RELEASE } from "../../Features/community/showcase";
 import type { TaskOutletContext } from "../../Data/tasks";
 import { isTaskDone } from "../../Data/tasks";
 import { createCalendarDate, parseCalendarDate } from "../../Features/Calendar/calendar";
-import { loadNotebooks, loadPages } from "../../Features/notes/storage/notebookStorage";
+import { loadBlocks, loadNotebooks, loadPages } from "../../Features/notes/storage/notebookStorage";
 import { loadJourneys } from "../../Features/journey/Storage/journeyStorage";
 import { getProfile } from "../../Data/profileStorage";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import CheckList, { type ChecklistItem } from "../Checklist";
+import ExpandToPage from "../ExpandToPage";
 
 // 2026-12-16 (Shaq): a welcome checklist on Home, built from the real
 // checklist (its first line is the title, with the progress bar). Ticks
@@ -124,8 +125,21 @@ export default function HomePage() {
         const notebooks = new Map(loadNotebooks().map((notebook) => [notebook.id, notebook]));
         const journeys = loadJourneys();
         const journeyByNotebook = new Map(journeys.map((journey) => [journey.notebookId, journey]));
-        const pages = loadPages()
-            .filter((page) => !journeyByNotebook.has(page.notebookId))
+        // 2026-12-16 (Shaq, round 17): one row per notebook, the notebook you
+        // changed last on top, opening its latest page. An untitled page with
+        // nothing written on it doesn't count as a change.
+        const written = new Set(loadBlocks()
+            .filter((block) => JSON.stringify((block as { content?: unknown; text?: unknown }).content ?? (block as { text?: unknown }).text ?? "").replace(/["\[\]{}]/g, "").trim() !== "")
+            .map((block) => block.pageId));
+        const latestByNotebook = new Map<string, ReturnType<typeof loadPages>[number]>();
+        for (const page of loadPages()) {
+            if (journeyByNotebook.has(page.notebookId)) continue;
+            const untouched = !(page.title || "").trim() || /^untitled page$/i.test((page.title || "").trim());
+            if (untouched && !written.has(page.id)) continue;
+            const best = latestByNotebook.get(page.notebookId);
+            if (!best || (page.updatedAt || "") > (best.updatedAt || "")) latestByNotebook.set(page.notebookId, page);
+        }
+        const pages = [...latestByNotebook.values()]
             .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))
             .slice(0, 5)
             .map((page) => ({ page, notebook: notebooks.get(page.notebookId) }));
@@ -151,7 +165,9 @@ export default function HomePage() {
 
             <div className="home-grid">
                 <WelcomeChecklist />
-                <section className="glass-panel home-card home-card--wide">
+                <section className="glass-panel home-card home-card--wide has-expand">
+                    {/* 2026-12-16 (Shaq, round 18): Expand opens the block's own page. */}
+                    <ExpandToPage to="/task" what="Task List" />
                     <h2><ListTodo size={16} aria-hidden="true" /> Today</h2>
                     {dueNow.length === 0 && <p className="home-muted">You're clear for today.</p>}
                     <ul className="home-list">
@@ -169,7 +185,8 @@ export default function HomePage() {
                     <button className="home-link" onClick={() => navigate("/task")}>Open Task List</button>
                 </section>
 
-                <section className="glass-panel home-card">
+                <section className="glass-panel home-card has-expand">
+                    <ExpandToPage to="/calendar" what="Calendar" />
                     <h2><CalendarDays size={16} aria-hidden="true" /> This week</h2>
                     {byDay.size === 0 && <p className="home-muted">Nothing due in the next 7 days.</p>}
                     {[...byDay.entries()].slice(0, 5).map(([date, list]) => (
@@ -183,13 +200,13 @@ export default function HomePage() {
 
                 <section className="glass-panel home-card">
                     <h2><NotebookTabs size={16} aria-hidden="true" /> Pick up where you left off</h2>
-                    {recentPages.length === 0 && <p className="home-muted">Pages you write show up here.</p>}
+                    {recentPages.length === 0 && <p className="home-muted">Notebooks you write in show up here, the latest first.</p>}
                     <ul className="home-list">
                         {recentPages.map(({ page, notebook }) => (
                             <li key={page.id}>
                                 <button className="home-item" onClick={() => navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`)}>
-                                    <span className="home-item__title">{page.title || "Untitled Page"}</span>
-                                    <span className="home-item__meta">{notebook?.title || "Notebook"}</span>
+                                    <span className="home-item__title">{notebook?.title || "Notebook"}</span>
+                                    <span className="home-item__meta">{page.title || "Untitled Page"}{page.updatedAt ? ` · ${dayLabel(page.updatedAt.slice(0, 10))}` : ""}</span>
                                 </button>
                             </li>
                         ))}

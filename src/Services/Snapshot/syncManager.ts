@@ -430,6 +430,15 @@ export async function restoreFromHistory(
 // ★★★★★ CHANGED 11/06/2026 ★★★★★ — NEW: bring back deleted items found by
 // findDeletedItems(). Matches with no saved copy (item === null) are
 // skipped.
+// 2026-12-16 (Shaq, round 17): put items back from the Trash, which keeps
+// its own copies (no daily snapshot needed).
+export function restoreItemsNow(
+    userId: string,
+    items: RestoreItem[]
+): Promise<{ snapshot: Snapshot; restoredCount: number }> {
+    return applyRestore(userId, () => items);
+}
+
 export async function restoreDeletedItems(
     userId: string,
     matches: DeletedMatch[]

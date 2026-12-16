@@ -12,9 +12,10 @@ import { DateField } from "./DateTimeFields";
 
 type TaskCardField = "dueDate" | "title" | "status" | "mood" | "priority";
 // 2026-12-16 (Shaq): the More button and the checklist's progress bar can be
-// placed too. Whatever comes last (Priority, More, progress) sits on the right.
+// placed too. When they come last, More and the progress bar sit on the right;
+// 2026-12-16 (Shaq, round 17): Priority stays on the left with the title.
 type CardSlot = TaskCardField | "more" | "progress";
-const RIGHT_SIDE: CardSlot[] = ["priority", "more", "progress"];
+const RIGHT_SIDE: CardSlot[] = ["more", "progress"];
 
 const FIELD_LABELS: Record<CardSlot, string> = {
   more: "More",
@@ -365,7 +366,7 @@ export default function TaskCard({
       <span className="checklist-progress__count">{progress.done}/{progress.total}</span>
     </span>
   ) : null;
-  // Where the right-hand group starts: the run of Priority/More/progress at the end.
+  // Where the right-hand group starts: More and the progress bar at the end.
   const slot = (field: CardSlot) => (field === "more" ? toggle : field === "progress" ? progressChip : chips[field]);
   let rightFrom = fieldOrder.length;
   while (rightFrom > 0 && RIGHT_SIDE.includes(fieldOrder[rightFrom - 1])) rightFrom--;
@@ -377,7 +378,7 @@ export default function TaskCard({
         onClick={() => setIsOpen(!isOpen)}
       >
         {/* 2026-12-16 (Shaq): More and the progress bar are placed like the
-            other fields. The last few (Priority, More, progress) sit on the
+            other fields. More and the progress bar sit on the
             right. A click anywhere else on the header toggles the card too. */}
         {fieldOrder.slice(0, rightFrom).map((field) => (
           <Fragment key={field}>{slot(field)}</Fragment>

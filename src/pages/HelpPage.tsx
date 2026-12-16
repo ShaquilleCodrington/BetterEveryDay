@@ -207,11 +207,12 @@ export default function HelpPage() {
           </Callout>
 
           {/* 2026-12-16 (Shaq): the thumb button. */}
-          <Callout kind="tip" title="The round button in the corner">
+          <Callout kind="tip" title="The back to the top button">
             <p>
               Click it to go back to the top of the page. Hover over it or right-click it on a computer,
-              or hold it on a phone, for three shortcuts around it: to start, bring back the toolbar,
-              open the sidebar and find on this page. Drag it anywhere you like and it stays there.
+              or hold it on a phone, for three shortcuts around it: to start, Home (your Dashboard, or
+              the Team Hub in Business), your pages (the page list in a notebook, the sidebar anywhere
+              else) and find on this page. Drag it anywhere you like and it stays there.
               The small gear next to the shortcuts opens Settings &gt; General, where you pick your three
               or turn the button off. While you type, it fades on a computer and hides on a phone.
             </p>
@@ -222,7 +223,7 @@ export default function HelpPage() {
             <p>
               Press Ctrl+K (Cmd+K on a Mac) on any page to search everything you've made: pages and the
               words on them, notebooks, journeys, tasks and nodes. Use the arrow keys and Enter to open one.
-              You can also put "Quick find" on the round button.
+              You can also put "Find in everything" on the back to the top button.
             </p>
           </Callout>
 

@@ -2,6 +2,7 @@ import type { Journey } from "../types";
 import type { NotebookFolder, Notebook, Page } from "../../notes/types";
 import { useState } from "react";
 import { Road, PanelLeft } from "lucide-react"; 
+import { deletePageMessage } from "../../../Components/DeletePageButton";
 import { useConfirmDelete } from "../../../Components/ConfirmDialog";
 import SortControl from "../../../Components/SortControl";
 import type { SortDirection } from "../../../Components/SortControl";
@@ -540,7 +541,7 @@ const looseJourneys =
                                                 <button className="browser-row__x"
                                                     onClick={() =>
                                                         requestDelete(
-                                                            `Delete "${page.title}"?`,
+                                                            deletePageMessage(page.title),
                                                             () =>
                                                                 onDeletePage(
                                                                     page.id

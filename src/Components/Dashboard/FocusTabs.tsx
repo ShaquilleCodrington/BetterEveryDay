@@ -57,6 +57,14 @@ const SHORT_LABELS: Record<string, string> = {
 // 2026-12-16 (Shaq): the page the tabs were put away on (see below).
 let dismissedOnPath: string | null = null;
 
+// 2026-12-16 (Shaq, round 18): coming back over the page, the tabs leave on
+// their own after this long unless you're pointing at them or using them.
+const FLOAT_STAY_MS = 4000;
+// Phones (touch): about 3.5 seconds of steady scrolling up, so they're very
+// hard to bring up by accident. Computers keep 2 seconds (scrollReveal.ts).
+const PHONE_HOLD_MS = 3500;
+const isTouch = () => typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
+
 export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -140,6 +148,24 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     };
     const dismissedRef = useRef(dismissed);
     dismissedRef.current = dismissed;
+    // 2026-12-16 (Shaq, round 18): "floating" = the page under the tabs is
+    // scrolled down. Then the tabs are see-through (you can read the page
+    // under them, no blur), with a line along their top, and they slide in
+    // over the text. At the top of the page they sit above it as usual and
+    // the page starts below them. "folded" = the page scrolls inside its own
+    // box (Notebook, Journey), so the tabs' space is given back to the page
+    // while it's scrolled, instead of staying an empty band.
+    const [floating, setFloating] = useState(false);
+    const leaveTimer = useRef<number | undefined>(undefined);
+    const holdingRef = useRef(false);
+    const [height, setHeight] = useState(0);
+    useLayoutEffect(() => {
+        const el = tabsRef.current;
+        if (!el || typeof ResizeObserver === "undefined") return;
+        const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
+        ro.observe(el, { box: "border-box" });
+        return () => ro.disconnect();
+    }, []);
     useEffect(() => {
         if (!inline) return;
         const last = new WeakMap<EventTarget, number>();
@@ -150,12 +176,22 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         // scroll up does (about half a screen).
         // 2026-12-14 (Shaq): measured in time instead: about 2 seconds of
         // scrolling up (scrollReveal.ts, the same rule as the toolbar).
-        const upTimer = makeScrollUpTimer();
+        const upTimer = makeScrollUpTimer(isTouch() ? PHONE_HOLD_MS : undefined);
+        const clearLeave = () => { window.clearTimeout(leaveTimer.current); leaveTimer.current = undefined; };
         const set = (next: boolean) => {
             if (hiddenRef.current === next) return;
             travel = 0;
             upTimer.reset();
+            clearLeave();
             setHidden(next);
+        };
+        // Back over the page: they go away again on their own after a while.
+        const leaveLater = () => {
+            clearLeave();
+            leaveTimer.current = window.setTimeout(function tryLeave() {
+                if (holdingRef.current) { leaveTimer.current = window.setTimeout(tryLeave, 1000); return; }
+                set(true);
+            }, FLOAT_STAY_MS);
         };
         const onScroll = (event: Event) => {
             const target = event.target;
@@ -171,13 +207,17 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
             // 2026-12-12 (Shaq): after the X, scrolling never brings them back
             // on this page (2026-12-15: nor does the pointer at the top edge).
             const heldUp = upTimer.step(step);
+            setFloating(top > 48);
             if (dismissedRef.current) return;
-            if (top <= 4) set(false);
+            if (top <= 4) { set(false); clearLeave(); }
             else if (travel > 24 && top > 48) set(true);
-            else if (heldUp) set(false);
+            else if (heldUp) { set(false); leaveLater(); }
         };
         const onPointerMove = (event: PointerEvent) => {
             if (!hiddenRef.current) return;
+            // 2026-12-16 (Shaq, round 18): only a mouse pointer at the top
+            // edge brings them back. Taps (phones, touch screens) never do.
+            if (event.pointerType !== "mouse") return;
             // 2026-12-15 (Shaq): after the X the tabs are gone from this page;
             // the top edge doesn't bring them back. Another page does.
             if (dismissedRef.current) return;
@@ -189,16 +229,16 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
                 event.clientX >= area.left && event.clientX <= area.right) {
                 setDismissed(false);
                 set(false);
+                leaveLater();
             }
         };
         document.addEventListener("scroll", onScroll, true);
         document.addEventListener("pointermove", onPointerMove);
-        // A tap on the strip at the top of the page works too (phones).
-        document.addEventListener("pointerdown", onPointerMove);
+        // 2026-12-16 (Shaq, round 18): no tap on the top strip any more.
         return () => {
+            clearLeave();
             document.removeEventListener("scroll", onScroll, true);
             document.removeEventListener("pointermove", onPointerMove);
-            document.removeEventListener("pointerdown", onPointerMove);
         };
     }, [inline]);
     // A new page starts with the tabs on show.
@@ -207,7 +247,12 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
         dismissedOnPath = null;
         setHidden(false);
         setDismissedState(false);
+        setFloating(false);
     }, [path]);
+
+    // Away while the page is scrolled: their space folds so the page uses
+    // it. Coming back, they unfold and push the page down a little, slowly.
+    const folded = inline && floating && hidden && !dismissed;
 
     // Business Hub is only "open" on /business itself.
     const isActiveTab = (tab: (typeof tabs)[number]) => tab.path !== undefined &&
@@ -261,8 +306,12 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     return (
         <div
             ref={tabsRef}
-            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}${hidden ? " focus-tabs--hidden" : ""}${dismissed ? " focus-tabs--dismissed" : ""}`}
-            onPointerEnter={inline ? undefined : () => setRevealed(true)}
+            className={`focus-tabs focus-tabs--${variant}${open ? " focus-tabs--open" : ""}${ordered.length > 1 ? " focus-tabs--two-rows" : ""}${hidden ? " focus-tabs--hidden" : ""}${dismissed ? " focus-tabs--dismissed" : ""}${inline && floating ? " focus-tabs--floating" : ""}${inline && folded ? " focus-tabs--folded" : ""}`}
+            style={inline && height ? { ["--tabs-height" as string]: `${height}px` } : undefined}
+            onPointerEnter={inline ? () => { holdingRef.current = true; } : () => setRevealed(true)}
+            onPointerLeave={inline ? () => { holdingRef.current = false; } : undefined}
+            onFocus={inline ? () => { holdingRef.current = true; } : undefined}
+            onBlur={inline ? () => { holdingRef.current = false; } : undefined}
         >
             {ordered.map((row, rowIndex) => {
                 const back = ordered.length > 1 && rowIndex === 0;

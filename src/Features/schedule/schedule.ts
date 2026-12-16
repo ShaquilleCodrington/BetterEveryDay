@@ -70,12 +70,14 @@ export function endTime(s: Schedule): string {
     return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
 }
 
-// "15:30" -> "3:30 pm", "09:00" -> "9 am".
+// "15:30" -> "3:30 PM", "09:00" -> "9:00 AM".
+// 2026-12-16 (Shaq, round 18): always the colon and the minutes, even on
+// the hour, and AM/PM in capitals like the rest of the calendar.
 function clockLabel(hhmm: string): string {
     const [h, m] = hhmm.split(":").map(Number);
-    const suffix = h >= 12 ? "pm" : "am";
+    const suffix = h >= 12 ? "PM" : "AM";
     const h12 = h % 12 === 0 ? 12 : h % 12;
-    return m ? `${h12}:${String(m).padStart(2, "0")} ${suffix}` : `${h12} ${suffix}`;
+    return `${h12}:${String(m || 0).padStart(2, "0")} ${suffix}`;
 }
 
 // A task's time: "3 pm". 2026-12-15 (Shaq): one time, no "to" time

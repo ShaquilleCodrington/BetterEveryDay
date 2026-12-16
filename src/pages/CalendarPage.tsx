@@ -501,6 +501,8 @@ export default function CalendarPage({
             <ul className="calendar-page__payments">
               {selectedReminders.map((reminder) => (
                 <li key={reminder.id} className="calendar-page__payment calendar-page__reminder">
+                  {/* 2026-12-16 (Shaq, round 18): the time first, on one line; the words fill the rest. */}
+                  <span className="calendar-page__when">{alarmLabel(reminder.schedule)}</span>
                   <button
                     type="button"
                     className="calendar-page__reminder-open"
@@ -509,7 +511,6 @@ export default function CalendarPage({
                     🔔 <b>{reminder.title}</b>
                     {reminder.schedule.repeat !== "none" && <span className="calendar-page__repeat"> ↻</span>}
                   </button>
-                  <span>{alarmLabel(reminder.schedule)}</span>
                 </li>
               ))}
             </ul>
@@ -520,13 +521,17 @@ export default function CalendarPage({
             <ul className="calendar-page__payments">
               {selectedMeetings.map((meeting) => (
                 <li key={meeting.id} className="calendar-page__payment calendar-page__meeting">
-                  <span>
+                  {/* 2026-12-16 (Shaq, round 18): "9:00 AM – 10:30 AM"; each time stays whole and
+                      the end time drops to its own line only when there isn't room. */}
+                  <span className="calendar-page__when">
+                    <span>{clockTime(meeting.start)}</span> – <span>{clockTime(meetingEnd(meeting))}</span>
+                  </span>
+                  <span className="calendar-page__what">
                     <b>{meeting.title}</b>
                     {meeting.where && <> · {/^https?:\/\//.test(meeting.where)
                       ? <a href={meeting.where} target="_blank" rel="noreferrer">Join link</a>
                       : meeting.where}</>}
                   </span>
-                  <span>{clockTime(meeting.start)} to {clockTime(meetingEnd(meeting))}</span>
                 </li>
               ))}
             </ul>

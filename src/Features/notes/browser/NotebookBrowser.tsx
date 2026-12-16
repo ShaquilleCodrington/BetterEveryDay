@@ -10,6 +10,7 @@
 import type { NotebookFolder, Notebook, Page } from "../types";
 import { NotebookTabs, PanelLeft } from "lucide-react";
 import { useConfirmDelete } from "../../../Components/ConfirmDialog";
+import { deletePageMessage } from "../../../Components/DeletePageButton";
 import Tooltip from "../../../Components/Tooltip";
 import SortControl from "../../../Components/SortControl";
 import type { SortDirection } from "../../../Components/SortControl";
@@ -268,7 +269,7 @@ const looseNotebooks = sortedNotebooks.filter(
                         <button className="browser-row__x"
                             onClick={() =>
                                 requestDelete(
-                                    `Delete "${notebook.title || "Untitled Notebook"}" and all of its pages? This can't be undone.`,
+                                    `Delete "${notebook.title || "Untitled Notebook"}" and all of its pages? They go to the Trash (Settings > Deleted) for 30 days, where you can put them back.`,
                                     () => onDeleteNotebook(notebook.id)
                                 )
                             }
@@ -368,7 +369,7 @@ const looseNotebooks = sortedNotebooks.filter(
                                                 <button
                                                     onClick={() =>
                                                         requestDelete(
-                                                            `Delete "${page.title || "Untitled Page"}"? This can't be undone.`,
+                                                            deletePageMessage(page.title),
                                                             () => onDeletePage(page.id)
                                                         )
                                                     }

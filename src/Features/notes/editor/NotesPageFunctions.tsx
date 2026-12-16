@@ -28,6 +28,7 @@ import {
     deleteLink,
 } from "../storage/knowledgeStorage";
 import { autoSync } from "../../../Services/Snapshot/syncManager";
+import { putPageInTrash } from "../../../Data/trash";
 import { nodeIdsOnPages } from "../utils/knowledgeRules";
 
 import { loadTasks, saveTasks, TASKS_CHANGED_EVENT } from "../../../Data/taskStorage";
@@ -523,6 +524,10 @@ export function useNotesPageFunctions({
     );
 
     const pageIds = pagesToDelete.map((page) => page.id);
+    // 2026-12-16 (Shaq, round 17): its pages go to the Trash, with the
+    // notebook, so they can come back together.
+    const goneNotebook = notebooks.find((notebook) => notebook.id === notebookId);
+    pagesToDelete.forEach((page) => putPageInTrash(page, blocks, goneNotebook));
 
     const updatedNotebooks = notebooks.filter(
         (notebook) => notebook.id !== notebookId
@@ -686,6 +691,9 @@ export function useNotesPageFunctions({
         pageId: string
     )
     {
+    // 2026-12-16 (Shaq, round 17): a copy goes to the Trash first.
+    const gone = pages.find((page) => page.id === pageId);
+    if (gone) putPageInTrash(gone, blocks);
     const updatedPages = pages.filter(
         (page) => page.id !== pageId
     );

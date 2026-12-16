@@ -60,7 +60,8 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 export function hourLabel(hour: number): string {
     if (hour === -1) return "All day";
     const h = hour % 12 === 0 ? 12 : hour % 12;
-    return `${h} ${hour < 12 ? "AM" : "PM"}`;
+    // 2026-12-16 (Shaq, round 18): "9:00 AM", never "9 AM".
+    return `${h}:00 ${hour < 12 ? "AM" : "PM"}`;
 }
 
 const hourOf = (hhmm: string) => Number((hhmm || "0").split(":")[0]) || 0;
