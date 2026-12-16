@@ -6,7 +6,7 @@
 
 BetterEveryDay is a free, open-source productivity ecosystem designed to help students and young professionals organize their work, track their progress, pursue their goals, and keep everything moving forward.
 
-Built around the idea that becoming better shouldn't feel like another responsibility to manage, BetterEveryDay brings together the tools, structure, and visibility needed to turn intentions into action—and action into meaningful progress.
+Built around the idea that becoming better shouldn't feel like another responsibility to manage, BetterEveryDay brings together the tools, structure, and visibility needed to turn intentions into action, then that action into meaningful progress.
 
 - [BetterEveryDay Website](https://bettereveryday.study/)
 - [Latest Release](https://github.com/ShaquilleCodrington/BetterEveryDay/releases)
