@@ -160,6 +160,21 @@ const [toolsCollapsed, toggleTools] = useStoredFlag("layout.notebookToolsCollaps
 const editorResized =
     showPreview && !isMobile && editorWidth.size !== null;
 
+// 2026-12-16 (Shaq): the preview and the side panels never squeeze each
+// other: opening the preview folds the panel away (desktop), closing it
+// brings the panel back the way it was.
+const panelBeforePreview = useRef<boolean | null>(null);
+useEffect(() => {
+    if (isMobile) return;
+    if (showPreview && panelBeforePreview.current === null) {
+        panelBeforePreview.current = notebookBrowserCollapsed;
+        setNotebookBrowserCollapsed(true);
+    } else if (!showPreview && panelBeforePreview.current !== null) {
+        setNotebookBrowserCollapsed(panelBeforePreview.current);
+        panelBeforePreview.current = null;
+    }
+}, [showPreview, isMobile]);
+
 
     return (
         // 2026-12-04: the page area fills everything under the toolbar

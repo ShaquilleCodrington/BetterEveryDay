@@ -86,16 +86,18 @@
   --text-h3:          hsl(var(--light-ink) / 0.92);
   --text-logo:        hsl(var(--light-ink) / 0.85);
 
-  --border-panel:     hsl(var(--light-ink) / 0.30);
-  --border-panel-hover: hsl(var(--light-ink) / 0.45);
-  --border-sidebar:   hsl(var(--light-ink) / 0.22);
-  --border-toolbar:   hsl(var(--light-ink) / 0.22);
-  --border-input:     hsl(var(--light-ink) / 0.34);
-  --border-input-focus: hsl(var(--light-ink) / 0.50);
-  --border-btn:       hsl(var(--light-ink) / 0.38);
-  --border-btn-hover: hsl(var(--light-ink) / 0.55);
-  --border-btn-primary: hsl(var(--light-ink) / 0.45);
-  --border-hr:        hsl(var(--light-ink) / 0.22);
+  /* 2026-12-16 (Shaq): outlines about 1.5x darker so panels, boxes and
+     buttons stand out from the light page. */
+  --border-panel:     hsl(var(--light-ink) / 0.45);
+  --border-panel-hover: hsl(var(--light-ink) / 0.65);
+  --border-sidebar:   hsl(var(--light-ink) / 0.33);
+  --border-toolbar:   hsl(var(--light-ink) / 0.33);
+  --border-input:     hsl(var(--light-ink) / 0.50);
+  --border-input-focus: hsl(var(--light-ink) / 0.70);
+  --border-btn:       hsl(var(--light-ink) / 0.55);
+  --border-btn-hover: hsl(var(--light-ink) / 0.78);
+  --border-btn-primary: hsl(var(--light-ink) / 0.65);
+  --border-hr:        hsl(var(--light-ink) / 0.33);
 
   --accent-glow-btn:       hsl(var(--light-ink) / 0.04);
   --accent-glow-btn-hover: hsl(var(--light-ink) / 0.10);
@@ -893,7 +895,7 @@
   border: 1px solid color-mix(in srgb, var(--business-color, #b48cff) 40%, transparent);
 }
 .teams-header__text { flex: 1; min-width: 0; }
-.teams-header__text h1 { margin: 0; font-size: 1.6rem; }
+.teams-header__text h1 { margin: 0; font-size: var(--font-size-h1); } /* 2026-12-16: same as every page title */
 .teams-header__text p { margin: 2px 0 0; }
 .teams-header__badge {
   flex: none;
@@ -979,14 +981,29 @@
 .space-grow__ask p { margin: 0; }
 
 /* ════ Shared pages and tasks (Teams page, 2026-12-12) ══════════════════ */
+/* 2026-12-16 (Shaq): Create new / Choose one I have, and the new kinds. */
+.shared-mode { display: flex; gap: 8px; margin: 6px 0 8px; flex-wrap: wrap; }
+.shared-form__title { flex: 2 1 200px; min-width: 0; }
+.shared-form__when { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.shared-form__hint { margin: -6px 0 12px; font-size: var(--font-size-xs); }
+.shared-reminder p { margin: 2px 0; }
+.shared-reminder button { margin-top: 6px; }
+.shared-book { display: flex; flex-direction: column; gap: 6px; }
+.shared-book__notebook { display: flex; align-items: center; gap: 6px; font-size: var(--font-size-h3); margin: 8px 0 2px; }
+.shared-book__page { border: 1px solid var(--border-panel); border-radius: 8px; padding: 6px 10px; }
+.shared-book__page summary { cursor: pointer; font-weight: 600; }
 .shared-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0 14px; }
 .shared-form select { width: auto; flex: 1 1 140px; }
+/* 2026-12-16 (Shaq): a long page name made "Choose" spill past the panel. */
+.shared-form select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .shared-item { border: 1px solid var(--border-panel); border-radius: 10px; padding: 12px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); }
 .shared-item__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .shared-item__head strong { font-size: 15px; color: var(--text-heading); }
 .shared-badge { font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-panel); color: var(--text-label); }
 .shared-badge--task { border-color: rgba(0, 113, 227, 0.45); }
 .shared-badge--page { border-color: rgba(52, 168, 83, 0.55); }
+.shared-badge--reminder { border-color: rgba(230, 150, 30, 0.6); }
+.shared-badge--notebook, .shared-badge--folder { border-color: rgba(121, 92, 255, 0.55); }
 .shared-task { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .shared-task select { width: auto; }
 .shared-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-base); text-transform: none; letter-spacing: normal; margin: 0; }
@@ -1041,9 +1058,21 @@
 .comment__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .comment__actions button { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; }
 .comment__confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-base); }
+/* 2026-12-16 (Shaq): past meetings, and who came. */
+.meeting-past__title { font-size: var(--font-size-h3); margin: 14px 0 6px; }
+.meeting-attended { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+.meeting-attended__person { display: inline-flex; align-items: center; gap: 6px; font-size: var(--font-size-sm); }
+/* 2026-12-16 (Shaq): the panel's form styles (capital labels, full-width
+   boxes) were stretching the tick box and spelling names in capitals. */
+.meeting-attended .meeting-attended__person { flex-direction: row; width: auto; text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--text-primary, inherit); overflow-wrap: anywhere; }
+.meeting-attended .meeting-attended__person input[type="checkbox"] { width: 16px; height: 16px; min-width: 0; padding: 0; margin: 0; flex: none; border-radius: 3px; }
+
 .comment-composer { display: flex; flex-direction: column; gap: 6px; }
-.comment-composer textarea { width: 100%; resize: vertical; font: inherit; }
+.comment-composer textarea { width: 100%; resize: vertical; font: inherit; min-height: 96px; }
+/* 2026-12-16 (Shaq): the "Bigger box" button. */
+.comment-composer--big textarea { min-height: 260px; }
 .comment-composer__actions { display: flex; justify-content: flex-end; gap: 6px; }
+.comment-composer__size { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
 .shared-item__comments-toggle { align-self: flex-start; font-size: 12px; padding: 4px 10px; }
 
 /* 2026-12-14 (Shaq): your own budget, kept apart from the business's.

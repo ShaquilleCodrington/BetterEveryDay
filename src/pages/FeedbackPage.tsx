@@ -107,7 +107,8 @@ export default function FeedbackPage({
                 >
                     <h1
                         style={{
-                            fontSize: "clamp(1.5rem, 5vw, 2.5rem)",
+                            // 2026-12-16 (Shaq): the same title size as every other page.
+                            fontSize: "var(--font-size-h1)",
                             fontWeight: "bold",
                             lineHeight: 1.2,
                             marginTop: 0,

@@ -182,6 +182,9 @@ export interface Meeting {
     // 2026-12-11: shown on the group's public page as an upcoming meeting
     // (title, day and time only; where it is shows after joining).
     onPublicPage?: boolean;
+    // 2026-12-16 (Shaq): who came, as Employee ids. Ticked after the
+    // meeting by whoever can change it. Missing = not marked yet.
+    attended?: string[];
 }
 
 // One dated money item for the calendar: a pay date, a bill or an invoice.

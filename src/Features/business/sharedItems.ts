@@ -18,8 +18,11 @@ import { auth, database } from "../../Services/firebase/config";
 import type { Task } from "../../Data/tasks";
 import type { ChecklistItem } from "../../Components/Checklist";
 import type { Block, Page } from "../notes/types";
+import type { SharedBook, SharedReminder } from "./sharedBooks";
 
 export type SharedAccess = "view" | "edit";
+export type SharedKind = "task" | "page" | "reminder" | "notebook" | "folder";
+export const SHARED_KIND_LABEL: Record<SharedKind, string> = { task: "Task", page: "Page", reminder: "Reminder", notebook: "Notebook", folder: "Folder" };
 
 export type SharedTask = { status: string; dueDate: string; priority: string; notes: string; checklist: ChecklistItem[] };
 // 2026-12-14 (Shaq): each block carries who made it (by) and, once someone
@@ -30,8 +33,9 @@ export type SharedPage = { blocks: SharedPageBlock[] };
 
 export interface SharedItem {
     id: string;
-    kind: "task" | "page";
-    sourceId: string;      // the task or page id in the owner's own data
+    // 2026-12-16 (Shaq): also reminders, whole notebooks and folders.
+    kind: SharedKind;
+    sourceId: string;      // the task, page, reminder, notebook or folder id in the owner's own data
     ownerUid: string;
     ownerName: string;
     teamId: string;        // "" = everyone in the space
@@ -39,6 +43,9 @@ export interface SharedItem {
     title: string;
     task: SharedTask | null;
     page: SharedPage | null;
+    // 2026-12-16: a reminder's words and time; a notebook's or folder's pages.
+    reminder?: SharedReminder | null;
+    book?: SharedBook | null;
     updatedAt: string;
     updatedBy: string;
     // 2026-12-13 (Shaq): the name under each change, Git-style ownership.
@@ -110,7 +117,7 @@ export function unshareItem(businessId: string, id: string): Promise<void> {
 }
 
 // Content changes, by the owner or by someone with edit access.
-export function updateSharedContent(businessId: string, id: string, patch: { task?: SharedTask; page?: SharedPage; title?: string }, myName = ""): Promise<void> {
+export function updateSharedContent(businessId: string, id: string, patch: { task?: SharedTask; page?: SharedPage; title?: string; reminder?: SharedReminder; book?: SharedBook }, myName = ""): Promise<void> {
     const uid = auth.currentUser?.uid ?? "";
     return updateDoc(doc(sharedCol(businessId), id), { ...patch, updatedAt: new Date().toISOString(), updatedBy: uid, updatedByName: myName });
 }

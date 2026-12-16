@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 // 2026-12-04: task cards open the right-click format menu themselves.
 import { createPortal } from "react-dom";
 import FormatMenu from "../Features/notes/editor/FormatMenu";
@@ -20,6 +20,15 @@ export interface ChecklistItem
     // 2026-12-04: formatted parts of this item's text (checklist
     // blocks). Missing = none; task card checklists never have any.
     spans?: FormatSpan[];
+    // 2026-12-16 (Shaq): the first line can be the checklist's title:
+    // bold, a bit bigger, no tick box, and a progress bar beside it.
+    heading?: boolean;
+}
+
+// 2026-12-16 (Shaq): how much of a checklist is ticked, title line left out.
+export function checklistProgress(items: ChecklistItem[]): { done: number; total: number } {
+    const counted = items.filter((item) => !item.heading && item.text.trim() !== "");
+    return { done: counted.filter((item) => item.checked).length, total: counted.length };
 }
 
 
@@ -43,6 +52,15 @@ interface CheckListProps
     // 2026-12-04: right-click opens the format menu for the item here
     // (task cards). Checklist blocks leave it to the page's menu.
     ownFormatMenu?: boolean;
+    // 2026-12-16 (Shaq): the BetterEveryDay guide in Help. The real
+    // checklist, tickable, with the words shown (links work) instead of
+    // typed into.
+    renderText?: (item: ChecklistItem) => ReactNode;
+    // 2026-12-16 (Shaq): a NEW checklist starts with a title line above
+    // the first item: grey "Title" until typed in, bold, no tick box, and
+    // the progress bar on its right (checklist blocks). Task cards leave
+    // this off; their progress sits at the top of the card.
+    titleLine?: boolean;
 }
 
 
@@ -55,6 +73,8 @@ export default function CheckList(
     rich = false,
     blockFormat,
     ownFormatMenu = false,
+    renderText,
+    titleLine = false,
 
 }: CheckListProps)
 {
@@ -130,7 +150,9 @@ export default function CheckList(
             checked: false,
         };
 
-        onItemsChange([seedItem]);
+        onItemsChange(titleLine
+            ? [{ id: crypto.randomUUID(), text: "", checked: false, heading: true }, seedItem]
+            : [seedItem]);
 
     }, [items]);
 
@@ -450,6 +472,10 @@ export default function CheckList(
     }
     
 
+    const isTitle = (item: ChecklistItem, _index: number) => !!item.heading;
+    const progress = checklistProgress(items);
+    const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+
     // ==================================================
     // Render
     // ==================================================
@@ -462,17 +488,18 @@ export default function CheckList(
                 gap: "4px",
             }}
         >
-            {items.map((item) =>
+            {items.map((item, index) =>
             (
                 <div
                     key={item.id}
+                    className={`checklist-row${isTitle(item, index) ? " checklist-row--title" : ""}`}
                     style={{
                         display: "flex",
                         alignItems: "flex-start",
                         gap: 8,
                     }}
                 >
-                    <button
+                    {!isTitle(item, index) && <button
                         onClick={() =>
                             handleToggleChecked(item.id)
                         }
@@ -482,7 +509,8 @@ export default function CheckList(
                             marginTop: "4px",
                             padding: 0,
                             borderRadius: "4px",
-                            border: "1px solid rgba(255,255,255,0.35)",
+                            // 2026-12-16: was white, which vanished in light mode.
+                            border: "1px solid var(--border-input)",
                             background:
                                 item.checked
                                     ? "rgba(120, 220, 150, 0.85)"
@@ -490,15 +518,19 @@ export default function CheckList(
                             cursor: "pointer",
                             flexShrink: 0,
                         }}
-                    />
+                    />}
 
                     {/* 2026-12-04: checklist blocks: the rich-text editor.
                         Enter splits the item at the cursor, Shift + Enter
                         leaves the checklist, Backspace in an empty item
                         removes it (as the text box did). */}
-                    {rich ? (
+                    {renderText ? (
+                        <span style={{ flex: 1, minWidth: 0, lineHeight: 1.5, marginTop: "1px", textDecoration: item.checked && !isTitle(item, index) ? "line-through" : "none", opacity: item.checked && !isTitle(item, index) ? 0.6 : 1 }}>
+                            {renderText(item)}
+                        </span>
+                    ) : rich ? (
                         <div
-                            className={item.checked ? "rich-text--checked" : undefined}
+                            className={item.checked && !isTitle(item, index) ? "rich-text--checked" : undefined}
                             style={{ flex: 1, minWidth: 0 }}
                             onContextMenu={ownFormatMenu
                                 ? (event) => openFormatMenu(event, item)
@@ -508,7 +540,7 @@ export default function CheckList(
                                 text={item.text}
                                 spans={item.spans}
                                 blockFormat={blockFormat}
-                                placeholder="Type here..."
+                                placeholder={item.heading ? "Title" : "Type here..."}
                                 itemId={item.id}
                                 onChange={(text) => handleTextChange(item.id, text)}
                                 onFormatSpans={(spans) => handleItemSpans(item.id, spans)}
@@ -542,7 +574,7 @@ export default function CheckList(
                             onKeyDown={(event) =>
                                 handleKeyDown(event, item)
                             }
-                            placeholder="Type here..."
+                            placeholder={item.heading ? "Title" : "Type here..."}
                             rows={1}
                             style={{
                                 width: "100%",
@@ -557,15 +589,23 @@ export default function CheckList(
                                 color: "inherit",
                                 fontFamily: "inherit",
                                 textDecoration:
-                                    item.checked
+                                    item.checked && !isTitle(item, index)
                                         ? "line-through"
                                         : "none",
                                 opacity:
-                                    item.checked
+                                    item.checked && !isTitle(item, index)
                                         ? 0.6
                                         : 1,
                             }}
                         />
+                    )}
+
+                    {/* 2026-12-16 (Shaq): the title's progress bar. */}
+                    {isTitle(item, index) && (
+                        <span className="checklist-progress" title={`${progress.done} of ${progress.total} done`}>
+                            <span className="checklist-progress__bar"><span style={{ width: `${percent}%` }} /></span>
+                            <span className="checklist-progress__count">{progress.done}/{progress.total}</span>
+                        </span>
                     )}
                 </div>
             ))}

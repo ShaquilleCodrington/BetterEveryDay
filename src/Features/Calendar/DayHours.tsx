@@ -12,6 +12,7 @@
 //   Words / Checklist  a block on that hour (Data/dayBlocks.ts)
 //   Reminder           a reminder at that time (Data/reminders.ts)
 //   Task               a new task with that time
+//   Meeting            a meeting at that time (Business, 2026-12-15)
 // Tasks, reminders and meetings that already have a time sit in their
 // hour; click one to open it.
 // ======================================================
@@ -48,6 +49,8 @@ type Props = {
     onOpenReminder: (reminder: Reminder) => void;
     onNewReminder: (hour: number) => void;
     onNewTask: (hour: number) => void;
+    // 2026-12-15 (Shaq): a meeting at that hour (Business, when there's one).
+    onNewMeeting?: (hour: number) => void;
     // The Calendar's business and My budget colours (the view sits outside it).
     style?: CSSProperties;
 };
@@ -74,6 +77,7 @@ export default function DayHours({
     onOpenReminder,
     onNewReminder,
     onNewTask,
+    onNewMeeting,
     style,
 }: Props) {
     const blocks = useDayBlocks().filter((block) => block.day === day);
@@ -172,6 +176,7 @@ export default function DayHours({
                                 />
                             ) : (
                                 <CheckList
+                                    titleLine
                                     items={block.items}
                                     focused={fresh === block.id}
                                     onItemsChange={(items) => upsertDayBlock({ ...block, items })}
@@ -195,6 +200,7 @@ export default function DayHours({
                             <button type="button" onClick={() => addBlock(hour, "checklist")}>Checklist</button>
                             <button type="button" onClick={() => { setAdding(null); onNewReminder(hour); }}>Reminder</button>
                             <button type="button" onClick={() => { setAdding(null); onNewTask(hour); }}>Task</button>
+                            {onNewMeeting && <button type="button" onClick={() => { setAdding(null); onNewMeeting(hour); }}>Meeting</button>}
                         </div>
                     )}
                 </div>
@@ -219,7 +225,9 @@ export default function DayHours({
                     </button>
                     <button type="button" className="day-hours__close" onClick={onClose}>Back to the month</button>
                 </header>
-                <p className="day-hours__hint">Click an hour to add words, a checklist, a reminder or a task there.</p>
+                <p className="day-hours__hint">
+                    Click an hour to add words, a checklist, a reminder{onNewMeeting ? ", a task or a meeting" : " or a task"} there.
+                </p>
                 <div className="day-hours__list" ref={listRef}>
                     {renderRow(-1)}
                     {HOURS.map((hour) => renderRow(hour))}

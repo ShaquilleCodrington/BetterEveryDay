@@ -1,0 +1,387 @@
+// ======================================================
+// ThumbButton.tsx
+// ------------------------------------------------------
+// 2026-12-16 (Shaq): a small round button that floats over every page,
+// bottom right to start, like Apple's AssistiveTouch: a companion for
+// your thumb on a phone and your mouse on a computer.
+//   Click / tap            back to the top of the page (always)
+//   Hover, right-click     three shortcuts in a ring around it
+//   Long press (phone)     the same ring, with the screen dimmed behind it
+//   Drag                   move it anywhere; it stays there
+// The three shortcuts are yours to pick in Settings > General (the small
+// gear in the ring goes there): bring back the toolbar, open the sidebar,
+// find on this page, back, dark/light, the timer, or a page.
+// While you type it gets out of the way: hidden on phones (the keyboard
+// is up), faded on computers until you point at it.
+// ======================================================
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { ArrowLeft, ArrowUp, Moon, PanelLeft, PanelTop, Search, SearchCode, Settings, Sun, Timer, X } from "lucide-react";
+import { QUICK_FIND_EVENT } from "./QuickFind";
+import { pagesForMode, useTheme, useWorkspaceMode, type ModePage } from "../Data/workspaceMode";
+import { openTimer } from "./Timer/openTimer";
+import { GENERAL_SETTINGS_KEYS } from "../Data/generalSettings";
+
+// ── What's saved ─────────────────────────────────────────────────────────
+const KEY = "bettereveryday:thumbButton";
+export const THUMB_CHANGED = "bettereveryday:thumbButtonChange";
+export const OPEN_SIDEBAR_EVENT = "bettereveryday:openSidebar";
+export const SHOW_TOOLBAR_EVENT = "bettereveryday:showToolbar";
+
+type ThumbSettings = {
+    on: boolean;
+    presets: [string, string, string];
+    right: number;   // px from the right edge
+    bottom: number;  // px from the bottom edge
+};
+const DEFAULTS: ThumbSettings = { on: true, presets: ["toolbar", "sidebar", "find"], right: 20, bottom: 24 };
+
+export function loadThumb(): ThumbSettings {
+    try {
+        const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<ThumbSettings>;
+        return { ...DEFAULTS, ...saved, presets: (saved.presets?.length === 3 ? saved.presets : DEFAULTS.presets) as ThumbSettings["presets"] };
+    } catch {
+        return DEFAULTS;
+    }
+}
+export function saveThumb(next: ThumbSettings) {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    window.dispatchEvent(new Event(THUMB_CHANGED));
+}
+function useThumbSettings() {
+    const [settings, setSettings] = useState(loadThumb);
+    useEffect(() => {
+        const reload = () => setSettings(loadThumb());
+        window.addEventListener(THUMB_CHANGED, reload);
+        window.addEventListener("storage", reload);
+        return () => { window.removeEventListener(THUMB_CHANGED, reload); window.removeEventListener("storage", reload); };
+    }, []);
+    return settings;
+}
+
+// ── The shortcuts it can hold ────────────────────────────────────────────
+type Choice = { id: string; label: string; icon: ReactNode };
+const ICON = 16;
+
+// Every page in either mode, once (Calendar is in both).
+function allPages(): ModePage[] {
+    const seen = new Set<string>();
+    return [...pagesForMode("personal"), ...pagesForMode("business")]
+        .filter((page) => page.path && !seen.has(page.id) && seen.add(page.id));
+}
+
+export function thumbChoices(): Choice[] {
+    return [
+        { id: "toolbar", label: "Bring back the toolbar", icon: <PanelTop size={ICON} aria-hidden="true" /> },
+        { id: "sidebar", label: "Open the sidebar", icon: <PanelLeft size={ICON} aria-hidden="true" /> },
+        { id: "find", label: "Find on this page", icon: <Search size={ICON} aria-hidden="true" /> },
+        // 2026-12-16 (Shaq): Ctrl+K quick find, from the round button too.
+        { id: "quick", label: "Quick find (everything)", icon: <SearchCode size={ICON} aria-hidden="true" /> },
+        { id: "back", label: "Back", icon: <ArrowLeft size={ICON} aria-hidden="true" /> },
+        { id: "theme", label: "Dark or light", icon: <Moon size={ICON} aria-hidden="true" /> },
+        { id: "timer", label: "Timer", icon: <Timer size={ICON} aria-hidden="true" /> },
+        ...allPages().map((page) => {
+            const Icon = page.icon;
+            return { id: `page:${page.id}`, label: `Go to ${page.label}`, icon: <Icon size={ICON} aria-hidden="true" /> };
+        }),
+    ];
+}
+
+// ── Typing: get out of the way ───────────────────────────────────────────
+function isTypingTarget(el: Element | null): boolean {
+    if (!el || !(el instanceof HTMLElement)) return false;
+    if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+    if (el.tagName !== "INPUT") return false;
+    return ["text", "search", "email", "number", "tel", "url", "password", ""].includes((el as HTMLInputElement).type);
+}
+function useTyping() {
+    const [typing, setTyping] = useState(() => isTypingTarget(document.activeElement));
+    useEffect(() => {
+        const check = () => window.setTimeout(() => setTyping(isTypingTarget(document.activeElement)), 0);
+        document.addEventListener("focusin", check);
+        document.addEventListener("focusout", check);
+        return () => { document.removeEventListener("focusin", check); document.removeEventListener("focusout", check); };
+    }, []);
+    return typing;
+}
+
+// ── Back to the top: whatever is scrolled on this page ───────────────────
+function scrollEverythingUp() {
+    const smooth = localStorage.getItem(GENERAL_SETTINGS_KEYS.smoothScroll) !== "false";
+    const scrolled: Element[] = [];
+    if (document.scrollingElement && document.scrollingElement.scrollTop > 0) scrolled.push(document.scrollingElement);
+    document.querySelectorAll(".main-content, .main-content *").forEach((el) => {
+        if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight + 20) scrolled.push(el);
+    });
+    scrolled.forEach((el) => el.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }));
+}
+
+// ── Find on this page ────────────────────────────────────────────────────
+// The browser's own find (Ctrl+F) can't be opened from a page, so this is
+// a small find bar of our own that uses the browser's search to jump to
+// each match.
+function FindBar({ onClose }: { onClose: () => void }) {
+    const [text, setText] = useState("");
+    const [missing, setMissing] = useState(false);
+    const find = (backwards: boolean) => {
+        if (!text) return;
+        const browserFind = (window as unknown as { find?: (s: string, c: boolean, b: boolean, wrap: boolean) => boolean }).find;
+        const found = browserFind ? browserFind.call(window, text, false, backwards, true) : false;
+        setMissing(!found);
+    };
+    return createPortal(
+        <div className="thumb-find" role="search">
+            <Search size={15} aria-hidden="true" />
+            <input
+                autoFocus
+                aria-label="Find on this page"
+                placeholder="Find on this page"
+                value={text}
+                onChange={(e) => { setText(e.target.value); setMissing(false); }}
+                onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); find(e.shiftKey); e.currentTarget.focus(); }
+                    if (e.key === "Escape") onClose();
+                }}
+            />
+            {missing && <span className="thumb-find__none">Not found</span>}
+            <button type="button" onClick={() => find(true)} aria-label="Previous match">↑</button>
+            <button type="button" onClick={() => find(false)} aria-label="Next match">↓</button>
+            <button type="button" onClick={onClose} aria-label="Close find"><X size={14} aria-hidden="true" /></button>
+        </div>,
+        document.body,
+    );
+}
+
+// ── The button ───────────────────────────────────────────────────────────
+const SIZE = 48;
+const STEP = 44;          // px between the shortcuts
+const LONG_PRESS = 450;   // ms
+const HOVER_OPEN = 350;   // ms
+
+export default function ThumbButton() {
+    const settings = useThumbSettings();
+    const navigate = useNavigate();
+    const [mode] = useWorkspaceMode();
+    const [theme, setTheme] = useTheme();
+    const typing = useTyping();
+    const touchOnly = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+
+    // Where it sits (px from the right and bottom), kept on screen.
+    const [spot, setSpot] = useState({ right: settings.right, bottom: settings.bottom });
+    useEffect(() => setSpot({ right: settings.right, bottom: settings.bottom }), [settings.right, settings.bottom]);
+    const [, setViewport] = useState(0);
+    useEffect(() => {
+        const onResize = () => setViewport((n) => n + 1);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, []);
+    const right = Math.min(Math.max(4, spot.right), window.innerWidth - SIZE - 4);
+    const bottom = Math.min(Math.max(4, spot.bottom), window.innerHeight - SIZE - 4);
+
+    // The ring: closed, open by hover (no dimming) or by press (dimmed).
+    const [ring, setRing] = useState<null | "hover" | "press">(null);
+    const [finding, setFinding] = useState(false);
+    const hoverTimer = useRef<number | undefined>(undefined);
+    const closeTimer = useRef<number | undefined>(undefined);
+    const press = useRef<{ x: number; y: number; right: number; bottom: number; dragging: boolean; longDone: boolean; timer?: number } | null>(null);
+
+    const keepOpen = () => window.clearTimeout(closeTimer.current);
+    const closeSoon = () => {
+        window.clearTimeout(hoverTimer.current);
+        window.clearTimeout(closeTimer.current);
+        closeTimer.current = window.setTimeout(() => setRing((r) => (r === "hover" ? null : r)), 320);
+    };
+    useEffect(() => () => { window.clearTimeout(hoverTimer.current); window.clearTimeout(closeTimer.current); }, []);
+    useEffect(() => {
+        if (!ring) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setRing(null); };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [ring]);
+
+    const run = useCallback((id: string) => {
+        setRing(null);
+        if (id === "toolbar") window.dispatchEvent(new Event(SHOW_TOOLBAR_EVENT));
+        else if (id === "settings") navigate("/settings/general#thumb-button");
+        else if (id === "sidebar") window.dispatchEvent(new Event(OPEN_SIDEBAR_EVENT));
+        else if (id === "find") setFinding(true);
+        else if (id === "quick") window.dispatchEvent(new Event(QUICK_FIND_EVENT));
+        else if (id === "back") navigate(-1);
+        else if (id === "theme") setTheme(theme === "dark" ? "light" : "dark");
+        else if (id === "timer") openTimer();
+        else if (id.startsWith("page:")) {
+            const page = allPages().find((p) => `page:${p.id}` === id);
+            if (page?.path) navigate(page.path);
+        }
+    }, [navigate, setTheme, theme]);
+
+    if (!settings.on) return finding ? <FindBar onClose={() => setFinding(false)} /> : null;
+
+    // 2026-12-16: the shortcuts fan out from the button in a gentle curve,
+    // up when it's in the lower half of the screen and down in the upper
+    // half, on the side of the screen it's on, so they never cover each
+    // other or go off screen (a plain circle did, in the corners).
+    const cx = window.innerWidth - right - SIZE / 2;
+    const cy = window.innerHeight - bottom - SIZE / 2;
+    const goUp = cy > window.innerHeight / 2;
+    const onRight = cx > window.innerWidth / 2;
+    const choices = thumbChoices();
+    const picked = settings.presets.map((id) => {
+        const found = choices.find((c) => c.id === id) ?? choices[0];
+        if (found.id === "theme") {
+            return { ...found, icon: theme === "dark" ? <Sun size={ICON} aria-hidden="true" /> : <Moon size={ICON} aria-hidden="true" />, label: theme === "dark" ? "Light mode" : "Dark mode", small: false };
+        }
+        if (found.id.startsWith("page:")) {
+            return { ...found, label: pagesForMode(mode).find((p) => `page:${p.id}` === found.id)?.label ?? found.label.replace(/^Go to /, ""), small: false };
+        }
+        return { ...found, small: false };
+    });
+    // A small gear with them goes to Settings > General to change the three,
+    // so the ring itself stays simple.
+    picked.push({ id: "settings", label: "Change these", icon: <Settings size={14} aria-hidden="true" />, small: true });
+    const shortcuts = picked.map((choice, i) => {
+        const middle = cy + (goUp ? -1 : 1) * (SIZE / 2 + 30 + i * STEP);
+        const top = Math.min(Math.max(6, middle - 17), window.innerHeight - 40);
+        const curve = 8 + i * i * 7; // each one a little further in
+        const edge = onRight ? window.innerWidth - (cx + SIZE / 2) + curve : cx - SIZE / 2 + curve;
+        return { ...choice, place: onRight ? { right: edge, top } : { left: edge, top } };
+    });
+
+    const hidden = typing && touchOnly && !ring;
+
+    return (
+        <>
+            {ring === "press" && createPortal(
+                <div className="thumb-dim" onPointerDown={(e) => { e.preventDefault(); setRing(null); }} aria-hidden="true" />,
+                document.body,
+            )}
+            {ring && createPortal(
+                <div className="thumb-ring" role="menu" aria-label="Shortcuts">
+                    {shortcuts.map((s, i) => (
+                        <button
+                            key={`${s.id}-${i}`}
+                            type="button"
+                            role="menuitem"
+                            className={`thumb-ring__item${s.small ? " thumb-ring__item--small" : ""}`}
+                            aria-label={s.label}
+                            title={s.small ? s.label : undefined}
+                            style={{ ...s.place, animationDelay: `${i * 30}ms`, transformOrigin: onRight ? "right center" : "left center" }}
+                            onPointerEnter={(e) => { if (e.pointerType === "mouse") keepOpen(); }}
+                            onPointerLeave={(e) => { if (e.pointerType === "mouse") closeSoon(); }}
+                            onClick={() => run(s.id)}
+                        >
+                            {s.icon}
+                            {!s.small && <span>{s.label}</span>}
+                        </button>
+                    ))}
+                </div>,
+                document.body,
+            )}
+            {finding && <FindBar onClose={() => setFinding(false)} />}
+            <button
+                type="button"
+                className={`thumb-button${typing ? " thumb-button--typing" : ""}${ring ? " thumb-button--open" : ""}${press.current?.dragging ? " thumb-button--dragging" : ""}`}
+                style={{ right, bottom, display: hidden ? "none" : undefined }}
+                aria-label="Back to the top (hold, hover or right-click for shortcuts)"
+                aria-haspopup="menu"
+                aria-expanded={!!ring}
+                onContextMenu={(e) => { e.preventDefault(); setRing("hover"); }}
+                onPointerEnter={(e) => {
+                    if (e.pointerType !== "mouse") return;
+                    keepOpen();
+                    window.clearTimeout(hoverTimer.current);
+                    hoverTimer.current = window.setTimeout(() => { if (!press.current?.dragging) setRing("hover"); }, HOVER_OPEN);
+                }}
+                onPointerLeave={(e) => { if (e.pointerType === "mouse") closeSoon(); }}
+                onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    press.current = { x: e.clientX, y: e.clientY, right, bottom, dragging: false, longDone: false };
+                    if (e.pointerType !== "mouse") {
+                        press.current.timer = window.setTimeout(() => {
+                            if (press.current && !press.current.dragging) {
+                                press.current.longDone = true;
+                                navigator.vibrate?.(10);
+                                setRing("press");
+                            }
+                        }, LONG_PRESS);
+                    }
+                }}
+                onPointerMove={(e) => {
+                    const p = press.current;
+                    if (!p) return;
+                    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+                    if (!p.dragging && Math.hypot(dx, dy) > (e.pointerType === "mouse" ? 5 : 9) && !p.longDone) {
+                        p.dragging = true;
+                        window.clearTimeout(p.timer);
+                        window.clearTimeout(hoverTimer.current);
+                        setRing(null);
+                    }
+                    if (p.dragging) setSpot({ right: p.right - dx, bottom: p.bottom - dy });
+                }}
+                onPointerUp={() => {
+                    const p = press.current;
+                    press.current = null;
+                    if (!p) return;
+                    window.clearTimeout(p.timer);
+                    if (p.dragging) {
+                        saveThumb({ ...loadThumb(), right, bottom });
+                        return;
+                    }
+                    if (p.longDone) return; // the ring is open; pick from it
+                    setRing(null);
+                    scrollEverythingUp();
+                }}
+                onPointerCancel={() => { if (press.current) window.clearTimeout(press.current.timer); press.current = null; }}
+                onKeyDown={(e) => {
+                    // Keyboard: Enter goes to the top, the menu key or Shift+F10 opens the ring.
+                    if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { e.preventDefault(); setRing("hover"); }
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scrollEverythingUp(); }
+                }}
+            >
+                <ArrowUp size={20} aria-hidden="true" />
+            </button>
+        </>
+    );
+}
+
+// ── Settings > General ───────────────────────────────────────────────────
+export function ThumbButtonSettings() {
+    const settings = useThumbSettings();
+    const choices = thumbChoices();
+    const set = (patch: Partial<ThumbSettings>) => saveThumb({ ...settings, ...patch });
+    return (
+        <div id="thumb-button" className="glass-panel thumb-settings" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>
+            <h2>Thumb button</h2>
+            <hr />
+            <label className="thumb-settings__row">
+                <input type="checkbox" checked={settings.on} onChange={(e) => set({ on: e.target.checked })} />
+                Show the round button that takes you back to the top
+            </label>
+            <p className="thumb-settings__help">
+                Click it to go back to the top. Hover or right-click it on a computer, or hold it on a phone,
+                for three shortcuts. Drag it to move it.
+            </p>
+            {(["First", "Second", "Third"] as const).map((name, i) => (
+                <label key={name} className="thumb-settings__pick">
+                    {name} shortcut
+                    <select
+                        value={settings.presets[i]}
+                        onChange={(e) => {
+                            const presets = [...settings.presets] as ThumbSettings["presets"];
+                            presets[i] = e.target.value;
+                            set({ presets });
+                        }}
+                    >
+                        {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                </label>
+            ))}
+            <button type="button" onClick={() => set({ right: DEFAULTS.right, bottom: DEFAULTS.bottom })}>
+                Put it back in the corner
+            </button>
+        </div>
+    );
+}

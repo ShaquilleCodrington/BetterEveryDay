@@ -40,14 +40,16 @@ export function featureForPath(pathname: string): string | null {
         case "invoice": return "business_invoices";
         case "business": return second ? `business_${second}` : "business_hub";
         case "community":
-            if (second === "groups") return "community_groups";
+            // 2026-12-16: Open groups are Community's first page now.
+            if (!second || second === "groups") return "community_groups";
             if (second === "bettereveryday") return "community_tour";
             if (second === "feedback") return "community_feedback";
             if (second === "nodes") return "community_nodes";
             return "community";
         case "settings": return "settings";
         case "profile": return "profile";
-        case "help": return "help";
+        // 2026-12-16: the guide moved to Help; same name as before.
+        case "help": return second === "guide" ? "community_tour" : "help";
         default: return null;
     }
 }

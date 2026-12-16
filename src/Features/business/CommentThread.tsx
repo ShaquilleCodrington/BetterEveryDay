@@ -10,7 +10,7 @@
 // ======================================================
 
 import { useEffect, useState } from "react";
-import { MessageCircle } from "lucide-react";
+import { Maximize2, MessageCircle, Minimize2 } from "lucide-react";
 import {
     COMMENT_MAX,
     commentTime,
@@ -43,6 +43,9 @@ function Composer({ placeholder, initial = "", submitLabel, onSubmit, onCancel, 
     const [text, setText] = useState(initial);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    // 2026-12-16 (Shaq): a bigger box, and a button to make it bigger still,
+    // because dragging the corner isn't known and doesn't work on phones.
+    const [big, setBig] = useState(false);
 
     async function submit() {
         if (!text.trim() || busy) return;
@@ -60,12 +63,12 @@ function Composer({ placeholder, initial = "", submitLabel, onSubmit, onCancel, 
     }
 
     return (
-        <div className="comment-composer">
+        <div className={`comment-composer${big ? " comment-composer--big" : ""}`}>
             <textarea
                 value={text}
                 placeholder={placeholder}
                 maxLength={COMMENT_MAX}
-                rows={2}
+                rows={4}
                 autoFocus={autoFocus}
                 onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
@@ -75,6 +78,10 @@ function Composer({ placeholder, initial = "", submitLabel, onSubmit, onCancel, 
                 }}
             />
             <div className="comment-composer__actions">
+                <button type="button" className="comment-composer__size" onClick={() => setBig(!big)} aria-pressed={big}>
+                    {big ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
+                    {big ? "Smaller box" : "Bigger box"}
+                </button>
                 {onCancel && <button type="button" onClick={onCancel}>Cancel</button>}
                 <button type="button" className="btn-primary" disabled={!text.trim() || busy} onClick={() => void submit()}>{submitLabel}</button>
             </div>

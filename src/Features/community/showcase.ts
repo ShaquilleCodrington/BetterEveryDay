@@ -6,7 +6,7 @@
 // It ships with the app, so every visitor sees it, signed in
 // or not, and nothing is written to Firestore.
 //
-// Shown at /community/bettereveryday. It is kept apart from
+// Shown at /help/guide (2026-12-16, moved from Community). It is kept apart from
 // the synced community copy on purpose, so these nodes never
 // mix into anyone's own [[ ]] links or My Nodes graph.
 //
@@ -29,7 +29,8 @@ import { bracketTitles } from "../notes/storage/knowledgeStorage";
 import type { CommunityData } from "./storage/communityStorage";
 
 export const SHOWCASE_OWNER = "bettereveryday";
-export const SHOWCASE_PATH = "/community/bettereveryday";
+// 2026-12-16 (Shaq): the guide moved from Community to Help.
+export const SHOWCASE_PATH = "/help/guide";
 const STAMP = "2026-12-10T00:00:00.000Z";
 
 // h = heading, p = text, l = list (one item per line),
@@ -64,7 +65,7 @@ const RELEASES: { title: string; items: string[] }[] = [
             "Pasting keeps bold, italic and underline, and takes on the page's own font and size. Ctrl+Shift+V pastes plain text.",
             "Naming a task you add with /task works again: the title box gets the cursor.",
             "Blue buttons are back in light mode.",
-            "This tour, and this What's New page.",
+            "This guide, and this What's New page.",
         ],
     },
     {
@@ -104,7 +105,7 @@ const PAGES: ShowcasePage[] = [
         pieces: [
             ["h", "One place to plan, learn and work with people"],
             ["p", "BetterEveryDay is built around a simple idea: the things you do every day should connect to the things you are trying to become. Your notes, your tasks and your long goals live in one place, and they point at each other."],
-            ["p", "Every page in this tour is a real BetterEveryDay page on a real node. Click any blue name to follow the link, or open the graph above to see how they connect."],
+            ["p", "Every page in this guide is a real BetterEveryDay page on a real node. Click any blue name to follow the link, or open the graph above to see how they connect."],
             ["h", "The pieces"],
             ["l", [
                 "[[Notebook]]: pages for anything you write",
@@ -124,13 +125,34 @@ const PAGES: ShowcasePage[] = [
             ]],
         ],
     },
+    // 2026-12-16 (Shaq): the guide is a set of trees, not one web.
+    // BetterEveryDay > Features > each feature; BetterEveryDay > Community >
+    // What's New. Related lines only join things that really work together.
+    {
+        slug: "features",
+        title: "Features",
+        blurb: "Everything BetterEveryDay can do, one page each.",
+        hue: 230,
+        parent: "start",
+        pieces: [
+            ["p", "Each feature has its own page here. They are all children of this one, so in the graph they sit together as one tree."],
+            ["l", [
+                "[[Notebook]]: pages for anything you write",
+                "[[Tasks]]: things to do, with checklists and due dates",
+                "[[Calendar]]: your tasks, reminders and meetings, day by day and hour by hour",
+                "[[Journey]]: a long goal, split into sessions",
+                "[[Nodes]]: topics that tie pages together",
+                "[[Groups and Teams]]: people working together",
+            ]],
+        ],
+    },
     {
         slug: "notebook",
         title: "Notebook",
         blurb: "Folders, notebooks and pages made of blocks.",
         hue: 30,
-        parent: "start",
-        related: ["tasks", "journey"],
+        parent: "features",
+        related: ["journey", "tasks"],
         pieces: [
             ["p", "A notebook holds pages, and a page is made of blocks: text, headings, lists, checklists, dividers and tasks. Type / on an empty line to pick a block."],
             ["h", "What makes a page useful"],
@@ -147,8 +169,8 @@ const PAGES: ShowcasePage[] = [
         title: "Tasks",
         blurb: "Checklists, due dates and moods, on pages and on the calendar.",
         hue: 140,
-        parent: "start",
-        related: ["calendar", "notebook"],
+        parent: "features",
+        related: ["calendar", "journey"],
         pieces: [
             ["p", "A task has a title, a due date, a checklist and notes. The mood says what kind of energy it needs: Focus for hard thinking, Recharge for things that refill you."],
             ["p", "Here is a task card, the same way it looks on a page:"],
@@ -161,8 +183,8 @@ const PAGES: ShowcasePage[] = [
         title: "Calendar",
         blurb: "Tasks and meetings, day by day.",
         hue: 190,
-        parent: "start",
-        related: ["tasks", "groups"],
+        parent: "features",
+        related: ["groups"],
         pieces: [
             ["p", "The Calendar shows your [[Tasks]] on the day they are due. Pick a day to see everything on it."],
             ["p", "In Business mode it also shows your group's meetings, in the group's own colour, with the time and a join link. A meeting for one team only shows for the people in that team. See [[Groups and Teams]]."],
@@ -173,8 +195,7 @@ const PAGES: ShowcasePage[] = [
         title: "Journey",
         blurb: "A long goal with a purpose and a weekly rhythm.",
         hue: 270,
-        parent: "start",
-        related: ["notebook"],
+        parent: "features",
         pieces: [
             ["p", "A journey is for something that takes weeks or months: learning an instrument, building a portfolio, getting a job. You write down why it matters and how many sessions a week you will give it."],
             ["h", "How a journey runs"],
@@ -191,8 +212,8 @@ const PAGES: ShowcasePage[] = [
         title: "Nodes",
         blurb: "Topics that connect pages across notebooks.",
         hue: 320,
-        parent: "start",
-        related: ["community", "notebook"],
+        parent: "features",
+        related: ["community"],
         pieces: [
             ["p", "A node is a topic. Type [[Piano]] on a page and the page joins the Piano node, wherever it lives. Open the node and you see every page about Piano, from every notebook and journey."],
             ["h", "Nodes connect to each other"],
@@ -201,16 +222,15 @@ const PAGES: ShowcasePage[] = [
                 "Related: Piano is related to Practice Habits",
                 "The graph view draws all of it, so you can see what you know",
             ]],
-            ["p", "This tour is built the same way. BetterEveryDay is the parent node, and [[Notebook]], [[Tasks]] and the rest are its children. Make a node public and it shows in [[Community]] for others to build on."],
+            ["p", "This guide is built the same way. BetterEveryDay is the parent node, and [[Notebook]], [[Tasks]] and the rest are its children. Make a node public and it shows in [[Community]] for others to build on."],
         ],
     },
     {
         slug: "community",
         title: "Community",
-        blurb: "Public pages and nodes, plus the feedback board.",
+        blurb: "Open groups, the Feedback Board and Knowledge Nodes.",
         hue: 50,
         parent: "start",
-        related: ["nodes"],
         pieces: [
             ["p", "Everything is private until you publish it. When you do, the page shows in Community under its [[Nodes]], and other people can read it and link to it."],
             ["p", "The Feedback Board is where you tell us what to fix and what to build next. A lot of [[What's New]] came straight from there."],
@@ -221,8 +241,7 @@ const PAGES: ShowcasePage[] = [
         title: "Groups and Teams",
         blurb: "Business mode for companies, clubs and communities.",
         hue: 0,
-        parent: "start",
-        related: ["calendar"],
+        parent: "features",
         pieces: [
             ["p", "Switch to Business mode to work with other people. A company gets payroll, bills, budget and invoices. A group, like a study group or a job-search circle, gets just what it needs: members, small teams and meetings."],
             ["h", "Set up a group in a few minutes"],
@@ -241,8 +260,7 @@ const PAGES: ShowcasePage[] = [
         title: "What's New",
         blurb: "Every update, newest first.",
         hue: 100,
-        parent: "start",
-        related: ["community"],
+        parent: "community",
         pieces: RELEASES.flatMap(release => [
             ["h", release.title] as Piece,
             ["l", release.items] as Piece,
@@ -298,7 +316,9 @@ function toBlocks(page: ShowcasePage): Block[] {
 
 function build(): CommunityData {
     const nodes: KnowledgeNode[] = PAGES.map(page => ({
-        ...record(nodeId(page.slug)), title: page.title, aliases: [], color: page.hue,
+        ...record(nodeId(page.slug)), title: page.title, aliases: [],
+        // 2026-12-16 (Shaq): no colour of its own; each generation has one
+        // colour (blue, green, orange) so the generations read at a glance.
     }));
     const byTitle = new Map(nodes.map(node => [node.title.toLowerCase(), node] as const));
 
@@ -308,8 +328,8 @@ function build(): CommunityData {
                 fromNodeId: nodeId(page.slug), toNodeId: nodeId(page.parent) }]
             : []),
         ...(page.related ?? [])
-            // One line per pair.
-            .filter(other => page.slug < other)
+            // One line per pair (2026-12-16: listed on either page).
+            .filter(other => page.slug < other || !PAGES.find(p => p.slug === other)?.related?.includes(page.slug))
             .map(other => ({ ...record(`showcase-link-${page.slug}-${other}`), kind: "related" as const,
                 fromNodeId: nodeId(page.slug), toNodeId: nodeId(other) })),
     ]);

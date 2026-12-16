@@ -52,7 +52,8 @@ export const taskStatusLabel = (task: { completed: boolean; status?: string }): 
 // Complete only when there is at least one filled-in item and all of them
 // are checked. Zero items (or only blank rows) is never complete.
 export const isChecklistComplete = (checklist: ChecklistItem[]): boolean => {
-  const filledItems = checklist.filter((item) => item.text.trim() !== "");
+  // 2026-12-16: a title line (heading) is not something to tick.
+  const filledItems = checklist.filter((item) => !item.heading && item.text.trim() !== "");
 
   return filledItems.length > 0 && filledItems.every((item) => item.checked);
 };

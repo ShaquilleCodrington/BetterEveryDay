@@ -28,6 +28,10 @@ export const PHYSICS = {
 
     // How fast the layout cools and stops (higher = sooner).
     cooling: 0.02,
+
+    // 2026-12-16: the fastest a node may move in one step, so dragging
+    // one far away doesn't fling the others around the screen.
+    maxSpeed: 14,
 };
 
 export interface Moving {
@@ -73,6 +77,23 @@ export function spacingForce(distance: number) {
                 b.vx = (b.vx ?? 0) + dx * push;
                 b.vy = (b.vy ?? 0) + dy * push;
             }
+        }
+    };
+
+    force.initialize = (all: Moving[]) => { nodes = all; };
+    return force;
+}
+// 2026-12-16 (Shaq): a d3 force that caps how fast any node moves, so a
+// node dragged far away doesn't send the rest flying.
+export function calmForce(maxSpeed: number) {
+    let nodes: Moving[] = [];
+
+    const force = () => {
+        for (const node of nodes) {
+            const speed = Math.hypot(node.vx ?? 0, node.vy ?? 0);
+            if (speed <= maxSpeed) continue;
+            node.vx = (node.vx ?? 0) / speed * maxSpeed;
+            node.vy = (node.vy ?? 0) / speed * maxSpeed;
         }
     };
 

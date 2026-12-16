@@ -47,6 +47,7 @@ export interface GraphNodeData {
     own: boolean;
     color: string;
     topicColor: string;
+    ringColor: string;
     generation: number;
     // How many lines touch it. Busier nodes are drawn larger.
     degree: number;
@@ -116,7 +117,7 @@ function toGraphNodes(
     }
 
     return shownNodes.map(node => {
-        const { color, topicColor, generation } = nodeLook(graph, node);
+        const { color, topicColor, ringColor, generation } = nodeLook(graph, node);
         const own = node.userId === userId;
 
         return {
@@ -125,6 +126,7 @@ function toGraphNodes(
             own,
             color,
             topicColor,
+            ringColor,
             generation,
             degree: degrees.get(node.id) ?? 0,
             path: pathFor(node, own),

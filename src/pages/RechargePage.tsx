@@ -65,7 +65,7 @@ function handleChecklistChange(taskId: string, items: ChecklistItem[]) {
     <div>
       <h1>Recharge Page</h1>
 
-      <p>This is where we Take a moment, brethe and grow from what
+      <p>This is where we take a moment, breathe and grow from what
         we've learned.</p>
 
       <hr />
@@ -82,7 +82,7 @@ function handleChecklistChange(taskId: string, items: ChecklistItem[]) {
 
       {/*if no focused task show   */}
       {rechargeTasks.length  == 0 ? (
-        <p>No Recharge Task Avaliable.</p>
+        <p>No Recharge Task Available.</p>
       ) : (
         //else show this
         rechargeTasks.map((task) => (

@@ -636,6 +636,21 @@ const [sessionCollapsed, toggleSession] = useStoredFlag("layout.journeySessionCo
 const [toolsCollapsed, toggleTools] = useStoredFlag("layout.journeyToolsCollapsed");
 const editorResized =
     showPreview && !isMobile && editorWidth.size !== null;
+
+// 2026-12-16 (Shaq): the preview and the side panels never squeeze each
+// other: opening the preview folds the panel away (desktop), closing it
+// brings the panel back the way it was.
+const panelBeforePreview = useRef<boolean | null>(null);
+useEffect(() => {
+    if (isMobile) return;
+    if (showPreview && panelBeforePreview.current === null) {
+        panelBeforePreview.current = journeyBrowserCollapsed;
+        setJourneyBrowserCollapsed(true);
+    } else if (!showPreview && panelBeforePreview.current !== null) {
+        setJourneyBrowserCollapsed(panelBeforePreview.current);
+        panelBeforePreview.current = null;
+    }
+}, [showPreview, isMobile]);
     // ======================================================
     // RENDER
     // ======================================================

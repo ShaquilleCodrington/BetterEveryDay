@@ -215,7 +215,29 @@
 .state-card {
   width: var(--card-width);
   padding: var(--panel-padding);
+  /* 2026-12-16 (Shaq): the three buttons line up along the bottom. */
+  display: flex;
+  flex-direction: column;
 }
+/* 2026-12-16 (Shaq): a checklist's first line as its title, with progress. */
+.checklist-row--title { align-items: center !important; }
+.checklist-row--title textarea,
+.checklist-row--title .rich-text,
+.checklist-row--title > span:first-child { font-weight: 700 !important; font-size: 1.1rem !important; }
+.checklist-row--title .ProseMirror { font-weight: 700; font-size: 1.1rem; }
+.checklist-progress { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.checklist-progress__bar { width: 120px; height: 8px; border-radius: 999px; background: var(--bg-input); border: 1px solid var(--border-input); overflow: hidden; }
+.checklist-progress__bar > span { display: block; height: 100%; background: rgba(120, 220, 150, 0.85); transition: width 0.25s; }
+.checklist-progress__count { font-size: var(--font-size-xs); color: var(--text-muted); min-width: 28px; }
+/* The title line is never crossed out, even if it was ticked before. */
+.checklist-row--title .rich-text--checked, .checklist-row--title .rich-text--checked * { text-decoration: none !important; opacity: 1 !important; }
+/* 2026-12-16 (Shaq): the task card's checklist progress, far right of its top row. */
+.task-card-progress { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.task-card-right { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+
+.state-card > .tooltip-wrapper:last-child { margin-top: auto; align-self: flex-start; }
+/* Room for a two-line description, so the rows under it line up too. */
+.state-card > p { min-height: 3em; }
 .state-card h3 {
   font-size: var(--font-size-h3);
   font-weight: 600;
@@ -960,3 +982,125 @@ button.day-hours__item { cursor: pointer; width: auto; }
   .day-hours__month { display: none; }
   .day-hours__close { padding: 6px 10px; }
 }
+
+/* ── Date and time boxes (2026-12-15, Shaq) ─────────────────────────────
+   Components/DateTimeFields.tsx. Type in the numbers; click the rest of
+   the box for the month or the time wheels. */
+.dt-field {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: var(--radius-input);
+  padding: clamp(4px, 0.4vw, 6px) clamp(8px, 0.75vw, 11px);
+  cursor: pointer;
+  color: var(--text-base);
+  font-size: var(--font-size-base);
+  transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+}
+.dt-field:focus-within, .dt-field--open {
+  background: var(--bg-input-focus);
+  border-color: var(--border-input-focus);
+  box-shadow: 0 0 0 3px var(--accent-glow-input);
+}
+.dt-field__parts { display: inline-flex; align-items: center; white-space: nowrap; }
+.dt-field__part-wrap { display: inline-flex; align-items: center; }
+.dt-field .dt-field__part {
+  width: auto;
+  padding: 1px 1px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.dt-field .dt-field__part:focus { background: var(--accent-glow-input); box-shadow: none; }
+.dt-field__sep { color: var(--text-muted); padding: 0 1px; }
+.dt-field__icon {
+  display: inline-flex;
+  padding: 2px;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+.dt-field__icon:hover { background: none; color: var(--text-base); transform: none; }
+
+/* The pop-up, over a see-through layer that catches the click away. */
+.dt-pop-layer { position: fixed; inset: 0; z-index: 200; }
+.dt-pop {
+  position: fixed;
+  min-width: 232px;
+  padding: 10px;
+  background: var(--bg-menu);
+  color: var(--text-base);
+  border: 1px solid var(--border-panel);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.dt-pop__actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.dt-pop__shows { margin-right: auto; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+
+.dt-month__head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+.dt-month__head button { padding: 3px 6px; }
+.dt-month__grid { display: grid; grid-template-columns: repeat(7, 30px); gap: 2px; justify-content: center; }
+.dt-month__weekday { text-align: center; font-size: var(--font-size-xs); color: var(--text-muted); padding: 2px 0; }
+.dt-month__day {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.dt-month__day:hover { background: var(--bg-btn-hover, rgba(127, 127, 127, 0.15)); transform: none; }
+.dt-month__day--today { outline: 1px solid var(--border-input-focus); }
+.dt-month__day--picked, .dt-month__day--picked:hover { background: var(--border-input-focus); color: #fff; }
+
+/* Three wheels side by side; the top row is where they line up. */
+.dt-wheels { position: relative; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; align-items: start; }
+.dt-wheels__band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent-glow-input);
+  border: 1px solid var(--border-input-focus);
+  pointer-events: none;
+}
+.dt-wheel {
+  position: relative;
+  overflow: hidden;
+  outline: none;
+  touch-action: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+.dt-wheel__track { position: absolute; inset: 0; transition: transform 0.22s ease-out; }
+.dt-wheel__item {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.dt-wheel__item:hover { background: none; color: var(--text-base); transform: none; }
+.dt-wheel__item--picked { color: var(--text-base); font-weight: 600; }
+.dt-wheel:focus-visible { box-shadow: 0 0 0 2px var(--border-input-focus); border-radius: 8px; }

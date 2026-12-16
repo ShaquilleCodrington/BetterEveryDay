@@ -685,6 +685,8 @@
 }
 
 .document-pane-bar {
+  /* 2026-12-16 (Shaq): clear of the tabs' line above it. */
+  padding-top: 18px !important;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -4,6 +4,7 @@ import ScheduleFields from "../Features/schedule/ScheduleFields";
 import ReminderLinks from "../Features/schedule/ReminderLinks";
 import type { Schedule } from "../Features/schedule/schedule";
 import { createPortal } from "react-dom";
+import { DateField } from "./DateTimeFields";
 
 type EditTaskPopupProps = {
   task: Task;
@@ -77,7 +78,7 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
 
         <div className="form-field">
           <label>Due Date</label>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <DateField label="Due date" value={dueDate} onChange={setDueDate} />
         </div>
 
         {/* 2026-12-12: time, repeat and reminders (optional). */}

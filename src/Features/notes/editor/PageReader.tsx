@@ -27,10 +27,12 @@ interface PageReaderProps {
     backlinks: Pick<PageEntry, "pageId" | "title" | "detail" | "path">[];
     // 2026-11-29: for your own page, where you can edit it.
     edit?: { place: string; path: string } | null;
+    // 2026-12-16: the BetterEveryDay guide's checklists can be ticked.
+    tickable?: boolean;
 }
 
 export default function PageReader({
-    bundle, missing, status, nodes, graph, linkFor, backlinks, edit,
+    bundle, missing, status, nodes, graph, linkFor, backlinks, edit, tickable,
 }: PageReaderProps) {
     const navigate = useNavigate();
 
@@ -70,7 +72,7 @@ export default function PageReader({
 
                     <hr style={{ margin: "24px 0" }} />
 
-                    <PublicPageView bundle={bundle} linkFor={linkFor} />
+                    <PublicPageView bundle={bundle} linkFor={linkFor} tickable={tickable} />
 
                     <hr style={{ margin: "24px 0" }} />
 

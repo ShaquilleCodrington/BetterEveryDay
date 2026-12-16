@@ -58,6 +58,7 @@ import { auth } from "../Services/firebase/config";
 import { sendInviteLink } from "../Services/firebase/auth";
 import { addBudgetRequest, createInvite } from "../Features/business/businessCloud";
 import { cleanUsername, findPerson, type PersonCard } from "../Data/personStorage";
+import { DateField } from "../Components/DateTimeFields";
 import { useSyncState } from "../Features/business/businessStorage";
 import { loadLogo } from "../Features/invoice/invoiceLogo";
 import { downloadInvoicePdf } from "../Features/document/exportPdf";
@@ -562,12 +563,10 @@ function PayrollTab({ business, tier, update: updateBusiness }: TabProps) {
                         </select>
                         <label className="business-field">
                             <span>First pay date</span>
-                            <input
-                                type="date"
-                                value={employee.firstPayDate}
-                                disabled={!canEdit}
-                                onChange={(event) => change(employee.id, { firstPayDate: event.target.value })}
-                            />
+                            {/* 2026-12-16 (Shaq): type-or-pick date boxes on the money pages. */}
+                            {canEdit
+                                ? <DateField label="First pay date" value={employee.firstPayDate} onChange={(value) => change(employee.id, { firstPayDate: value })} />
+                                : <span>{employee.firstPayDate || "—"}</span>}
                         </label>
                         {canEdit && (
                             <button onClick={() => change(employee.id, { onPayroll: false })}>Take off payroll</button>
@@ -753,12 +752,9 @@ function BillsTab({ business, tier, update: updateBusiness }: TabProps) {
                             />
                             <label className="business-field">
                                 <span>Due</span>
-                                <input
-                                    type="date"
-                                    value={bill.dueDate}
-                                    disabled={!canEdit}
-                                    onChange={(event) => change(bill.id, { dueDate: event.target.value })}
-                                />
+                                {canEdit
+                                    ? <DateField label="Due" value={bill.dueDate} onChange={(value) => change(bill.id, { dueDate: value })} />
+                                    : <span>{bill.dueDate || "—"}</span>}
                             </label>
                             <select
                                 value={bill.repeat}
@@ -1106,12 +1102,9 @@ function MoneyOnHand({
                 </label>
                 <label className="business-field">
                     <span>As of</span>
-                    <input
-                        type="date"
-                        value={cash?.asOf ?? today()}
-                        disabled={!canEdit}
-                        onChange={(event) => setCash({ asOf: event.target.value })}
-                    />
+                    {canEdit
+                        ? <DateField label="As of" value={cash?.asOf ?? today()} onChange={(value) => setCash({ asOf: value })} />
+                        : <span>{cash?.asOf ?? today()}</span>}
                 </label>
             </div>
             <IncomeEditor business={business} canEdit={canEdit} update={updateBusiness} />
@@ -1281,11 +1274,7 @@ function AddOnlyBill({ update: updateBusiness }: { update: TabProps["update"] })
                     ))}
                 </select>
                 <MoneyInput cents={draft.amountCents} onChange={(amountCents) => setDraft({ ...draft, amountCents })} />
-                <input
-                    type="date"
-                    value={draft.dueDate}
-                    onChange={(event) => setDraft({ ...draft, dueDate: event.target.value })}
-                />
+                <DateField label="Due" value={draft.dueDate} onChange={(value) => setDraft({ ...draft, dueDate: value })} />
             </div>
             <button className="btn-primary" disabled={!draft.payee.trim() || draft.amountCents <= 0} onClick={submit}>
                 Add bill
@@ -1795,7 +1784,7 @@ function TalkOnTheHub({ business }: { business: BusinessData }) {
 // no separate structure page to keep coming back to.
 function TeamSpace(props: TabProps) {
     const { business } = props;
-    const { tasks } = useOutletContext<{ tasks: Task[] }>();
+    const { tasks, onCreateTask } = useOutletContext<{ tasks: Task[]; onCreateTask?: (task: Task) => void }>();
     const user = auth.currentUser;
     const online = !!user && !!business.ownerUid && !business.solo;
     return (
@@ -1804,7 +1793,9 @@ function TeamSpace(props: TabProps) {
                 {online && user ? (
                     <>
                         <TeamTalkPanel business={business} user={user} />
-                        <SharedPanel business={business} user={user} tasks={tasks} />
+                        {/* 2026-12-15 (Shaq): plan a meeting right here, next to the talk. */}
+                        <MeetingsPanel {...props} />
+                        <SharedPanel business={business} user={user} tasks={tasks} onCreateTask={onCreateTask} />
                     </>
                 ) : business.solo ? (
                     <MakeTeam business={business} />
@@ -1826,7 +1817,7 @@ function TeamSpace(props: TabProps) {
 
 // 2026-12-14 (Shaq): what's shared, full size: one item, or everything.
 function SharedSpace({ business, itemId }: TabProps & { itemId?: string }) {
-    const { tasks } = useOutletContext<{ tasks: Task[] }>();
+    const { tasks, onCreateTask } = useOutletContext<{ tasks: Task[]; onCreateTask?: (task: Task) => void }>();
     const user = auth.currentUser;
     if (!user || !business.ownerUid || business.solo) {
         return (
@@ -1836,7 +1827,14 @@ function SharedSpace({ business, itemId }: TabProps & { itemId?: string }) {
             </section>
         );
     }
-    return <SharedFullPage business={business} user={user} tasks={tasks} itemId={itemId} />;
+    // 2026-12-16 (Shaq): the Shared page makes and shares too (the same
+    // Create / Choose panel as on Team), above everything shared.
+    return (
+        <>
+            {!itemId && <SharedPanel business={business} user={user} tasks={tasks} onCreateTask={onCreateTask} compact />}
+            <SharedFullPage business={business} user={user} tasks={tasks} itemId={itemId} />
+        </>
+    );
 }
 
 // ── Recurring payments (2026-12-09) ──────────────────────────────────────

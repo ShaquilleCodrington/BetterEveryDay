@@ -11,9 +11,9 @@
 // print dialog, showing only the document).
 // ======================================================
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Download, Printer, X } from "lucide-react";
+import { Download, Printer, X, Copy } from "lucide-react";
 
 import type { Task } from "../../Data/tasks";
 import type { Block, Notebook, Page } from "../notes/types";
@@ -39,6 +39,29 @@ export default function DocumentPreviewPane({
     const [message, setMessage] = useState<string | null>(null);
     // While true, a copy of the document is placed for printing.
     const [printing, setPrinting] = useState(false);
+    const bodyRef = useRef<HTMLDivElement>(null);
+
+    // 2026-12-16 (Shaq): copy the whole page (or notebook) in one go, with
+    // its headings, lists and bold kept, to paste into a page, an email or a doc.
+    async function handleCopy() {
+        const body = bodyRef.current;
+        if (!body) return;
+        const text = body.innerText;
+        try {
+            if (window.ClipboardItem && navigator.clipboard?.write) {
+                await navigator.clipboard.write([new ClipboardItem({
+                    "text/html": new Blob([body.innerHTML], { type: "text/html" }),
+                    "text/plain": new Blob([text], { type: "text/plain" }),
+                })]);
+            } else {
+                await navigator.clipboard.writeText(text);
+            }
+            setMessage(whole ? "The whole notebook is copied. Paste it anywhere." : "The page is copied. Paste it anywhere.");
+        } catch (error) {
+            console.error("[document] copy failed:", error);
+            setMessage("Couldn't copy. Your browser may have blocked it; try again.");
+        }
+    }
 
     const docPages = useMemo(() => {
         const chosen = whole && notebook
@@ -106,7 +129,11 @@ export default function DocumentPreviewPane({
                     </button>
                 </div>
 
-                <div style={{ display: "flex", gap: "8px", marginLeft: "auto" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginLeft: "auto" }}>
+                    <button type="button" onClick={handleCopy}
+                        style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                        <Copy size={16} aria-hidden="true" /> {whole ? "Copy all" : "Copy page"}
+                    </button>
                     <button type="button" onClick={handleDownload} disabled={busy}
                         style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                         <Download size={16} aria-hidden="true" />
@@ -124,7 +151,7 @@ export default function DocumentPreviewPane({
 
             {message && <p role="status" className="document-pane-message">{message}</p>}
 
-            <div className="document-pane-body">
+            <div className="document-pane-body" ref={bodyRef}>
                 <DocumentPreview pages={docPages} />
             </div>
 

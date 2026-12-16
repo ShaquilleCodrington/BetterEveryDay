@@ -13,7 +13,7 @@
 import type { ReactNode } from "react";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 import { HELP_ORDER, pageHelpContent } from "../Data/pageHelpContent";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { replayWalkthrough } from "../Components/Walkthrough";
 
 // ── Benefits shown in the About section ────────────────────────────────────
@@ -104,8 +104,13 @@ export default function HelpPage() {
     <div className="help-page">
       <h1>Help</h1>
       <p className="help-page-intro">
-        Everything you need to get comfortable with BetterEveryDay: how the app is organised,
+        Everything you need to get comfortable with BetterEveryDay: how the app is organized,
         and how to use each of its core systems.
+      </p>
+      {/* 2026-12-16 (Shaq): the BetterEveryDay guide lives in Help now. */}
+      <p className="help-page-intro">
+        New here? <Link to="/help/guide">Read the BetterEveryDay guide</Link>: short pages, built from
+        BetterEveryDay's own blocks and nodes, that show how everything fits together.
       </p>
 
       {/* ── Quick nav ──────────────────────────────────────────────────── */}
@@ -198,6 +203,33 @@ export default function HelpPage() {
               Let Congruence filter the list for you first. Choosing from a shorter, mood-matched
               list is faster, and more honest about what you'll actually get done, than scanning
               every task you own.
+            </p>
+          </Callout>
+
+          {/* 2026-12-16 (Shaq): the thumb button. */}
+          <Callout kind="tip" title="The round button in the corner">
+            <p>
+              Click it to go back to the top of the page. Hover over it or right-click it on a computer,
+              or hold it on a phone, for three shortcuts around it: to start, bring back the toolbar,
+              open the sidebar and find on this page. Drag it anywhere you like and it stays there.
+              The small gear next to the shortcuts opens Settings &gt; General, where you pick your three
+              or turn the button off. While you type, it fades on a computer and hides on a phone.
+            </p>
+          </Callout>
+
+          {/* 2026-12-16 (Shaq) */}
+          <Callout kind="tip" title="Find anything with Ctrl+K">
+            <p>
+              Press Ctrl+K (Cmd+K on a Mac) on any page to search everything you've made: pages and the
+              words on them, notebooks, journeys, tasks and nodes. Use the arrow keys and Enter to open one.
+              You can also put "Quick find" on the round button.
+            </p>
+          </Callout>
+
+          <Callout kind="tip" title="A checklist's first line is its title">
+            <p>
+              In a notebook checklist, the first line is the title. It's bold, has no tick box, and shows a
+              progress bar of how much of the list is done. On a task, the progress bar sits at the top right of the card.
             </p>
           </Callout>
 

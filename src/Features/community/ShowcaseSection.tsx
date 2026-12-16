@@ -1,9 +1,10 @@
 // ======================================================
 // ShowcaseSection.tsx           (added 2026-12-10)
 // ------------------------------------------------------
-// Community > BetterEveryDay: the tour (showcase.ts).
-// /community/bettereveryday          overview, list or graph
-// /community/bettereveryday/<slug>   one tour page
+// Help > BetterEveryDay guide (showcase.ts). 2026-12-16 (Shaq): moved
+// from Community; the checklists are real and can be ticked.
+// /help/guide          overview, list or graph
+// /help/guide/<slug>   one guide page
 // Same page reader and graph as the rest of Community, fed
 // from the tour's own data instead of the synced copy.
 // ======================================================
@@ -47,8 +48,9 @@ function Overview({ userId }: { userId: string }) {
                 onView={value => setSearch(value ? { view: "graph" } : {}, { replace: true })}
             />
             <p className="showcase-intro">
-                A short tour, built from BetterEveryDay's own pages and nodes. Each page is a node,
-                and the lines show how the pieces connect. Your own pages work the same way.
+                A short guide, built from BetterEveryDay's own pages, blocks and nodes. Each page is a
+                node, and the graph shows them as trees: BetterEveryDay, then Features and Community,
+                then each piece. Your own pages work the same way.
             </p>
 
             {showGraph ? (
@@ -89,11 +91,13 @@ function TourPage({ slug }: { slug: string }) {
     return (
         <>
             <nav style={{ marginBottom: "12px" }}>
-                <Link to={SHOWCASE_PATH} className="showcase-crumb">BetterEveryDay tour</Link>
+                <Link to="/help" className="showcase-crumb">Help</Link>{" › "}
+                <Link to={SHOWCASE_PATH} className="showcase-crumb">BetterEveryDay guide</Link>
             </nav>
             <PageReader
                 bundle={bundle}
-                missing="This tour page doesn't exist."
+                missing="This guide page doesn't exist."
+                tickable
                 status="From BetterEveryDay"
                 nodes={node ? [{ node, path: showcasePagePath(slug) }] : []}
                 graph={graph}

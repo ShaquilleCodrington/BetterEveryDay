@@ -6,6 +6,7 @@ import ContextHelpButton from "./ContextHelpButton";
 import Tooltip from "./Tooltip";
 // 2026-12-04: the timer opens on the web too (not only in Electron).
 import { openTimer } from "./Timer/openTimer";
+import { SHOW_TOOLBAR_EVENT } from "./ThumbButton";
 import { sync } from "../Services/Snapshot/syncManager";
 import type { User } from "firebase/auth";
 import { Moon, PanelLeft, Sun } from "lucide-react";
@@ -124,9 +125,13 @@ function useToolbarHidden(): boolean {
     const onPointerMove = (event: PointerEvent) => {
       if (hiddenRef.current && event.clientY <= 12) set(false);
     };
+    // 2026-12-16 (Shaq): the thumb button's "Bring back the toolbar".
+    const onShow = () => set(false);
+    window.addEventListener(SHOW_TOOLBAR_EVENT, onShow);
     document.addEventListener("scroll", onScroll, true);
     document.addEventListener("pointermove", onPointerMove);
     return () => {
+      window.removeEventListener(SHOW_TOOLBAR_EVENT, onShow);
       document.removeEventListener("scroll", onScroll, true);
       document.removeEventListener("pointermove", onPointerMove);
     };

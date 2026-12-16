@@ -3,6 +3,7 @@ import type { InvoiceData } from "./types";
 import { useRef, useState } from "react";
 import { INVOICE_ACCENTS, INVOICE_TEMPLATES, getInvoiceAccent, getTemplateId, withAccent, withTemplate } from "./invoiceTemplates";
 import { LOGO_ACCEPT, saveLogoFile } from "./invoiceLogo";
+import { DateField } from "../../Components/DateTimeFields";
 
 interface InvoiceEditorProps {
     invoice: InvoiceData;
@@ -273,15 +274,11 @@ export default function InvoiceEditor({
 
                     <label>
                         Date
-                        <input
-                            type="date"
+                        {/* 2026-12-16 (Shaq): type-or-pick date box. */}
+                        <DateField
+                            label="Invoice date"
                             value={invoice.date}
-                            onChange={(event) =>
-                                onChange({
-                                    ...invoice,
-                                    date: event.target.value,
-                                })
-                            }
+                            onChange={(value) => onChange({ ...invoice, date: value })}
                         />
                     </label>
                 </div>

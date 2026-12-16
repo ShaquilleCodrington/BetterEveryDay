@@ -16,6 +16,7 @@
 
 import { type Repeat, type Schedule, REPEAT_LABELS, REMINDER_CHOICES, defaultSchedule } from "./schedule";
 import GoogleCalendarRow from "./GoogleCalendarRow";
+import { TimeField } from "../../Components/DateTimeFields";
 
 type Props = {
     kind: "task" | "reminder";
@@ -51,7 +52,7 @@ export default function ScheduleFields({ kind, value, onChange }: Props) {
                 <legend>When</legend>
                 <div className="schedule-row">
                     {!s.allDay && (
-                        <input type="time" aria-label="Time" value={s.start} onChange={(e) => set({ start: e.target.value, end: "" })} />
+                        <TimeField value={s.start} onChange={(start) => set({ start, end: "" })} />
                     )}
                     <label className="schedule-check">
                         <input type="checkbox" checked={s.allDay} onChange={(e) => set({ allDay: e.target.checked })} />
@@ -93,7 +94,7 @@ export default function ScheduleFields({ kind, value, onChange }: Props) {
                 {/* 2026-12-15 (Shaq): a task has ONE time, like a reminder (no
                     "to" time). Google still gets a 30-minute event. */}
                 {!s.allDay && (
-                    <input type="time" aria-label="Time" value={s.start} onChange={(e) => set({ start: e.target.value, end: "" })} />
+                    <TimeField value={s.start} onChange={(start) => set({ start, end: "" })} />
                 )}
             </div>
             <div className="schedule-row">

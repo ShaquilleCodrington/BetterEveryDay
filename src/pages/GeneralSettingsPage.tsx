@@ -11,11 +11,12 @@
 // page layout / local-hook conventions as
 // AppearancePage.tsx / NotificationsPage.tsx.
 // ======================================================
-import { useState, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useCallback, useEffect } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { GENERAL_SETTINGS_KEYS, GENERAL_SETTINGS_DEFAULTS } from "../Data/generalSettings";
 import { SMOOTH_SCROLL_CHANGE_EVENT } from "../Data/useSmoothScroll";
 import { auth } from "../Services/firebase/config";
+import { ThumbButtonSettings } from "../Components/ThumbButton";
 import { deleteMyAccount, NeedsFreshSignIn } from "../Services/firebase/deleteAccount";
 
 // ── Local setting hook (mirrors AppearancePage's / NotificationsPage's pattern) ─
@@ -63,6 +64,11 @@ function ToggleRow({ label, description, checked, onChange }: {
 
 export default function GeneralSettingsPage() {
     const navigate = useNavigate();
+    // 2026-12-16 (Shaq): the thumb button's gear opens this page at its panel.
+    const { hash } = useLocation();
+    useEffect(() => {
+        if (hash) window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }), 50);
+    }, [hash]);
 
     const [confirmBeforeDelete, setConfirmBeforeDelete] = useLocalSetting(
         GENERAL_SETTINGS_KEYS.confirmBeforeDelete,
@@ -113,6 +119,9 @@ export default function GeneralSettingsPage() {
 
             {/* 2026-12-12 (Shaq, round 9): Delete my account (both app stores require it). */}
             <DeleteAccountPanel />
+
+            {/* 2026-12-16 (Shaq): the thumb button's shortcuts. */}
+            <ThumbButtonSettings />
 
             {/* ── Motion panel ─────────────────────────────────────────── */}
             <div className="glass-panel" style={{ padding: "20px", marginTop: "20px", maxWidth: "500px" }}>

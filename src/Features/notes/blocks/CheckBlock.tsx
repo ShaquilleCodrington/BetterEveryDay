@@ -156,6 +156,7 @@ function handleWrapperKeyDown(
             {/* 2026-12-04: rich: each item in the rich-text editor. */}
             <CheckList
                 rich
+                titleLine
                 blockFormat={block.format}
                 items={block.content}
                 onItemsChange={handleItemsChange}

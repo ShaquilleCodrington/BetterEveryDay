@@ -68,7 +68,7 @@ const congruenceBody: ReactNode = (
         <div className="help-mood-card help-mood-planning">
           <span className="help-mood-icon">🗂️</span>
           <h4>Planning</h4>
-          <p>For organising, scheduling, and preparing future work before you dive in.</p>
+          <p>For organizing, scheduling, and preparing future work before you dive in.</p>
         </div>
         <div className="help-mood-card help-mood-recharge">
           <span className="help-mood-icon">🌙</span>
@@ -376,12 +376,21 @@ const nodesBody: ReactNode = (
   </>
 );
 
+// 2026-12-16 (Shaq): a still copy of the toolbar's ? button, for help text.
+function HelpMark() {
+  return (
+    <span className="help-mark" aria-label="the ? button" role="img">?</span>
+  );
+}
+
 const communityBody: ReactNode = (
   <>
-    <p>Community is where public pages and nodes live, plus the Feedback Board where you tell us what to fix and build next.</p>
+    <p>Community is where open groups, public pages, and nodes live, plus the Feedback Board where you tell us what to fix and build next.</p>
+    {/* 2026-12-16 (Shaq): show what the per-page help button looks like. */}
+    <p>Every page has its own help. Press the <HelpMark /> button in the top right-hand corner of the toolbar, or go to Help in the sidebar.</p>
     <Part title="The sections">
       <Steps items={[
-        "BetterEveryDay: a short tour of the app, a graph of how it connects, and What's New.",
+        "Open groups: groups anyone can find and join.",
         "Feedback Board: post an idea or a problem, reply, and like what you agree with.",
         "Knowledge Nodes: every public node and its pages, as a list or a graph.",
       ]} />
@@ -392,7 +401,7 @@ const communityBody: ReactNode = (
 
 const hubBody: ReactNode = (
   <>
-    <p>The Hub is the front page of your company or group: what's coming up, meetings, and the settings for what it's for.</p>
+    <p>The Hub is the front page of your company or group. You can set meetings, see a 30-day view of your budget, invoices, and more.</p>
     <Part title="A company or a group">
       <p>A company keeps track of pay, bills, budget and invoices. A group, like a study group or a job-search circle, is about people: members, small teams and meetings. Pick one under "What this is for". You can switch any money page back on at any time.</p>
     </Part>
@@ -479,7 +488,7 @@ const invoicesBody: ReactNode = (
 
 const tourBody: ReactNode = (
   <>
-    <p>A short tour of BetterEveryDay, made from the app's own pages and nodes. Click any blue name to follow it, switch to Graph view to see how the pieces connect, and read What's New for the latest changes.</p>
+    <p>A short guide to BetterEveryDay, made from the app's own pages, blocks and nodes. Click any blue name to follow it, tick the checklists as you go, switch to Graph view to see how the pieces connect, and read What's New for the latest changes. <a href="#/help/guide">Open the guide</a>.</p>
   </>
 );
 
@@ -491,8 +500,8 @@ export const pageHelpContent: Record<string, PageHelpEntry> = {
   "/task": { anchorId: "tasks", icon: "✅", title: "Task List", subtitle: "Every task, with checklists and due dates", body: tasksBody },
   "/calendar": { anchorId: "calendar", icon: "📅", title: "Calendar", subtitle: "Tasks and meetings, day by day", body: calendarBody },
   "/nodes": { anchorId: "nodes", icon: "🕸️", title: "My Nodes", subtitle: "Topics that tie your pages together", body: nodesBody },
-  "/community": { anchorId: "community", icon: "👥", title: "Community", subtitle: "Public pages, the tour and the Feedback Board", body: communityBody },
-  "/community/bettereveryday": { anchorId: "tour", icon: "✨", title: "BetterEveryDay tour", subtitle: "How the app fits together, and what's new", body: tourBody },
+  "/community": { anchorId: "community", icon: "👥", title: "Community", subtitle: "Open groups, the Feedback Board and Knowledge Nodes", body: communityBody },
+  "/help/guide": { anchorId: "tour", icon: "✨", title: "BetterEveryDay guide", subtitle: "How the app fits together, and what's new", body: tourBody },
   "/teams": { anchorId: "teams", icon: "🤝", title: "Teams", subtitle: "Your teams and invites", body: teamsBody },
   "/business": { anchorId: "hub", icon: "💼", title: "Hub", subtitle: "Your company or group: meetings and what it's for", body: hubBody },
   "/business/team": { anchorId: "team", icon: "👥", title: "Team", subtitle: "Talk, members, tiers and small teams", body: teamBody },
@@ -541,6 +550,6 @@ export function getPageHelp(pathname: string): PageHelpEntry | undefined {
 // 2026-12-11: the order the Help page lists them in.
 export const HELP_ORDER = [
   "/dashboard", "/task", "/calendar", "/congruence", "/notebook", "/journey", "/nodes",
-  "/community", "/community/bettereveryday", "/teams",
+  "/community", "/help/guide", "/teams",
   "/business", "/business/team", "/business/payroll", "/business/bills", "/business/budget", "/invoice",
 ];

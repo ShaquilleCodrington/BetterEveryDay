@@ -9,7 +9,7 @@
 // scroll to zoom, and click a node to open it.
 //
 //   Fill     the node's own color, or its generation color
-//   Ring     its topic's color
+//   Ring     its parent's color (2026-12-16; a top node: its own)
 //   Faded    someone else's node
 //
 // Drawing and physics: react-force-graph-2d (MIT).
@@ -28,6 +28,7 @@ import ForceGraph2D, {
 } from "react-force-graph-2d";
 
 import { ColorDot } from "../editor/NodeMark";
+import { useTheme } from "../../../Data/workspaceMode";
 import { SHOWCASE, showcasePagePath, showcaseSlug } from "../../community/showcase";
 import { hueColor, loadGenerationHues } from "../utils/nodeColors";
 import {
@@ -37,7 +38,11 @@ import {
     type GraphLineData,
     type GraphNodeData,
 } from "./graphData";
-import { gravityForce, PHYSICS, spacingForce } from "./graphPhysics";
+import { calmForce, gravityForce, PHYSICS, spacingForce } from "./graphPhysics";
+
+// A line's end is an id until the layout swaps in the node itself.
+const endId = (end: unknown): string =>
+    typeof end === "object" && end !== null ? String((end as { id?: unknown }).id) : String(end);
 
 type DrawnNode = NodeObject<GraphNodeData>;
 type DrawnLine = LinkObject<GraphNodeData, GraphLineData>;
@@ -47,7 +52,34 @@ const radius = (node: GraphNodeData) => 5 + Math.min(node.degree, 8) * 0.8;
 // 2026-12-07: parent -> subnode lines are silver, so they stand
 // apart from related lines and backlinks.
 const LINE_COLOR = "rgba(160,175,210,0.55)";
-const PARENT_LINE_COLOR = "rgba(205,210,220,0.9)";
+
+// 2026-12-16 (Shaq): trees of knowledge, not a glob of lines.
+//  - Parent -> subnode lines get darker the further from the top they
+//    are: a first-generation line (everything hangs off the top node)
+//    says the least, so it's the faintest.
+//  - Related lines are a different colour (the light sidebar's purple)
+//    and get brighter the more links the two ends have.
+const TREE_RGB = "140,150,180";
+const RELATED_RGB = "121,92,255";
+// 2026-12-16 (Shaq): on dark mode the same lines are lighter, every one by
+// the same step, so they read as well as they do on light mode.
+const TREE_RGB_DARK = "205,212,235";
+const RELATED_RGB_DARK = "176,160,255";
+const DARK_LIFT = 1.5;
+function lineRgba(rgb: string, alpha: number, dark: boolean): string {
+    return `rgba(${rgb},${Math.min(1, dark ? alpha * DARK_LIFT : alpha)})`;
+}
+function treeAlpha(childGeneration: number): number {
+    if (childGeneration <= 2) return 0.18;
+    if (childGeneration === 3) return 0.5;
+    return 0.8;
+}
+function relatedAlpha(links: number): number {
+    return Math.min(0.9, 0.3 + 0.12 * links);
+}
+// Each kind of line pulls this hard: related lines barely pull, so the
+// trees stay apart, and a first-generation line is long and loose.
+const PULL = { child: 0.7, related: 0.04, backlink: 0.02 };
 
 const DASHES: Record<GraphLineData["kind"], number[] | null> = {
     child: null,
@@ -57,8 +89,8 @@ const DASHES: Record<GraphLineData["kind"], number[] | null> = {
 
 const LEGEND_LINES = [
     // 2026-12-07: parent -> subnode, in silver.
-    { label: "Parent → subnode", style: "solid", color: PARENT_LINE_COLOR },
-    { label: "Related", style: "dashed", color: "currentColor" },
+    { label: "Parent → subnode (darker = further down)", style: "solid", color: `rgba(${TREE_RGB},0.8)` },
+    { label: "Related (brighter = more links)", style: "dashed", color: `rgb(${RELATED_RGB})` },
     { label: "Backlink", style: "dotted", color: "currentColor" },
 ];
 
@@ -79,7 +111,7 @@ function Legend() {
                     {line.label}
                 </span>
             ))}
-            <span>Ring = topic color · Faded = someone else's</span>
+            <span>Ring = parent's color · Faded = someone else's</span>
         </div>
     );
 }
@@ -120,8 +152,38 @@ export default function NodeGraph({ userId, version, community = false, showcase
             Object.assign(drawn.current.get(node.id) ?? {}, node));
 
         drawn.current = new Map(nodes.map(node => [String(node.id), node]));
-        return { nodes, links: next.links as DrawnLine[] };
-    }, [dataText]);
+        // 2026-12-16 (Shaq): in the guide, a page naming another isn't drawn
+        // as a line; the trees and related lines say how things connect.
+        const links = (next.links as DrawnLine[]).filter(line => !(showcase && line.kind === "backlink"));
+        return { nodes, links };
+    }, [dataText, showcase]);
+
+    // 2026-12-16: how deep each node is, and how many related lines it has.
+    const [theme] = useTheme();
+    const dark = theme !== "light";
+    const lineLook = useMemo(() => {
+        const generation = new Map(data.nodes.map(node => [String(node.id), node.generation]));
+        const related = new Map<string, number>();
+        for (const line of data.links) {
+            if (line.kind !== "related") continue;
+            for (const end of [endId(line.source), endId(line.target)]) related.set(end, (related.get(end) ?? 0) + 1);
+        }
+        return {
+            color(line: DrawnLine): string {
+                if (line.kind === "child") return lineRgba(dark ? TREE_RGB_DARK : TREE_RGB, treeAlpha(generation.get(endId(line.target)) ?? 2), dark);
+                if (line.kind === "related") {
+                    const links = (related.get(endId(line.source)) ?? 0) + (related.get(endId(line.target)) ?? 0);
+                    return lineRgba(dark ? RELATED_RGB_DARK : RELATED_RGB, relatedAlpha(links), dark);
+                }
+                return LINE_COLOR;
+            },
+            length(line: DrawnLine): number {
+                if (line.kind !== "child") return PHYSICS.length[line.kind];
+                // First generation: long, so each tree gets its own space.
+                return (generation.get(endId(line.target)) ?? 2) <= 2 ? PHYSICS.length.child * 2.6 : PHYSICS.length.child * 1.4;
+            },
+        };
+    }, [data, dark]);
 
     // The canvas needs its size in pixels.
     useEffect(() => {
@@ -146,12 +208,15 @@ export default function NodeGraph({ userId, version, community = false, showcase
         const charge = graph.d3Force("charge");
         charge?.strength(PHYSICS.repel);
         charge?.distanceMax(PHYSICS.repelRange);
-        graph.d3Force("link")?.distance(
-            (line: GraphLineData) => PHYSICS.length[line.kind]);
+        graph.d3Force("link")
+            ?.distance((line: DrawnLine) => lineLook.length(line))
+            .strength((line: DrawnLine) => PULL[line.kind]);
         graph.d3Force("gravity", gravityForce(PHYSICS.gravity) as never);
         graph.d3Force("spacing", spacingForce(PHYSICS.spacing) as never);
+        // 2026-12-16 (Shaq): dragging a node far threw the rest around.
+        graph.d3Force("calm", calmForce(PHYSICS.maxSpeed) as never);
         graph.d3ReheatSimulation();
-    }, [ready, data]);
+    }, [ready, data, lineLook]);
 
     const fit = useCallback(() => {
         graphRef.current?.zoomToFit(400, 60);
@@ -159,7 +224,7 @@ export default function NodeGraph({ userId, version, community = false, showcase
         // A few nodes shouldn't be blown up to fill the screen.
         window.setTimeout(() => {
             const graph = graphRef.current;
-            if (graph && graph.zoom() > 2.5) graph.zoom(2.5, 200);
+            if (graph && graph.zoom() > 4) graph.zoom(4, 200);
         }, 450);
     }, []);
 
@@ -179,6 +244,15 @@ export default function NodeGraph({ userId, version, community = false, showcase
         return () => window.clearTimeout(timer);
     }, [ready, fit]);
 
+    // 2026-12-16 (Shaq): always open fitted to the screen. The space the
+    // graph sits in can still be growing after the first fit, so it fits
+    // again when its size changes, until you move the view yourself.
+    useEffect(() => {
+        if (!ready || touched.current) return;
+        const timer = window.setTimeout(() => { if (!touched.current) fit(); }, 120);
+        return () => window.clearTimeout(timer);
+    }, [ready, size.width, size.height, fit]);
+
     const fitWhenSettled = useCallback(() => {
         if (fitted.current || touched.current) return;
         fitted.current = true;
@@ -191,14 +265,15 @@ export default function NodeGraph({ userId, version, community = false, showcase
         const size = radius(node);
 
         context.save();
-        context.globalAlpha = node.own ? 1 : 0.5;
+        // 2026-12-16 (Shaq): the guide's nodes are drawn at full colour.
+        context.globalAlpha = node.own || showcase ? 1 : 0.5;
 
         context.beginPath();
         context.arc(x, y, size, 0, 2 * Math.PI);
         context.fillStyle = node.color;
         context.fill();
         context.lineWidth = 2;
-        context.strokeStyle = node.topicColor;
+        context.strokeStyle = node.ringColor;
         context.stroke();
 
         // Labels are hidden when zoomed far out, except for topics.
@@ -245,7 +320,8 @@ export default function NodeGraph({ userId, version, community = false, showcase
                 onPointerDown={() => { touched.current = true; }}
                 onWheel={() => { touched.current = true; }}
                 style={{
-                    flex: 1, minHeight: "320px", overflow: "hidden", padding: 0,
+                    // 2026-12-16: taller, so a fitted graph is big enough to read.
+                    flex: 1, minHeight: "max(420px, 62vh)", overflow: "hidden", padding: 0,
                 }}
             >
                 {data.nodes.length === 0 && (
@@ -274,8 +350,8 @@ export default function NodeGraph({ userId, version, community = false, showcase
                             context.arc(node.x ?? 0, node.y ?? 0, radius(node) + 3, 0, 2 * Math.PI);
                             context.fill();
                         }}
-                        linkColor={line => line.kind === "child" ? PARENT_LINE_COLOR : LINE_COLOR}
-                        linkWidth={line => line.kind === "related" ? 1 : 1.5}
+                        linkColor={line => lineLook.color(line)}
+                        linkWidth={line => line.kind === "related" ? 1.4 : 1.5}
                         linkLineDash={line => DASHES[line.kind]}
                         linkDirectionalArrowLength={line => line.kind === "child" ? 5 : 0}
                         // Stops the arrow at the subnode's edge.
@@ -284,7 +360,9 @@ export default function NodeGraph({ userId, version, community = false, showcase
                         d3AlphaDecay={PHYSICS.cooling}
                         // 2026-12-07: more layout before the first frame, so
                         // the first fit is close to the final one.
-                        warmupTicks={60}
+                        warmupTicks={140}
+                        // 2026-12-16: a node you drag stays where you put it.
+                        onNodeDragEnd={node => { node.fx = node.x; node.fy = node.y; }}
                         cooldownTime={8000}
                         onEngineStop={fitWhenSettled}
                         onNodeClick={node => navigate(node.path)}

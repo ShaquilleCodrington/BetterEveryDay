@@ -270,6 +270,9 @@
   color: rgba(160, 190, 255, 0.7);
   margin: var(--space-xs) 0 0;
 }
+/* 2026-12-16 (Shaq): the same blue, dark enough to read on the light page. */
+:root[data-theme="light"] .help-section-subtitle,
+:root[data-theme="light"] .help-about-tagline { color: rgba(0, 90, 190, 0.85); }
 
 .help-section-body > p {
   font-size: var(--font-size-sm);
@@ -392,6 +395,10 @@
   background: rgba(120, 160, 255, 0.07);
 }
 .help-callout-note .help-callout-title { color: rgba(180, 210, 255, 0.95); }
+/* 2026-12-16 (Shaq): the same green, orange and blue, dark enough to read on the light page. */
+:root[data-theme="light"] .help-callout-tip .help-callout-title { color: rgb(20, 120, 70); }
+:root[data-theme="light"] .help-callout-warning .help-callout-title { color: rgb(160, 90, 0); }
+:root[data-theme="light"] .help-callout-note .help-callout-title { color: rgb(0, 90, 190); }
 
 /* ── Mood cards (Congruence) ────────────────────────────────────────────── */
 .help-mood-cards {
@@ -525,6 +532,9 @@
   font-size: 14px;
 }
 
+/* 2026-12-16 (Shaq): a still copy of the ? button inside help text. */
+.help-mark { display: inline-flex; vertical-align: middle; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 2px; border-radius: 50%; border: 1px solid var(--border-btn); background: var(--bg-btn); color: var(--accent-text-btn, inherit); font-weight: 700; font-size: 12px; }
+
 .context-help-popup {
   width: min(560px, 90vw);
   max-height: 78vh;
@@ -539,6 +549,10 @@
      text), so it gets a much more solid background instead. */
   background: rgba(16, 10, 40, 0.97);
 }
+
+/* 2026-12-16 (Shaq): light mode had the dark popup with dark words on it,
+   so the help couldn't be read. Light mode gets the paper colour. */
+:root[data-theme="light"] .context-help-popup { background: var(--bg-menu); color: var(--text-base); }
 
 .context-help-popup-header {
   display: flex;

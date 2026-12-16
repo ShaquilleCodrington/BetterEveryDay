@@ -24,7 +24,7 @@ import { hiddenPageIds, hubLabel } from "../Features/business/features";
 import type { LucideIcon } from "lucide-react";
 import {
     Briefcase, CalendarDays, FileText, ListTodo, Network, NotebookTabs,
-    Handshake, PanelsTopLeft, PiggyBank, Receipt, Road, Signpost, Sticker, Users, Wallet,
+    Handshake, PanelsTopLeft, PiggyBank, Receipt, Road, Share2, Signpost, Sticker, Users, Wallet,
 } from "lucide-react";
 
 export type WorkspaceMode = "personal" | "business";
@@ -150,6 +150,9 @@ const BUSINESS_PAGES: ModePage[] = [
     // after the Hub; Bills below Budget; Invoices second to last; Payroll last.
     { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
     { id: "team", label: "Team", icon: Users, path: "/business/team" },
+    // 2026-12-16 (Shaq): Shared is a main page with its own tab, so you can
+    // make and work on what you share without going anywhere else.
+    { id: "shared", label: "Shared", icon: Share2, path: "/business/shared" },
     { id: "calendar", label: "Calendar", icon: CalendarDays, path: "/calendar" },
     { id: "budget", label: "Budget", icon: PiggyBank, path: "/business/budget" },
     { id: "bills", label: "Bills", icon: Receipt, path: "/business/bills" },

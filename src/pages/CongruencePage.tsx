@@ -16,7 +16,7 @@
 
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { getTaskCountByMood, getTasksByMood, getUpcomingTaskTitle } from "../Data/taskStorage";
+import { getLastWorkedTaskTitle, getTaskCountByMood, getTasksByMood, getUpcomingTaskTitle } from "../Data/taskStorage";
 import Tooltip from "../Components/Tooltip";
 
 // ── Mood card definitions ────────────────────────────────────────────────
@@ -38,10 +38,10 @@ const stateCards = [
   {
     title:       "Planning",
     moodKey:     "Planning",      // matches MOOD_THEMES.Planning in starfield.js
-    description: "Organise ideas and prepare for execution.",
+    description: "Organize ideas and prepare for execution.",
     buttonText:  "Start Planning",
     route:       "/planning",
-    tooltip:     "Switch to Planning and see tasks for organising ahead",
+    tooltip:     "Switch to Planning and see tasks for organizing ahead",
 
     accentColor: "rgba(255, 180, 60, 0.6)",
     accentGlow:  "rgba(255, 160, 40, 0.15)",
@@ -156,11 +156,12 @@ export default function CongruencePage() {
                 <div className="state-preview">
                   <p>
                     <strong>Last Session</strong><br />
-                    {getUpcomingTaskTitle(getTasksByMood(state.title))}
+                    {getLastWorkedTaskTitle(getTasksByMood(state.title))}
                   </p>
                   <p>
                     <strong>Ready Tasks</strong><br />
-                    {getTaskCountByMood(state.title)} Task/s
+                    {/* 2026-12-16: "1 task", "3 tasks" (was "Task/s"). */}
+                    {(() => { const n = getTaskCountByMood(state.title); return `${n} ${n === 1 ? "task" : "tasks"}`; })()}
                   </p>
                   <p>
                     <strong>Next Task up</strong><br />

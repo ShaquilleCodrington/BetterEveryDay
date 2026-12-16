@@ -26,11 +26,11 @@ export default function NodeMark({ node, graph }: {
     node: KnowledgeNode;
     graph: KnowledgeGraph;
 }) {
-    const { topic, generation, color, topicColor } = nodeLook(graph, node);
+    const { topic, generation, color, ringColor } = nodeLook(graph, node);
 
     return (
         <span role="img" aria-label={`Topic: ${topic.title}, generation ${generation}`}>
-            <ColorDot color={color} ring={topicColor} />
+            <ColorDot color={color} ring={ringColor} />
         </span>
     );
 }

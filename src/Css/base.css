@@ -116,7 +116,7 @@
   --font-size-base:   14px;
   --font-size-sm:     12px;
   --font-size-xs:     11px;
-  --font-size-label:  9px;
+  --font-size-label:  10.5px; /* 2026-12-16 (Shaq): was 9px, too small to read */
   --font-size-h1:     22px;
   --font-size-h2:     16px;
   --font-size-h3:     13px;
@@ -317,16 +317,18 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --text-sidebar:        hsl(var(--light-ink) / 0.62);
   --text-sidebar-active: hsl(var(--light-ink));
 
-  --border-panel:     hsl(var(--light-ink) / 0.30);
-  --border-panel-hover: hsl(var(--light-ink) / 0.45);
-  --border-sidebar:   hsl(var(--light-ink) / 0.22);
-  --border-toolbar:   hsl(var(--light-ink) / 0.22);
-  --border-input:     hsl(var(--light-ink) / 0.34);
+  /* 2026-12-16 (Shaq): outlines about 1.5x darker so panels, boxes and
+     buttons stand out from the light page. */
+  --border-panel:     hsl(var(--light-ink) / 0.45);
+  --border-panel-hover: hsl(var(--light-ink) / 0.65);
+  --border-sidebar:   hsl(var(--light-ink) / 0.33);
+  --border-toolbar:   hsl(var(--light-ink) / 0.33);
+  --border-input:     hsl(var(--light-ink) / 0.50);
   --border-input-focus: rgba(0, 113, 227, 0.55);
-  --border-btn:       hsl(var(--light-ink) / 0.38);
+  --border-btn:       hsl(var(--light-ink) / 0.55);
   --border-btn-hover: rgba(0, 113, 227, 0.45);
   --border-btn-primary: rgba(0, 113, 227, 0.40);
-  --border-hr:        hsl(var(--light-ink) / 0.22);
+  --border-hr:        hsl(var(--light-ink) / 0.33);
 
   --accent-glow-btn:       rgba(0, 113, 227, 0.05);
   --accent-glow-btn-hover: rgba(0, 113, 227, 0.12);

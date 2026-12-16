@@ -60,7 +60,9 @@ import {
 } from "../Features/notes/utils/knowledgeRules";
 import {
     DEFAULT_GENERATION_HUES,
+    type GenerationColor,
     hueColor,
+    hueOf,
     loadGenerationHues,
     nodeHue,
     nodeLook,
@@ -97,7 +99,7 @@ function GenerationColors({ onChanged }: { onChanged: () => void }) {
     const [open, setOpen] = useState<number | null>(null);
     const hues = loadGenerationHues();
 
-    function save(next: number[]) {
+    function save(next: GenerationColor[]) {
         saveGenerationHues(next);
         onChanged();
     }
@@ -131,7 +133,7 @@ function GenerationColors({ onChanged }: { onChanged: () => void }) {
             {open !== null && (
                 <div style={{ marginTop: "16px" }}>
                     <HueRing
-                        hue={hues[open]}
+                        hue={hueOf(hues[open])}
                         size={140}
                         onChange={hue => save(hues.map(
                             (old, index) => index === open ? hue : old))}
@@ -547,7 +549,7 @@ function NodeDetail({ nodeId, userId, onChanged }: NodesPageProps & {
             <h3>Color</h3>
             <div style={{ ...row, gap: "24px" }}>
                 <HueRing
-                    hue={nodeHue(node, look.generation)}
+                    hue={hueOf(nodeHue(node, look.generation))}
                     size={140}
                     onChange={hue => { setNodeColor(node.id, hue, userId); onChanged(); }}
                 />

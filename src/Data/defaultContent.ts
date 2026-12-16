@@ -360,17 +360,20 @@ export function createDefaultListBlock(
 export function createDefaultChecklistBlock(
     id: string,
     pageId: string,
-    items: string[]
+    items: string[],
+    // 2026-12-16 (Shaq): a checklist's first line is its title.
+    title?: string
 ): CheckBlock {
+    const lines = items.map((text, index) => ({
+        id: `${id}-item-${index + 1}`,
+        text,
+        checked: false,
+    }));
     return {
         id,
         pageId,
         type: "checklist",
-        content: items.map((text, index) => ({
-            id: `${id}-item-${index + 1}`,
-            text,
-            checked: false,
-        })),
+        content: title ? [{ id: `${id}-title`, text: title, checked: false, heading: true }, ...lines] : lines,
         createdAt: new Date().toISOString(),
         updatedAt: DEFAULT_UPDATED_AT,
     };
@@ -651,7 +654,7 @@ function createPianoExperience(
                     "Day 3: first five notes of Ode to Joy",
                     "Day 4: the whole tune, slowly",
                     "Day 5: play it for someone",
-                ]),
+                ], "This week"),
             (id, page) =>
                 createDefaultHeadingBlock(id, page, "What I noticed"),
             (id, page) =>
@@ -1160,7 +1163,7 @@ function createStartHereExperience(
                     "Make a page and type [[ with a topic you care about",
                     "Take the tour: Community > BetterEveryDay",
                     "Working with others? Switch to Business and make a group",
-                ]),
+                ], "Your first steps"),
         ]),
     };
 }

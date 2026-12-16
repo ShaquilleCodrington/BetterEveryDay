@@ -6,6 +6,7 @@ import ReminderLinks from "../Features/schedule/ReminderLinks";
 import type { Schedule } from "../Features/schedule/schedule";
 import { useAuthConnector } from "../Services/firebase/connector";
 import { TASK_STATUSES } from "../Data/tasks";
+import { DateField } from "./DateTimeFields";
 
 type CreateTaskPopupProps = {
   onClose: () => void;
@@ -92,7 +93,7 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate, ini
 
         <div className="form-field">
           <label>Due Date</label>
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          <DateField label="Due date" value={dueDate} onChange={setDueDate} />
         </div>
 
         {/* 2026-12-12: time, repeat and reminders (optional). */}

@@ -18,6 +18,7 @@ import { PRESETS, PRESET_LIST, type NotificationSoundPreset } from "../../Data/s
 import { getReminderPreset, playReminderSound } from "../../Data/notificationSound";
 import ScheduleFields from "./ScheduleFields";
 import { useConfirmDelete } from "../../Components/ConfirmDialog";
+import { DateField } from "../../Components/DateTimeFields";
 
 type Props = {
     reminder: Reminder;
@@ -55,7 +56,7 @@ export default function ReminderPopup({ reminder, isNew, onSaved, onDeleted, onC
 
                 <div className="form-field">
                     <label>Day</label>
-                    <input type="date" value={draft.day} onChange={(e) => set({ day: e.target.value })} />
+                    <DateField value={draft.day} onChange={(day) => set({ day })} />
                 </div>
 
                 <ScheduleFields

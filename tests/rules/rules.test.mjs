@@ -233,6 +233,14 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("owner adds the manager to tA", updateDoc(doc(owner, "businesses", B, "employees", "e3"), { teamIds: ["tA"] }), true);
   await check("now in tA, the manager ticks the shared task", updateDoc(S(mgr, "s2"), { task: { status: "Completed", checklist: [] }, updatedAt: "2026-12-12T12:00:00Z", updatedBy: "mgr" }), true);
   await check("the sharer turns it view-only", updateDoc(S(staff, "s2"), { access: "view" }), true);
+  // 2026-12-16 (Shaq): reminders, whole notebooks and folders.
+  await check("staff shares a reminder with everyone", setDoc(S(staff, "r1"), item({ kind: "reminder", task: null, reminder: { text: "Mock interviews", day: "2026-12-18", time: "18:00", repeat: "none" } })), true);
+  await check("staff shares a notebook with everyone (edit)", setDoc(S(staff, "n1"), item({ kind: "notebook", access: "edit", task: null, book: { sections: [{ title: "Job hunt", pages: [{ title: "Questions", blocks: [] }] }] } })), true);
+  await check("staff shares a folder with their team tA", setDoc(S(staff, "f1"), item({ kind: "folder", teamId: "tA", task: null, book: { sections: [] } })), true);
+  await check("can't share a made-up kind", setDoc(S(staff, "x1"), item({ kind: "spreadsheet" })), false);
+  await check("manager edits the shared notebook's pages (edit access)", updateDoc(S(mgr, "n1"), { book: { sections: [{ title: "Job hunt", pages: [{ title: "Questions", blocks: [{ type: "text", text: "Why us?" }] }] }] }, updatedAt: "2026-12-16T11:00:00Z", updatedBy: "mgr" }), true);
+  await check("manager can't change a view-only reminder", updateDoc(S(mgr, "r1"), { reminder: { text: "Moved", day: "2026-12-19", time: "", repeat: "none" }, updatedBy: "mgr" }), false);
+  await check("manager can't turn a notebook into a task", updateDoc(S(mgr, "n1"), { kind: "task", updatedBy: "mgr" }), false);
   await check("the sharer can't hand it to someone else", updateDoc(S(staff, "s2"), { ownerUid: "mgr" }), false);
   await check("view-only now: the manager can't tick it back", updateDoc(S(mgr, "s2"), { task: { status: "In Progress", checklist: [] }, updatedBy: "mgr" }), false);
   await setDoc(S(owner, "s8"), item({ ownerUid: "owner", ownerName: "Owner", updatedBy: "owner" }));

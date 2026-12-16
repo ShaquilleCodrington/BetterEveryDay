@@ -120,6 +120,8 @@ import ReminderWatcher from "./Features/schedule/ReminderWatcher";
 import { useScheduleEffects } from "./Features/schedule/useScheduleEffects";
 import { useReminderGoogleSync, useReminders } from "./Features/schedule/useReminders";
 import { useSharedTaskSync } from "./Features/business/useSharedTaskSync";
+import ThumbButton, { OPEN_SIDEBAR_EVENT } from "./Components/ThumbButton";
+import QuickFind from "./Components/QuickFind";
 
 // Pages are loaded the first time they are opened (code splitting).
 const FocusPage = lazy(() => import("./pages/FocusPage"));
@@ -174,6 +176,12 @@ type AuthStatus = "loading" | "login";
 function ShowcaseRoute() {
   const { slug } = useParams();
   return <ShowcaseSection slug={slug} userId="" />;
+}
+
+// 2026-12-16: the guide's old address (Community) still works.
+function OldGuideLink() {
+  const { slug } = useParams();
+  return <Navigate to={slug ? `/help/guide/${slug}` : "/help/guide"} replace />;
 }
 
 function OpenGroupsRoute() {
@@ -326,8 +334,9 @@ function MainApplication({
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/calendar" element={<CalendarRoute />} />
 
-        {/* 2026-11-29: the Feedback Board is now the first Community page. */}
-        <Route path="/feedback" element={<Navigate to="/community" replace />} />
+        {/* 2026-11-29: the Feedback Board is now the first Community page.
+            2026-12-16 (Shaq): Open groups come first; the board is /community/feedback. */}
+        <Route path="/feedback" element={<Navigate to="/community/feedback" replace />} />
 
         {/* 2026-11-29: your own nodes. */}
         <Route
@@ -340,17 +349,10 @@ function MainApplication({
           element={<NodesPage userId={currentUser?.uid ?? null} details />}
         />
 
-        {/* 2026-12-10: the BetterEveryDay tour is open to everyone, signed in or not. */}
-        <Route
-          path="/community/bettereveryday/:slug?"
-          element={
-            currentUser ? (
-              <CommunityPage userId={currentUser.uid} />
-            ) : (
-              <ShowcaseRoute />
-            )
-          }
-        />
+        {/* 2026-12-10: the BetterEveryDay tour is open to everyone, signed in or not.
+            2026-12-16 (Shaq): it moved to Help (/help/guide); old links go there. */}
+        <Route path="/help/guide/:slug?" element={<ShowcaseRoute />} />
+        <Route path="/community/bettereveryday/:slug?" element={<OldGuideLink />} />
 
         {/* 2026-12-11: Open groups, also open to everyone (joining needs an account). */}
         <Route
@@ -375,7 +377,7 @@ function MainApplication({
               <div className="community-signin">
                 <p>The Community is the most important part of Better Every Day: the people in it shape what we build next.</p>
                 <p>Create an account to become a part of it.</p>
-                <p><Link to="/community/bettereveryday">Take the BetterEveryDay tour</Link> or <Link to="/community/groups">browse open groups</Link> while you're here.</p>
+                <p><Link to="/help/guide">Read the BetterEveryDay guide</Link> or <Link to="/community/groups">browse open groups</Link> while you're here.</p>
               </div>
             )
           }
@@ -462,6 +464,21 @@ function MainLayout({
   // Sync when the user leaves a page. Cleanup runs when the
   // path changes and when MainLayout unmounts.
   const location = useLocation();
+
+  // 2026-12-16 (Shaq): opening a page closes the sidebar, so the page gets
+  // the whole width. The toolbar's sidebar button or the thumb button
+  // brings it back. (Not on the first page the app opens on.)
+  const firstPath = useRef(location.pathname);
+  useEffect(() => {
+    if (location.pathname === firstPath.current) return;
+    firstPath.current = "";
+    setSidebarState("closed");
+  }, [location.pathname]);
+  useEffect(() => {
+    const open = () => setSidebarState("open");
+    window.addEventListener(OPEN_SIDEBAR_EVENT, open);
+    return () => window.removeEventListener(OPEN_SIDEBAR_EVENT, open);
+  }, []);
 
   useEffect(() => {
     if (!currentUser) {
@@ -636,6 +653,10 @@ function MainLayout({
           )}
           {/* 2026-12-11: first-time walkthrough (skippable). */}
           <Walkthrough />
+          {/* 2026-12-16 (Shaq): the thumb button (back to the top, plus shortcuts). */}
+          <ThumbButton />
+          {/* 2026-12-16 (Shaq): Ctrl+K finds anything you've made. */}
+          <QuickFind />
           {/* 2026-12-12: task reminders while the app is open, and missed ones. */}
           <ReminderWatcher tasks={tasks} reminders={reminders} />
 

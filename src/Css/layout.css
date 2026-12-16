@@ -1308,7 +1308,7 @@
 .focus-tabs--two-rows .focus-tabs__row:not(.focus-tabs__row--back) { z-index: 1; padding-top: 0; }
 
 /* ── Personal home page under the Dashboard tabs (2026-12-09) ─────────── */
-.home-page__header h1 { margin: 0 0 4px; font-size: 1.7rem; }
+.home-page__header h1 { margin: 0 0 4px; font-size: var(--font-size-h1); } /* 2026-12-16: same as every page title */
 .home-muted { color: var(--text-muted); font-size: var(--font-size-sm); margin: 0; }
 .home-grid {
   display: grid;
@@ -1548,3 +1548,85 @@ html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs
 .tabs-x-ask p { color: var(--text-base); line-height: 1.5; }
 .tabs-x-ask__check { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--text-base); text-transform: none; letter-spacing: normal; font-weight: 500; }
 .tabs-x-ask__check input { width: auto; margin: 0; }
+
+/* ── Thumb button (2026-12-16, Shaq) ───────────────────────────────────────
+   Components/ThumbButton.tsx. Back to the top on click; a ring of three
+   shortcuts on hover, right-click or a long press. Existing colours only. */
+.thumb-button {
+  position: fixed; z-index: 950;
+  width: 48px; height: 48px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: var(--bg-solid);
+  color: var(--text-base);
+  border: 1px solid var(--border-btn);
+  box-shadow: var(--shadow-panel);
+  opacity: 0.82;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  transition: opacity 0.18s, transform 0.18s, box-shadow 0.18s;
+}
+.thumb-button:hover, .thumb-button--open { opacity: 1; transform: none; }
+.thumb-button--open { box-shadow: 0 0 0 4px var(--accent-glow-input), var(--shadow-panel); }
+.thumb-button--dragging { cursor: grabbing; opacity: 1; }
+/* Typing on a computer: faded and out of the way until you point at it. */
+.thumb-button--typing { opacity: 0.22; }
+.thumb-button--typing:hover { opacity: 1; }
+
+.thumb-dim {
+  position: fixed; inset: 0; z-index: 940;
+  background: rgba(0, 0, 0, 0.45);
+  animation: thumb-fade 0.15s ease;
+}
+.thumb-ring { position: fixed; inset: 0; z-index: 960; pointer-events: none; }
+.thumb-ring__item {
+  position: fixed;
+  pointer-events: auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; white-space: nowrap;
+  border-radius: 999px;
+  background: var(--bg-solid);
+  color: var(--text-base);
+  border: 1px solid var(--border-btn);
+  box-shadow: var(--shadow-panel);
+  font-size: var(--font-size-sm);
+  animation: thumb-pop 0.16s ease both;
+}
+.thumb-ring__item:hover { transform: scale(1.04); background: var(--bg-solid); }
+@keyframes thumb-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes thumb-fade { from { opacity: 0; } to { opacity: 1; } }
+
+.thumb-find {
+  position: fixed; z-index: 970; top: 12px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px;
+  width: min(420px, calc(100vw - 24px)); box-sizing: border-box;
+  padding: 6px 8px 6px 12px;
+  background: var(--bg-solid); color: var(--text-base);
+  border: 1px solid var(--border-btn); border-radius: 12px;
+  box-shadow: var(--shadow-panel);
+}
+.thumb-find input { flex: 1; min-width: 0; }
+.thumb-find button { padding: 4px 8px; }
+.thumb-find__none { font-size: var(--font-size-xs); color: var(--text-muted); white-space: nowrap; }
+
+.thumb-settings__row { display: flex; align-items: center; gap: 8px; color: var(--text-base); text-transform: none; letter-spacing: normal; font-size: 13px; }
+.thumb-settings__row input { width: auto; margin: 0; }
+.thumb-settings__help { margin: 6px 0 12px; font-size: 11px; color: var(--text-faint); }
+.thumb-settings__pick { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+@media (prefers-reduced-motion: reduce) { .thumb-ring__item, .thumb-dim { animation: none; } }
+.thumb-ring__item--small { padding: 7px; border-radius: 50%; }
+
+/* 2026-12-16 (Shaq): Ctrl+K quick find. */
+.quick-find__overlay { align-items: flex-start; padding-top: 12vh; }
+.quick-find { width: min(620px, 92vw); padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.quick-find__box { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border: 1px solid var(--border-input); border-radius: 10px; background: var(--bg-input); }
+.quick-find__box input { flex: 1; border: none; background: transparent; font-size: var(--font-size-base); padding: 8px 0; outline: none; color: inherit; }
+.quick-find__key { font-size: var(--font-size-xs); color: var(--text-faint); border: 1px solid var(--border-input); border-radius: 5px; padding: 1px 6px; }
+.quick-find__empty { margin: 6px 8px; font-size: var(--font-size-sm); color: var(--text-muted); }
+.quick-find__list { list-style: none; margin: 0; padding: 0; max-height: 52vh; overflow-y: auto; }
+.quick-find__hit { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; border: 1px solid transparent; background: transparent; padding: 8px 10px; border-radius: 8px; }
+.quick-find__hit--on { background: var(--bg-btn-hover); border-color: var(--border-btn); }
+.quick-find__icon { display: inline-flex; color: var(--text-muted); }
+.quick-find__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.quick-find__where { font-size: var(--font-size-xs); color: var(--text-muted); white-space: nowrap; }

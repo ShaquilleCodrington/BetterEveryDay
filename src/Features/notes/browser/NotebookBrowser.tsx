@@ -13,7 +13,7 @@ import { useConfirmDelete } from "../../../Components/ConfirmDialog";
 import Tooltip from "../../../Components/Tooltip";
 import SortControl from "../../../Components/SortControl";
 import type { SortDirection } from "../../../Components/SortControl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 // 2026-11-10: shared notebook browser state (rename / add-existing / page lookup)
 import {
     useNotebookBrowserState,
@@ -52,6 +52,23 @@ interface NotebookBrowserProps
 }
 
 
+
+// 2026-12-16 (Shaq): when each notebook was last opened, on this device.
+const NOTEBOOK_OPENED_KEY = "bettereveryday:notebookOpened";
+function useNotebookOpenedTimes(selectedId: string | null | undefined): Record<string, string> {
+    const [times, setTimes] = useState<Record<string, string>>(() => {
+        try { return JSON.parse(localStorage.getItem(NOTEBOOK_OPENED_KEY) || "{}"); } catch { return {}; }
+    });
+    useEffect(() => {
+        if (!selectedId) return;
+        setTimes((old) => {
+            const next = { ...old, [selectedId]: new Date().toISOString() };
+            localStorage.setItem(NOTEBOOK_OPENED_KEY, JSON.stringify(next));
+            return next;
+        });
+    }, [selectedId]);
+    return times;
+}
 
 export default function NotebookBrowser(
 {
@@ -130,19 +147,25 @@ const {
 const { requestDelete, confirmDialog } = useConfirmDelete();
 
 // 2026-12-09 (Shaq): notebooks get the same Sort as journeys.
-const [sortField, setSortField] = useState("created");
+// 2026-12-16 (Shaq): by default the notebooks you opened last come first,
+// so what you use most stays at the top. Sort still changes it.
+const [sortField, setSortField] = useState("opened");
 const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
 const sortFieldOptions = [
+    { value: "opened", label: "Last Opened" },
     { value: "title", label: "Title" },
     { value: "created", label: "Created" },
     { value: "updated", label: "Recent Activity" },
 ];
+const openedAt = useNotebookOpenedTimes(selectedNotebookId);
 const sortedNotebooks = [...notebooks].sort((a, b) => {
     const order = sortField === "title"
         ? (a.title || "").localeCompare(b.title || "")
         : sortField === "updated"
             ? (a.updatedAt || "").localeCompare(b.updatedAt || "")
-            : (a.createdAt || "").localeCompare(b.createdAt || "");
+            : sortField === "opened"
+                ? (openedAt[a.id] || a.updatedAt || "").localeCompare(openedAt[b.id] || b.updatedAt || "")
+                : (a.createdAt || "").localeCompare(b.createdAt || "");
     return sortDirection === "asc" ? order : -order;
 });
 

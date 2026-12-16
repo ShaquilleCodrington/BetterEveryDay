@@ -84,7 +84,7 @@ function handleChecklistChange(taskId: string, items: ChecklistItem[]) {
 
       {/*if no focused task show   */}
       {planningTasks.length == 0 ? (
-        <p>No Planning Task Avaliable.</p>
+        <p>No Planning Task Available.</p>
       ) : (
         //else show this
         planningTasks.map((task) => (

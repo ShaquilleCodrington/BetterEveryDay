@@ -1,17 +1,24 @@
 import { Fragment, useState, useSyncExternalStore } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import type { ReactNode } from "react";
-import CheckList from "./Checklist";
+import CheckList, { checklistProgress } from "./Checklist";
 import type { ChecklistItem } from "./Checklist";
 import { TASK_STATUSES, taskStatusLabel } from "../Data/tasks";
+import { DateField } from "./DateTimeFields";
 
 // ── Field order (shared by every task card) ─────────────────────────────
 // One order for all cards, saved on this computer. Lives in this file so
 // there are no extra store/editor files to maintain.
 
 type TaskCardField = "dueDate" | "title" | "status" | "mood" | "priority";
+// 2026-12-16 (Shaq): the More button and the checklist's progress bar can be
+// placed too. Whatever comes last (Priority, More, progress) sits on the right.
+type CardSlot = TaskCardField | "more" | "progress";
+const RIGHT_SIDE: CardSlot[] = ["priority", "more", "progress"];
 
-const FIELD_LABELS: Record<TaskCardField, string> = {
+const FIELD_LABELS: Record<CardSlot, string> = {
+  more: "More",
+  progress: "Progress bar",
   dueDate: "Due",
   title: "Title",
   status: "Status",
@@ -19,30 +26,34 @@ const FIELD_LABELS: Record<TaskCardField, string> = {
   priority: "Priority",
 };
 
-const DEFAULT_FIELD_ORDER: TaskCardField[] = [
+const DEFAULT_FIELD_ORDER: CardSlot[] = [
   "dueDate",
   "title",
   "status",
   "mood",
   "priority",
+  "more",
+  "progress",
 ];
 
 const FIELD_ORDER_STORAGE_KEY = "taskCardFieldOrder";
 
 // Only accept a saved order that contains every field exactly once;
 // anything else falls back to the default.
-function loadFieldOrder(): TaskCardField[] {
+function loadFieldOrder(): CardSlot[] {
   try {
     const raw = localStorage.getItem(FIELD_ORDER_STORAGE_KEY);
     if (!raw) return DEFAULT_FIELD_ORDER;
 
-    const parsed = JSON.parse(raw);
+    let parsed = JSON.parse(raw);
+    // An order saved before More and the progress bar could be placed.
+    if (Array.isArray(parsed) && parsed.length === 5 && !parsed.includes("more")) parsed = [...parsed, "more", "progress"];
     if (
       Array.isArray(parsed) &&
       parsed.length === DEFAULT_FIELD_ORDER.length &&
       DEFAULT_FIELD_ORDER.every((field) => parsed.includes(field))
     ) {
-      return parsed as TaskCardField[];
+      return parsed as CardSlot[];
     }
   } catch {
     // ignore and use the default
@@ -50,7 +61,7 @@ function loadFieldOrder(): TaskCardField[] {
   return DEFAULT_FIELD_ORDER;
 }
 
-let currentFieldOrder: TaskCardField[] = loadFieldOrder();
+let currentFieldOrder: CardSlot[] = loadFieldOrder();
 const fieldOrderListeners = new Set<() => void>();
 
 function subscribeToFieldOrder(listener: () => void) {
@@ -64,7 +75,7 @@ function getFieldOrderSnapshot() {
   return currentFieldOrder;
 }
 
-function moveField(field: TaskCardField, direction: -1 | 1) {
+function moveField(field: CardSlot, direction: -1 | 1) {
   const index = currentFieldOrder.indexOf(field);
   const target = index + direction;
   if (index === -1 || target < 0 || target >= currentFieldOrder.length) return;
@@ -83,7 +94,8 @@ function moveField(field: TaskCardField, direction: -1 | 1) {
 }
 
 // Up/down buttons shown inside the open accordion.
-function FieldOrderEditor({ order }: { order: TaskCardField[] }) {
+// 2026-12-16 (Shaq): More and the progress bar can be moved here too.
+function FieldOrderEditor({ order }: { order: CardSlot[] }) {
   return (
     // 2026-12-12 (Shaq): folded away, so an open card isn't a wall of buttons.
     // 2026-12-12 (Shaq, round 8): open by default, plainer name. It still
@@ -95,7 +107,7 @@ function FieldOrderEditor({ order }: { order: TaskCardField[] }) {
           key={field}
           style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "4px" }}
         >
-          <span style={{ minWidth: "90px" }}>
+          <span style={{ minWidth: "180px" }}>
             {index + 1}. {FIELD_LABELS[field]}
           </span>
           <button
@@ -256,14 +268,10 @@ export default function TaskCard({
     dueDate: (
       <span key="dueDate" className="task-chip task-chip--edit">
         <strong>Due</strong>
-        <input
-          type="date"
-          className="task-chip__field"
-          aria-label="Due date"
-          value={dueDate}
-          onChange={(event) => edit({ dueDate: event.target.value })}
-          {...keepInside}
-        />
+        {/* 2026-12-16 (Shaq): the same type-or-pick date box as everywhere else. */}
+        <span {...keepInside}>
+          <DateField label="Due date" value={dueDate} onChange={(value) => edit({ dueDate: value })} />
+        </span>
       </span>
     ),
     title: (
@@ -349,21 +357,38 @@ export default function TaskCard({
     </button>
   );
 
+  const progress = checklistProgress(checklist);
+  const percent = progress.total ? Math.round((progress.done / progress.total) * 100) : 0;
+  const progressChip = progress.total > 0 ? (
+    <span className="task-card-progress checklist-progress" title={`${progress.done} of ${progress.total} done`}>
+      <span className="checklist-progress__bar"><span style={{ width: `${percent}%` }} /></span>
+      <span className="checklist-progress__count">{progress.done}/{progress.total}</span>
+    </span>
+  ) : null;
+  // Where the right-hand group starts: the run of Priority/More/progress at the end.
+  const slot = (field: CardSlot) => (field === "more" ? toggle : field === "progress" ? progressChip : chips[field]);
+  let rightFrom = fieldOrder.length;
+  while (rightFrom > 0 && RIGHT_SIDE.includes(fieldOrder[rightFrom - 1])) rightFrom--;
+
   return (
     <div className="glass-panel task-card">
       <div
         className="task-card-header"
         onClick={() => setIsOpen(!isOpen)}
       >
-        {/* 2026-12-12 (Shaq, round 8): More/Less sits right after Mood,
-            wherever Mood is in the arranged order. Still a button; a click
-            anywhere else on the header toggles the card too. */}
-        {fieldOrder.map((field) => (
-          <Fragment key={field}>
-            {chips[field]}
-            {field === "mood" && toggle}
-          </Fragment>
+        {/* 2026-12-16 (Shaq): More and the progress bar are placed like the
+            other fields. The last few (Priority, More, progress) sit on the
+            right. A click anywhere else on the header toggles the card too. */}
+        {fieldOrder.slice(0, rightFrom).map((field) => (
+          <Fragment key={field}>{slot(field)}</Fragment>
         ))}
+        {rightFrom < fieldOrder.length && (
+          <span className="task-card-right">
+            {fieldOrder.slice(rightFrom).map((field) => (
+              <Fragment key={field}>{slot(field)}</Fragment>
+            ))}
+          </span>
+        )}
       </div>
 
       {/* 2026-11-30: notes sit right under the title, above the

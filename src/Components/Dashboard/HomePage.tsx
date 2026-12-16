@@ -26,6 +26,60 @@ import { loadNotebooks, loadPages } from "../../Features/notes/storage/notebookS
 import { loadJourneys } from "../../Features/journey/Storage/journeyStorage";
 import { getProfile } from "../../Data/profileStorage";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import CheckList, { type ChecklistItem } from "../Checklist";
+
+// 2026-12-16 (Shaq): a welcome checklist on Home, built from the real
+// checklist (its first line is the title, with the progress bar). Ticks
+// stay on this device. Quick find ticks itself the first time it's used.
+const WELCOME_KEY = "bettereveryday:welcomeTicks";
+const WELCOME_HIDDEN_KEY = "bettereveryday:welcomeHidden";
+export const QUICK_FIND_USED_KEY = "bettereveryday:quickFindUsed";
+const WELCOME_STEPS: { id: string; text: string; to: string }[] = [
+    { id: "page", text: "Write your first page in a notebook", to: "/notebook" },
+    { id: "task", text: "Make a task with a due date", to: "/task" },
+    { id: "hour", text: "Open a day on the Calendar and add something to an hour", to: "/calendar" },
+    { id: "title", text: "Add a checklist to a page (its first line is the title)", to: "/notebook" },
+    { id: "find", text: "Find anything with Ctrl+K", to: "" },
+    { id: "team", text: "Make a team or join an open group", to: "/community" },
+    { id: "guide", text: "Read the BetterEveryDay guide", to: "/help/guide" },
+];
+
+function WelcomeChecklist() {
+    const [ticks, setTicks] = useState<Record<string, boolean>>(() => {
+        try { return JSON.parse(localStorage.getItem(WELCOME_KEY) || "{}"); } catch { return {}; }
+    });
+    const [hidden, setHidden] = useState(() => localStorage.getItem(WELCOME_HIDDEN_KEY) === "1");
+    const usedFind = localStorage.getItem(QUICK_FIND_USED_KEY) === "1";
+    if (hidden) return null;
+
+    const items: ChecklistItem[] = [
+        { id: "welcome-title", text: "Getting started", checked: false, heading: true },
+        ...WELCOME_STEPS.map((step) => ({ id: step.id, text: step.text, checked: !!ticks[step.id] || (step.id === "find" && usedFind) })),
+    ];
+    function save(next: ChecklistItem[]) {
+        const map: Record<string, boolean> = {};
+        for (const item of next) if (!item.heading) map[item.id] = item.checked;
+        localStorage.setItem(WELCOME_KEY, JSON.stringify(map));
+        setTicks(map);
+    }
+    return (
+        <section className="glass-panel home-card home-card--wide home-welcome">
+            <CheckList
+                items={items}
+                onItemsChange={save}
+                renderText={(item) => {
+                    if (item.heading) return item.text;
+                    const step = WELCOME_STEPS.find((s) => s.id === item.id);
+                    return step?.to ? <Link to={step.to}>{item.text}</Link> : item.text;
+                }}
+            />
+            <button type="button" className="home-link" onClick={() => { localStorage.setItem(WELCOME_HIDDEN_KEY, "1"); setHidden(true); }}>
+                Hide this list
+            </button>
+        </section>
+    );
+}
 
 function dayLabel(date: string): string {
     return parseCalendarDate(date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -96,6 +150,7 @@ export default function HomePage() {
             </header>
 
             <div className="home-grid">
+                <WelcomeChecklist />
                 <section className="glass-panel home-card home-card--wide">
                     <h2><ListTodo size={16} aria-hidden="true" /> Today</h2>
                     {dueNow.length === 0 && <p className="home-muted">You're clear for today.</p>}
@@ -163,9 +218,9 @@ export default function HomePage() {
                         A short tour of how notebooks, tasks, journeys, nodes and groups connect, built from real pages.
                     </p>
                     <div className="home-tour__links">
-                        <button onClick={() => navigate("/community/bettereveryday")}>Take the tour</button>
-                        <button onClick={() => navigate("/community/bettereveryday?view=graph")}>See it as a graph</button>
-                        <button onClick={() => navigate("/community/bettereveryday/whats-new")}>What's new</button>
+                        <button onClick={() => navigate("/help/guide")}>Take the tour</button>
+                        <button onClick={() => navigate("/help/guide?view=graph")}>See it as a graph</button>
+                        <button onClick={() => navigate("/help/guide/whats-new")}>What's new</button>
                     </div>
                     <ul className="home-tour__news">
                         {LATEST_RELEASE.items.slice(0, 3).map((item) => <li key={item}>{item}</li>)}

@@ -1,11 +1,11 @@
 import TaskCard from "../Components/TaskCard";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CreateTaskPopup from "../Components/CreateTaskPopup";
 import EditTaskPopup from "../Components/EditTaskPopup";
 import SortControl from "../Components/SortControl";
 import type { SortDirection } from "../Components/SortControl";
 import { useOutletContext } from "react-router-dom";
-import type { Task, TaskOutletContext } from "../Data/tasks";
+import { isTaskDone, type Task, type TaskOutletContext } from "../Data/tasks";
 import
 {
     sortTasksByTitle,
@@ -15,6 +15,16 @@ import
     sortTasksByCompleted,
 }
 from "../Data/taskSorting";
+
+const TASK_LIST_VIEW_KEY = "bettereveryday:taskListView";
+
+function readTaskListView(): { field: string; direction: SortDirection; showDone: boolean } {
+  try {
+    const data = JSON.parse(localStorage.getItem(TASK_LIST_VIEW_KEY) || "null");
+    if (data && typeof data.field === "string") return { field: data.field, direction: data.direction === "desc" ? "desc" : "asc", showDone: !!data.showDone };
+  } catch { /* fall back to the default */ }
+  return { field: "dueDate", direction: "asc", showDone: false };
+}
 
 export default function TaskListPage() {
 
@@ -31,11 +41,24 @@ export default function TaskListPage() {
 
   const [showCreateTaskPopup, setShowCreateTaskPopup] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | null>(null);
+  // 2026-12-16 (Shaq): by default you see what's left to do, soonest due
+  // first; done tasks are hidden until you ask for them. Your choice is
+  // remembered on this device.
+  const saved = readTaskListView();
   const [sortField, setSortField] =
-    useState("dueDate");
+    useState(saved.field);
 
   const [sortDirection, setSortDirection] =
-      useState<SortDirection>("asc");
+      useState<SortDirection>(saved.direction);
+
+  const [showDone, setShowDone] = useState(saved.showDone);
+
+  useEffect(() => {
+    localStorage.setItem(TASK_LIST_VIEW_KEY, JSON.stringify({ field: sortField, direction: sortDirection, showDone }));
+  }, [sortField, sortDirection, showDone]);
+
+  const doneCount = tasks.filter(isTaskDone).length;
+  const shownTasks = showDone ? tasks : tasks.filter((task) => !isTaskDone(task));
 
   const sortFieldOptions =
   [
@@ -51,20 +74,20 @@ export default function TaskListPage() {
       switch (sortField)
       {
           case "title":
-              return sortTasksByTitle(tasks, sortDirection);
+              return sortTasksByTitle(shownTasks, sortDirection);
 
           case "priority":
-              return sortTasksByPriority(tasks, sortDirection);
+              return sortTasksByPriority(shownTasks, sortDirection);
 
           case "status":
-              return sortTasksByStatus(tasks, sortDirection);
+              return sortTasksByStatus(shownTasks, sortDirection);
 
           case "completed":
-              return sortTasksByCompleted(tasks, sortDirection);
+              return sortTasksByCompleted(shownTasks, sortDirection);
 
           case "dueDate":
           default:
-              return sortTasksByDueDate(tasks, sortDirection);
+              return sortTasksByDueDate(shownTasks, sortDirection);
       }
   }
 
@@ -101,6 +124,9 @@ export default function TaskListPage() {
                 setSortDirection(direction);
             }}
         />
+        <button type="button" aria-pressed={showDone} onClick={() => setShowDone(!showDone)}>
+          {showDone ? "Hide done" : `Show done (${doneCount})`}
+        </button>
     </div>
 </div>
 
@@ -117,7 +143,10 @@ export default function TaskListPage() {
         />
       }
 
-      <div className="section-heading">All Tasks</div>
+      <div className="section-heading">{showDone ? "All Tasks" : "To do"}</div>
+      {sortedTasks.length === 0 && (
+        <p className="business-muted">{doneCount > 0 ? "Everything here is done. Press Show done to see it." : "No tasks yet."}</p>
+      )}
       <div>
         {sortedTasks.map((task) =>
           <TaskCard key={task.id}

@@ -8,7 +8,7 @@
 // instead of calling localStorage directly.
 // ======================================================
 import { sortTasksByDueDate } from "./taskSorting";
-import type { Task } from "./tasks";
+import { isTaskDone, type Task } from "./tasks";
 
 {/* Storage Key */}
 const STORAGE_KEY = "tasks";
@@ -206,7 +206,8 @@ export function getUpcomingTasks(
 ): Task[] {
 
     const filtered = 
-        includeCompleted ? task : task.filter(task => !task.completed);
+        // 2026-12-16: "done" by any signal (flag, status or a fully ticked list).
+        includeCompleted ? task : task.filter(task => !isTaskDone(task));
 
         return sortTasksByDueDate(filtered).slice(0, count);
 }
@@ -221,8 +222,17 @@ export function getUpcomingTaskTitle(
     ): string
     {
         const nextTask =  getUpcomingTasks(task,)[0];
-        return nextTask ? nextTask.title : "No Upcomming Task";
+        return nextTask ? nextTask.title : "No Upcoming Task";
 
     }
+
+// 2026-12-16 (Shaq): Congruence's "Last Session" is the task you worked on
+// last (the one changed most recently), not the next one due.
+export function getLastWorkedTaskTitle(tasks: Task[]): string {
+    const last = [...tasks]
+        .filter(task => task.updatedAt)
+        .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""))[0];
+    return last ? last.title : "Nothing yet";
+}
 
 

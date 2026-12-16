@@ -56,7 +56,8 @@ export function newDayBlock(day: string, hour: number, type: DayBlock["type"], u
         hour,
         type,
         text: "",
-        items: type === "checklist" ? [{ id: crypto.randomUUID(), text: "", checked: false }] : [],
+        // 2026-12-16 (Shaq): a new checklist starts with its title line.
+        items: type === "checklist" ? [{ id: crypto.randomUUID(), text: "", checked: false, heading: true }, { id: crypto.randomUUID(), text: "", checked: false }] : [],
     };
 }
 

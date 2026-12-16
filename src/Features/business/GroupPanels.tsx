@@ -7,6 +7,8 @@
 //   SpaceSettings   company or group, and which money
 //                   pages are on
 //   MeetingsPanel   meetings on the shared calendar
+//   MeetingForm     one meeting form for the Hub, Team page and
+//   MeetingPopup    Calendar (2026-12-15)
 //   SmallTeams      teams inside the group, and who's in
 //                   each
 //   PublicPagePanel the group's public page in Open groups
@@ -14,7 +16,9 @@
 // ======================================================
 
 import { useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { DateField, TimeField } from "../../Components/DateTimeFields";
 import { auth } from "../../Services/firebase/config";
 import { createCalendarDate, parseCalendarDate } from "../Calendar/calendar";
 import { can } from "./roles";
@@ -133,30 +137,172 @@ export function SpaceSettings({ business, tier, update }: Props) {
 }
 
 // ── Meetings ─────────────────────────────────────────────────────────────
-const BLANK = (): Omit<Meeting, "id" | "createdBy"> => ({
+type MeetingDraft = Omit<Meeting, "id" | "createdBy">;
+export const BLANK_MEETING = (date?: string, start?: string): MeetingDraft => ({
     title: "",
-    date: createCalendarDate(new Date()),
-    start: "18:00",
+    date: date ?? createCalendarDate(new Date()),
+    start: start ?? "18:00",
     minutes: 60,
     teamId: null,
     where: "",
     notes: "",
 });
 
-export function MeetingsPanel({ business, tier, update }: Props) {
-    const [draft, setDraft] = useState<ReturnType<typeof BLANK> | null>(null);
-    const [editing, setEditing] = useState<string | null>(null);
+// Your rank for "who sees this" (null = you see everything).
+function myRankIn(business: BusinessData, tier: BusinessTier | null): number | null {
+    const uid = myUid();
+    return business.solo || !uid || business.ownerUid === uid ? null : tier?.rank ?? 99;
+}
+
+// 2026-12-15 (Shaq): one meeting form, used on the Team Hub, the Team page
+// and the Calendar (a picked day, or an hour in the hour view). All of them
+// make the same meeting, so it shows everywhere it's for.
+export function MeetingForm({ business, tier, update, initial, editingId, onDone }: Props & {
+    initial: MeetingDraft;
+    editingId?: string | null;
+    onDone: () => void;
+}) {
+    const [draft, setDraft] = useState<MeetingDraft>(initial);
+    const uid = myUid();
+    const teams = business.teams ?? [];
+    const myRank = myRankIn(business, tier);
+    // "Who sees this": everyone, one team, or a tier and the tiers above it.
+    // You can't pick a tier above your own (you'd lose sight of it).
+    const tierChoices = business.tiers.filter((t) => myRank === null || t.rank >= myRank);
+    const whoValue = (d: MeetingDraft) =>
+        d.teamId ? `team:${d.teamId}` : d.seenBy != null ? `rank:${d.seenBy}` : "all";
+    const setWho = (d: MeetingDraft, value: string): MeetingDraft =>
+        value.startsWith("team:") ? { ...d, teamId: value.slice(5), seenBy: null }
+            : value.startsWith("rank:") ? { ...d, teamId: null, seenBy: Number(value.slice(5)) }
+            : { ...d, teamId: null, seenBy: null };
+
+    function save() {
+        if (!draft.title.trim()) return;
+        // (A meeting for one team or some tiers never goes on the public page.)
+        const ready = { ...draft, title: draft.title.trim(), ...(whoValue(draft) !== "all" ? { onPublicPage: false } : {}) };
+        if (editingId) {
+            update((current) => ({
+                ...current,
+                meetings: (current.meetings ?? []).map((m) => (m.id === editingId ? { ...m, ...ready } : m)),
+            }));
+        } else {
+            const meeting: Meeting = { ...ready, id: crypto.randomUUID(), createdBy: uid };
+            update((current) => ({ ...current, meetings: [...(current.meetings ?? []), meeting] }));
+        }
+        onDone();
+    }
+
+    return (
+        <div className="meeting-form">
+            <input
+                autoFocus
+                placeholder="What's the meeting? (e.g. Weekly job-search check-in)"
+                value={draft.title}
+                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+            />
+            <div className="meeting-form__row">
+                <label className="business-field">Day
+                    <DateField value={draft.date} onChange={(date) => setDraft({ ...draft, date })} />
+                </label>
+                <label className="business-field">Starts
+                    <TimeField value={draft.start} onChange={(start) => setDraft({ ...draft, start })} />
+                </label>
+                <label className="business-field">Length
+                    <select value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })}>
+                        {[15, 30, 45, 60, 90, 120].map((m) => (
+                            <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`}</option>
+                        ))}
+                    </select>
+                </label>
+                <label className="business-field">Who sees this
+                    <select value={whoValue(draft)} onChange={(e) => setDraft(setWho(draft, e.target.value))}>
+                        <option value="all">Everyone</option>
+                        {teams.length > 0 && (
+                            <optgroup label="One team">
+                                {teams.map((t) => <option key={t.id} value={`team:${t.id}`}>{t.name || "Unnamed team"}</option>)}
+                            </optgroup>
+                        )}
+                        {tierChoices.length > 1 && (
+                            <optgroup label="By tier">
+                                {tierChoices.map((t, i) => (
+                                    <option key={t.id} value={`rank:${t.rank}`}>
+                                        {i === 0 && business.tiers[0]?.id === t.id ? `${t.name} only` : `${t.name} and above`}
+                                    </option>
+                                ))}
+                            </optgroup>
+                        )}
+                    </select>
+                </label>
+            </div>
+            <input
+                placeholder="Where: a room, an address or a video-call link"
+                value={draft.where}
+                onChange={(e) => setDraft({ ...draft, where: e.target.value })}
+            />
+            {/* 2026-12-11: an open group can show a meeting on its public page. */}
+            {business.publicProfile?.open && business.ownerUid === uid && whoValue(draft) === "all" && (
+                <label className="business-check">
+                    <input
+                        type="checkbox"
+                        checked={!!draft.onPublicPage}
+                        onChange={(e) => setDraft({ ...draft, onPublicPage: e.target.checked })}
+                    />
+                    Show it on the public page (the title, day and time; where it is stays for members)
+                </label>
+            )}
+            <textarea
+                placeholder="Notes (agenda, what to bring)"
+                value={draft.notes}
+                onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+            />
+            <div className="meeting-form__actions">
+                <button onClick={onDone}>Cancel</button>
+                <button className="btn-primary" disabled={!draft.title.trim()} onClick={save}>
+                    {editingId ? "Save meeting" : "Add meeting"}
+                </button>
+            </div>
+        </div>
+    );
+}
+
+// The same form in a pop-up, for the Calendar.
+export function MeetingPopup(props: Props & { date: string; start?: string; onClose: () => void }) {
+    const { date, start, onClose, ...rest } = props;
+    return createPortal(
+        <div className="popup-overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+            <div className="glass-panel popup-window meeting-popup">
+                <h2>Plan a meeting</h2>
+                <p className="business-muted">Everyone it's for sees it on their Calendar and on the Team Hub.</p>
+                <MeetingForm {...rest} initial={BLANK_MEETING(date, start)} onDone={onClose} />
+            </div>
+        </div>,
+        document.body,
+    );
+}
+
+export function MeetingsPanel({ business, tier, update, title = "Meetings" }: Props & { title?: string }) {
+    const [planning, setPlanning] = useState<{ draft: MeetingDraft; editingId: string | null } | null>(null);
     const uid = myUid();
     const today = createCalendarDate(new Date());
     const teams = business.teams ?? [];
     const teamName = (id: string | null) => (id ? teams.find((t) => t.id === id)?.name ?? "A team" : "Everyone");
     // 2026-12-11: owner, solo and guest see everything; others by tier rank.
-    const seesAll = business.solo || !uid || business.ownerUid === uid;
-    const myRank = seesAll ? null : tier?.rank ?? 99;
-    const upcoming = meetingsFor(business, myTeamIds(business), myRank).filter((m) => m.date >= today);
-    // "Who sees this": everyone, one team, or a tier and the tiers above it.
-    // You can't pick a tier above your own (you'd lose sight of it).
-    const tierChoices = business.tiers.filter((t) => myRank === null || t.rank >= myRank);
+    const seen = meetingsFor(business, myTeamIds(business), myRankIn(business, tier));
+    const upcoming = seen.filter((m) => m.date >= today);
+    // 2026-12-16 (Shaq): the last few meetings, to mark who came.
+    const past = seen.filter((m) => m.date < today).slice(-3).reverse();
+    const [marking, setMarking] = useState<string | null>(null);
+    const invited = (m: Meeting) => business.employees.filter((e) => !m.teamId || (e.teamIds ?? []).includes(m.teamId));
+    function toggleAttended(m: Meeting, employeeId: string) {
+        update((current) => ({
+            ...current,
+            meetings: (current.meetings ?? []).map((x) => {
+                if (x.id !== m.id) return x;
+                const had = x.attended ?? [];
+                return { ...x, attended: had.includes(employeeId) ? had.filter((id) => id !== employeeId) : [...had, employeeId] };
+            }),
+        }));
+    }
     const whoLabel = (m: Meeting) => {
         if (m.teamId) return teamName(m.teamId);
         if (m.seenBy != null) {
@@ -166,31 +312,8 @@ export function MeetingsPanel({ business, tier, update }: Props) {
         }
         return "Everyone";
     };
-    const whoValue = (d: ReturnType<typeof BLANK>) =>
-        d.teamId ? `team:${d.teamId}` : d.seenBy != null ? `rank:${d.seenBy}` : "all";
-    const setWho = (d: ReturnType<typeof BLANK>, value: string): ReturnType<typeof BLANK> =>
-        value.startsWith("team:") ? { ...d, teamId: value.slice(5), seenBy: null }
-            : value.startsWith("rank:") ? { ...d, teamId: null, seenBy: Number(value.slice(5)) }
-            : { ...d, teamId: null, seenBy: null };
-    // (A meeting for one team or some tiers never goes on the public page.)
     const mayChange = (m: Meeting) =>
         business.solo || !uid || m.createdBy === uid || business.ownerUid === uid || can(tier, "team", "edit");
-
-    function save() {
-        if (!draft || !draft.title.trim()) return;
-        if (whoValue(draft) !== "all") draft.onPublicPage = false;
-        if (editing) {
-            update((current) => ({
-                ...current,
-                meetings: (current.meetings ?? []).map((m) => (m.id === editing ? { ...m, ...draft, title: draft.title.trim() } : m)),
-            }));
-        } else {
-            const meeting: Meeting = { ...draft, title: draft.title.trim(), id: crypto.randomUUID(), createdBy: uid };
-            update((current) => ({ ...current, meetings: [...(current.meetings ?? []), meeting] }));
-        }
-        setDraft(null);
-        setEditing(null);
-    }
 
     function cancelMeeting(id: string) {
         update((current) => ({ ...current, meetings: (current.meetings ?? []).filter((m) => m.id !== id) }));
@@ -198,12 +321,12 @@ export function MeetingsPanel({ business, tier, update }: Props) {
 
     return (
         <section className="glass-panel business-panel">
-            <h2>Meetings</h2>
+            <h2>{title}</h2>
             <p className="business-muted">
                 Plan a meeting and everyone it's for sees it on their Calendar.
             </p>
 
-            {upcoming.length === 0 && !draft && <p className="business-muted">No meetings coming up.</p>}
+            {upcoming.length === 0 && !planning && <p className="business-muted">No meetings coming up.</p>}
             <ul className="business-list">
                 {upcoming.map((meeting) => (
                     <li key={meeting.id} className="business-row meeting-row">
@@ -221,7 +344,7 @@ export function MeetingsPanel({ business, tier, update }: Props) {
                         </span>
                         {mayChange(meeting) && (
                             <span className="meeting-row__actions">
-                                <button onClick={() => { setEditing(meeting.id); setDraft({ ...meeting }); }}>Change</button>
+                                <button onClick={() => setPlanning({ draft: { ...meeting }, editingId: meeting.id })}>Change</button>
                                 <button onClick={() => cancelMeeting(meeting.id)}>Cancel it</button>
                             </span>
                         )}
@@ -229,78 +352,58 @@ export function MeetingsPanel({ business, tier, update }: Props) {
                 ))}
             </ul>
 
-            {draft ? (
-                <div className="meeting-form">
-                    <input
-                        autoFocus
-                        placeholder="What's the meeting? (e.g. Weekly job-search check-in)"
-                        value={draft.title}
-                        onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                    />
-                    <div className="meeting-form__row">
-                        <label className="business-field">Day
-                            <input type="date" value={draft.date} onChange={(e) => setDraft({ ...draft, date: e.target.value })} />
-                        </label>
-                        <label className="business-field">Starts
-                            <input type="time" value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
-                        </label>
-                        <label className="business-field">Length
-                            <select value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: Number(e.target.value) })}>
-                                {[15, 30, 45, 60, 90, 120].map((m) => (
-                                    <option key={m} value={m}>{m < 60 ? `${m} min` : `${m / 60} hour${m > 60 ? "s" : ""}`}</option>
-                                ))}
-                            </select>
-                        </label>
-                        <label className="business-field">Who sees this
-                            <select value={whoValue(draft)} onChange={(e) => setDraft(setWho(draft, e.target.value))}>
-                                <option value="all">Everyone</option>
-                                {teams.length > 0 && (
-                                    <optgroup label="One team">
-                                        {teams.map((t) => <option key={t.id} value={`team:${t.id}`}>{t.name || "Unnamed team"}</option>)}
-                                    </optgroup>
-                                )}
-                                {tierChoices.length > 1 && (
-                                    <optgroup label="By tier">
-                                        {tierChoices.map((t, i) => (
-                                            <option key={t.id} value={`rank:${t.rank}`}>
-                                                {i === 0 && business.tiers[0]?.id === t.id ? `${t.name} only` : `${t.name} and above`}
-                                            </option>
-                                        ))}
-                                    </optgroup>
-                                )}
-                            </select>
-                        </label>
-                    </div>
-                    <input
-                        placeholder="Where: a room, an address or a video-call link"
-                        value={draft.where}
-                        onChange={(e) => setDraft({ ...draft, where: e.target.value })}
-                    />
-                    {/* 2026-12-11: an open group can show a meeting on its public page. */}
-                    {business.publicProfile?.open && business.ownerUid === uid && whoValue(draft) === "all" && (
-                        <label className="business-check">
-                            <input
-                                type="checkbox"
-                                checked={!!draft.onPublicPage}
-                                onChange={(e) => setDraft({ ...draft, onPublicPage: e.target.checked })}
-                            />
-                            Show it on the public page (the title, day and time; where it is stays for members)
-                        </label>
-                    )}
-                    <textarea
-                        placeholder="Notes (agenda, what to bring)"
-                        value={draft.notes}
-                        onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-                    />
-                    <div className="meeting-form__actions">
-                        <button onClick={() => { setDraft(null); setEditing(null); }}>Cancel</button>
-                        <button className="btn-primary" disabled={!draft.title.trim()} onClick={save}>
-                            {editing ? "Save meeting" : "Add meeting"}
-                        </button>
-                    </div>
-                </div>
+            {past.length > 0 && (
+                <>
+                    <h3 className="meeting-past__title">Past meetings</h3>
+                    <ul className="business-list">
+                        {past.map((meeting) => {
+                            const people = invited(meeting);
+                            const came = (meeting.attended ?? []).filter((id) => people.some((p) => p.id === id));
+                            return (
+                                <li key={meeting.id} className="business-row meeting-row meeting-row--past">
+                                    <span className="business-row__date">{longDate(meeting.date)}</span>
+                                    <span className="business-row__label">
+                                        <b>{meeting.title}</b>
+                                        <span className="meeting-row__meta">
+                                            {meeting.attended ? `${came.length} of ${people.length} came` : "Who came isn't marked yet"}
+                                        </span>
+                                        {marking === meeting.id && (
+                                            <span className="meeting-attended">
+                                                {people.map((p) => (
+                                                    <label key={p.id} className="meeting-attended__person">
+                                                        <input type="checkbox" checked={came.includes(p.id)} onChange={() => toggleAttended(meeting, p.id)} />
+                                                        {p.name || p.email || "Unnamed"}
+                                                    </label>
+                                                ))}
+                                            </span>
+                                        )}
+                                    </span>
+                                    {mayChange(meeting) && (
+                                        <span className="meeting-row__actions">
+                                            <button onClick={() => setMarking(marking === meeting.id ? null : meeting.id)}>
+                                                {marking === meeting.id ? "Done" : "Mark who came"}
+                                            </button>
+                                        </span>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </>
+            )}
+
+            {planning ? (
+                <MeetingForm
+                    key={planning.editingId ?? "new"}
+                    business={business}
+                    tier={tier}
+                    update={update}
+                    initial={planning.draft}
+                    editingId={planning.editingId}
+                    onDone={() => setPlanning(null)}
+                />
             ) : (
-                <button className="business-link" onClick={() => setDraft(BLANK())}>+ Plan a meeting</button>
+                <button className="business-link" onClick={() => setPlanning({ draft: BLANK_MEETING(), editingId: null })}>+ Plan a meeting</button>
             )}
         </section>
     );
@@ -388,7 +491,12 @@ export function SmallTeams({ business, tier, update }: Props) {
                                 ) : (
                                     <b>{team.name || "Unnamed team"}</b>
                                 )}
-                                <span className="business-muted">{members.length} {members.length === 1 ? "member" : "members"}</span>
+                                {/* 2026-12-15 (Shaq): while picking who to add, the count follows
+                                    the ticks (it read "0 members" with names ticked, which looked broken). */}
+                                {(() => {
+                                    const count = members.length + (askingFor === team.id ? picked.length : 0);
+                                    return <span className="business-muted">{count} {count === 1 ? "member" : "members"}</span>;
+                                })()}
                                 {canName && <button onClick={() => removeTeam(team.id)}>Remove team</button>}
                             </div>
                             {askingFor === team.id && (

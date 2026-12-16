@@ -14,8 +14,16 @@
 // ======================================================
 
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ArrowLeft, Share2 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowLeft, BookOpen, Share2 } from "lucide-react";
+import CreateTaskPopup from "../../Components/CreateTaskPopup";
+import { DateField, TimeField } from "../../Components/DateTimeFields";
+import { createCalendarDate } from "../Calendar/calendar";
+import { loadReminders } from "../../Data/reminders";
+import { loadNotebookFolders, loadNotebooks } from "../notes/storage/notebookStorage";
+import {
+    copyIntoMyNotebook, folderSnapshot, makeFolder, makeNotebook, makePageIn, makeReminder, notebookSnapshot, reminderSnapshot,
+} from "./sharedBooks";
 import type { User } from "firebase/auth";
 import type { Task } from "../../Data/tasks";
 import type { BusinessData } from "./types";
@@ -32,6 +40,8 @@ import {
     watchShared,
     type SharedAccess,
     type SharedItem,
+    type SharedKind,
+    SHARED_KIND_LABEL,
 } from "./sharedItems";
 import { TASK_STATUSES } from "../../Data/tasks";
 import CommentThread from "./CommentThread";
@@ -70,21 +80,84 @@ function useShared(business: BusinessData, user: User) {
     return { isOwner, teamIds, teamName, items, error, setError };
 }
 
+// 2026-12-16 (Shaq): what you shared follows what you write. When your own
+// page, notebook or folder changed since it was shared, the shared copy is
+// sent again the next time you open the Team or Shared page.
+function useFollowMine(business: BusinessData, user: User, tasks: Task[], items: SharedItem[] | null, myName: string) {
+    useEffect(() => {
+        if (!items) return;
+        const pages = loadPages();
+        const notebooks = loadNotebooks();
+        for (const item of items) {
+            if (item.ownerUid !== user.uid || !item.sourceId) continue;
+            if (item.kind === "page") {
+                const p = pages.find((x) => x.id === item.sourceId);
+                if (p && (p.updatedAt || "") > item.updatedAt)
+                    void updateSharedContent(business.id, item.id, { title: p.title, page: pageSnapshot(p, loadBlocks(), tasks, item.ownerName, item.page) }, myName).catch(() => {});
+            } else if (item.kind === "notebook") {
+                const n = notebooks.find((x) => x.id === item.sourceId);
+                const touched = n && pages.filter((x) => x.notebookId === n.id).some((x) => (x.updatedAt || "") > item.updatedAt);
+                if (n && ((n.updatedAt || "") > item.updatedAt || touched))
+                    void updateSharedContent(business.id, item.id, { title: n.title, book: notebookSnapshot(n, tasks, item.ownerName) }, myName).catch(() => {});
+            }
+        }
+    // Once per visit and whenever the list changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [items?.map((i) => i.id + i.updatedAt).join()]);
+}
+
 function changedWhen(item: SharedItem): string {
     return new Date(item.updatedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 // The Team page's panel: share something, then one row per shared item.
-export default function SharedPanel({ business, user, tasks }: { business: BusinessData; user: User; tasks: Task[] }) {
+export default function SharedPanel({ business, user, tasks, onCreateTask, compact = false }: { business: BusinessData; user: User; tasks: Task[]; onCreateTask?: (task: Task) => void; compact?: boolean }) {
     const { isOwner, teamIds, teamName, items, error, setError } = useShared(business, user);
+    useFollowMine(business, user, tasks, items, myCommentName(business, user));
     const teamsICanUse = (business.teams ?? []).filter((t) => isOwner || teamIds.includes(t.id));
 
-    const [kind, setKind] = useState<"task" | "page">("task");
+    // 2026-12-16 (Shaq): start by making something new right here, or by
+    // choosing something you already have. Pages, tasks, reminders, whole
+    // notebooks and folders.
+    const [mode, setMode] = useState<"create" | "choose">("create");
+    const [kind, setKind] = useState<SharedKind>("page");
     const [sourceId, setSourceId] = useState("");
+    const [newTitle, setNewTitle] = useState("");
+    const [newDay, setNewDay] = useState(() => createCalendarDate(new Date()));
+    const [newTime, setNewTime] = useState("09:00");
+    const [makingTask, setMakingTask] = useState(false);
     const [teamId, setTeamId] = useState("");
     const [access, setAccess] = useState<SharedAccess>("edit");
     const myName = myCommentName(business, user);
-    const pages = useMemo(() => loadPages().filter((p) => p.title.trim()), []);
+    const navigate = useNavigate();
+    const [listsVersion, setListsVersion] = useState(0);
+    const pages = useMemo(() => loadPages().filter((p) => p.title.trim()), [listsVersion]);
+    const notebooks = useMemo(() => loadNotebooks(), [listsVersion]);
+    const folders = useMemo(() => loadNotebookFolders(), [listsVersion]);
+    const reminders = useMemo(() => loadReminders(), [listsVersion]);
+
+    // Shares one thing you have; returns the shared item's id.
+    async function shareThing(thingKind: SharedKind, id: string): Promise<string | null> {
+        const base = { kind: thingKind, sourceId: id, ownerName: myName, teamId, access, task: null, page: null };
+        if (thingKind === "task") {
+            const t = tasks.find((x) => x.id === id);
+            return t ? shareItem(business.id, { ...base, title: t.title || "Untitled task", task: taskSnapshot(t) }) : null;
+        }
+        if (thingKind === "page") {
+            const p = loadPages().find((x) => x.id === id);
+            return p ? shareItem(business.id, { ...base, title: p.title || "Untitled page", page: pageSnapshot(p, loadBlocks(), tasks, myName) }) : null;
+        }
+        if (thingKind === "reminder") {
+            const rem = loadReminders().find((x) => x.id === id);
+            return rem ? shareItem(business.id, { ...base, title: rem.title || "Reminder", reminder: reminderSnapshot(rem) }) : null;
+        }
+        if (thingKind === "notebook") {
+            const n = loadNotebooks().find((x) => x.id === id);
+            return n ? shareItem(business.id, { ...base, title: n.title || "Untitled notebook", book: notebookSnapshot(n, tasks, myName) }) : null;
+        }
+        const f = loadNotebookFolders().find((x) => x.id === id);
+        return f ? shareItem(business.id, { ...base, title: f.title || "Untitled folder", book: folderSnapshot(f, tasks, myName) }) : null;
+    }
 
     async function share() {
         if (!sourceId) return;
@@ -95,36 +168,93 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
         setSourceId("");
         setError("");
         try {
-            if (kind === "task") {
-                const t = tasks.find((x) => x.id === id);
-                if (!t) return;
-                await shareItem(business.id, { kind, sourceId: id, ownerName: myName, teamId, access, title: t.title || "Untitled task", task: taskSnapshot(t), page: null });
-            } else {
-                const p = pages.find((x) => x.id === id);
-                if (!p) return;
-                await shareItem(business.id, { kind, sourceId: id, ownerName: myName, teamId, access, title: p.title, task: null, page: pageSnapshot(p, loadBlocks(), tasks, myName) });
-            }
+            await shareThing(kind, id);
         } catch (e) {
             console.error("[shared] share failed", e);
             setError("Couldn't share that. You can only share with teams you're in.");
         }
     }
 
+    // 2026-12-16 (Shaq): the editor opens right away; the share finishes
+    // on its own (a slow connection used to hold you on the Team page).
+    function shareInBackground(k: SharedKind, id: string) {
+        shareThing(k, id).catch((e) => console.error("[shared] share failed", e));
+    }
+
+    // 2026-12-16 (Shaq): make it, share it, then open it where it's made:
+    // a page or notebook in the full editor, a reminder on your calendar.
+    async function create() {
+        setError("");
+        if (kind === "task") { setMakingTask(true); return; }
+        try {
+            if (kind === "page") {
+                const page = makePageIn(business.name, newTitle.trim(), user.uid);
+                shareInBackground("page", page.id);
+                navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`);
+            } else if (kind === "notebook") {
+                const { notebook, page } = makeNotebook(newTitle.trim(), user.uid);
+                shareInBackground("notebook", notebook.id);
+                navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`);
+            } else if (kind === "folder") {
+                const { folder, page } = makeFolder(newTitle.trim(), user.uid);
+                shareInBackground("folder", folder.id);
+                navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`);
+            } else {
+                const rem = makeReminder(newTitle.trim(), newDay, newTime, user.uid);
+                await shareThing("reminder", rem.id);
+            }
+            setNewTitle("");
+            setListsVersion((v) => v + 1);
+        } catch (e) {
+            console.error("[shared] create failed", e);
+            setError("Couldn't make and share that. Check your connection.");
+        }
+    }
+
+    const choices: { id: string; label: string }[] =
+        kind === "task" ? tasks.map((t) => ({ id: t.id, label: t.title || "Untitled task" }))
+        : kind === "page" ? pages.map((p) => ({ id: p.id, label: p.title }))
+        : kind === "reminder" ? reminders.map((x) => ({ id: x.id, label: `${x.title} (${x.day})` }))
+        : kind === "notebook" ? notebooks.map((n) => ({ id: n.id, label: n.title || "Untitled notebook" }))
+        : folders.map((f) => ({ id: f.id, label: f.title || "Untitled folder" }));
+
     return (
         <section className="glass-panel business-panel shared-panel">
-            <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> Shared in {business.name || "this space"}</h2>
+            <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> {compact ? "Make or share something" : `Shared in ${business.name || "this space"}`}</h2>
 
+            <div className="shared-mode" role="group" aria-label="Make or choose">
+                <button type="button" aria-pressed={mode === "create"} className={mode === "create" ? "btn-primary" : undefined} onClick={() => setMode("create")}>Create new</button>
+                <button type="button" aria-pressed={mode === "choose"} className={mode === "choose" ? "btn-primary" : undefined} onClick={() => setMode("choose")}>Choose one I have</button>
+            </div>
             <div className="shared-form">
-                <select aria-label="What to share" value={kind} onChange={(e) => { setKind(e.target.value as "task" | "page"); setSourceId(""); }}>
-                    <option value="task">A task</option>
+                <select aria-label="What" value={kind} onChange={(e) => { setKind(e.target.value as SharedKind); setSourceId(""); }}>
                     <option value="page">A page</option>
+                    <option value="task">A task</option>
+                    <option value="reminder">A reminder</option>
+                    <option value="notebook">A notebook</option>
+                    <option value="folder">A folder</option>
                 </select>
-                <select aria-label="Which one" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
-                    <option value="">Choose…</option>
-                    {kind === "task"
-                        ? tasks.map((t) => <option key={t.id} value={t.id}>{t.title || "Untitled task"}</option>)
-                        : pages.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
-                </select>
+                {mode === "choose" ? (
+                    <select aria-label="Which one" value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
+                        <option value="">Choose…</option>
+                        {choices.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                ) : kind !== "task" && (
+                    <input
+                        className="shared-form__title"
+                        aria-label="Name"
+                        placeholder={kind === "reminder" ? "What should it say?" : `Name the ${SHARED_KIND_LABEL[kind].toLowerCase()}`}
+                        value={newTitle}
+                        onChange={(e) => setNewTitle(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Enter") void create(); }}
+                    />
+                )}
+                {mode === "create" && kind === "reminder" && (
+                    <span className="shared-form__when">
+                        <DateField label="Day" value={newDay} onChange={setNewDay} />
+                        <TimeField label="Time" value={newTime} onChange={setNewTime} />
+                    </span>
+                )}
                 <select aria-label="Share with" value={teamId} onChange={(e) => setTeamId(e.target.value)}>
                     <option value="">Everyone here</option>
                     {teamsICanUse.map((t) => <option key={t.id} value={t.id}>Team: {t.name}</option>)}
@@ -133,10 +263,35 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                     <option value="edit">Can edit</option>
                     <option value="view">Can view</option>
                 </select>
-                <button className="btn-primary" disabled={!sourceId} onClick={share}>Share</button>
+                {mode === "choose"
+                    ? <button className="btn-primary" disabled={!sourceId} onClick={share}>Share</button>
+                    : <button className="btn-primary" onClick={() => void create()}>{kind === "task" ? "Make a task…" : "Create and share"}</button>}
             </div>
+            {mode === "create" && (
+                <p className="business-muted shared-form__hint">
+                    {kind === "page" && "Opens in the full editor. It also lives in your notebook \"Shared in " + (business.name || "my team") + "\"."}
+                    {kind === "notebook" && "A new notebook with its first page, open in the full editor."}
+                    {kind === "folder" && "A new folder with a notebook inside, open in the full editor."}
+                    {kind === "task" && "Opens the task form; the task goes on your Task List and is shared here."}
+                    {kind === "reminder" && "Goes on your Calendar and rings at that time; everyone it's shared with can add it to theirs."}
+                </p>
+            )}
+            {makingTask && (
+                <CreateTaskPopup
+                    onClose={() => setMakingTask(false)}
+                    onCreate={(task: Task) => {
+                        setMakingTask(false);
+                        onCreateTask?.(task);
+                        const id = task.id;
+                        void shareItem(business.id, { kind: "task", sourceId: id, ownerName: myName, teamId, access, title: task.title || "Untitled task", task: taskSnapshot(task), page: null })
+                            .catch((e) => { console.error("[shared] share failed", e); setError("Couldn't share that task."); });
+                    }}
+                />
+            )}
             {error && <p className="reminders-warn">{error}</p>}
 
+            {/* 2026-12-16: on the Shared page the list below shows everything. */}
+            {!compact && (<>
             {items === null && <p className="business-muted">Loading…</p>}
             {items?.length === 0 && <p className="business-muted">Nothing shared yet.</p>}
             {!!items?.length && (
@@ -144,9 +299,11 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                     {items.map((item) => (
                         <li key={item.id} className="shared-row">
                             <Link to={`/business/shared/${item.id}`} className="shared-row__link">
-                                <span className={`shared-badge shared-badge--${item.kind}`}>{item.kind === "task" ? "Task" : "Page"}</span>
+                                <span className={`shared-badge shared-badge--${item.kind}`}>{SHARED_KIND_LABEL[item.kind] ?? "Item"}</span>
                                 <strong>{item.title}</strong>
                                 {item.task && <span className="shared-row__status">{item.task.status}</span>}
+                                {item.reminder && <span className="shared-row__status">{whenLabel(item.reminder.day, item.reminder.time)}</span>}
+                                {item.book && <span className="shared-row__status">{pageCount(item.book)}</span>}
                                 <span className="business-muted shared-row__who">
                                     {item.ownerUid === user.uid ? "You" : item.ownerName} · {teamName(item.teamId)} · {changedWhen(item)}
                                 </span>
@@ -167,14 +324,60 @@ export default function SharedPanel({ business, user, tasks }: { business: Busin
                 </ul>
             )}
             {!!items?.length && <Link to="/business/shared" className="shared-panel__all">See everything shared</Link>}
+            </>)}
         </section>
     );
+}
+
+// 2026-12-16 (Shaq): "Wed, Dec 16 at 9:00 AM" instead of "2026-12-16 09:00".
+function whenLabel(day: string, time?: string): string {
+    const [y, m, d] = day.split("-").map(Number);
+    if (!y || !m || !d) return day;
+    const date = new Date(y, m - 1, d);
+    const dayText = date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    if (!time) return `${dayText} (all day)`;
+    const [h, min] = time.split(":").map(Number);
+    date.setHours(h || 0, min || 0);
+    return `${dayText} at ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
+}
+
+// 2026-12-16 (Shaq): "1 page", "3 pages".
+function pageCount(book: { sections: { pages: unknown[] }[] }): string {
+    const n = book.sections.reduce((sum, sec) => sum + sec.pages.length, 0);
+    return n === 1 ? "1 page" : `${n} pages`;
 }
 
 // The full page: one shared item (itemId), or everything shared.
 export function SharedFullPage({ business, user, tasks, itemId }: { business: BusinessData; user: User; tasks: Task[]; itemId?: string }) {
     const { isOwner, teamName, items, error } = useShared(business, user);
     const myName = myCommentName(business, user);
+    useFollowMine(business, user, tasks, items, myName);
+    const navigate = useNavigate();
+    const [note, setNote] = useState("");
+    // 2026-12-16 (Shaq): pull what's shared into your own notebooks.
+    function takeIntoMyNotebook(item: SharedItem) {
+        const list = item.page ? [{ title: item.title, blocks: item.page.blocks }]
+            : item.book ? item.book.sections.flatMap((sec) => sec.pages) : [];
+        const first = copyIntoMyNotebook(item.book ? item.title : `${item.title} (from ${business.name || "my team"})`, list, user.uid);
+        if (first) navigate(`/notebook?pageId=${encodeURIComponent(first)}`);
+    }
+    function addReminderToMine(item: SharedItem) {
+        if (!item.reminder) return;
+        makeReminder(item.reminder.text, item.reminder.day, item.reminder.time, user.uid);
+        setNote(`"${item.reminder.text}" is on your Calendar now.`);
+    }
+    function refreshMine(item: SharedItem) {
+        if (item.kind === "notebook") {
+            const n = loadNotebooks().find((x) => x.id === item.sourceId);
+            if (n) void updateSharedContent(business.id, item.id, { title: n.title, book: notebookSnapshot(n, tasks, item.ownerName) }, myName);
+        } else if (item.kind === "folder") {
+            const f = loadNotebookFolders().find((x) => x.id === item.sourceId);
+            if (f) void updateSharedContent(business.id, item.id, { title: f.title, book: folderSnapshot(f, tasks, item.ownerName) }, myName);
+        } else if (item.kind === "reminder") {
+            const rem = loadReminders().find((x) => x.id === item.sourceId);
+            if (rem) void updateSharedContent(business.id, item.id, { title: rem.title, reminder: reminderSnapshot(rem) }, myName);
+        }
+    }
     const canModerate = canModerateComments(business, user.uid);
     // One item opens with its comments showing; the full list keeps them folded.
     const [openComments, setOpenComments] = useState<Set<string>>(() => new Set(itemId ? [itemId] : []));
@@ -203,6 +406,7 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
             </nav>
             {!itemId && <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> Everything shared in {business.name || "this space"}</h2>}
             {error && <p className="reminders-warn">{error}</p>}
+            {note && <p className="business-muted" role="status">{note}</p>}
             {shown === null && <p className="business-muted">Loading…</p>}
             {shown?.length === 0 && (
                 <p className="business-muted">{itemId ? "This isn't shared any more, or it isn't shared with you." : "Nothing shared yet."}</p>
@@ -213,7 +417,7 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
                 return (
                     <article key={item.id} className="shared-item">
                         <header className="shared-item__head">
-                            <span className={`shared-badge shared-badge--${item.kind}`}>{item.kind === "task" ? "Task" : "Page"}</span>
+                            <span className={`shared-badge shared-badge--${item.kind}`}>{SHARED_KIND_LABEL[item.kind] ?? "Item"}</span>
                             <strong>{item.title}</strong>
                             <span className="business-muted">
                                 {mine ? "You" : item.ownerName} shared with {teamName(item.teamId)} · {item.access === "edit" ? "can edit" : "view only"}
@@ -278,6 +482,47 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
                             </div>
                         )}
 
+                        {/* 2026-12-16 (Shaq): a shared reminder, and a shared notebook or folder. */}
+                        {item.reminder && (
+                            <div className="shared-reminder">
+                                <p><b>{item.reminder.text}</b></p>
+                                <p className="business-muted">
+                                    {whenLabel(item.reminder.day, item.reminder.time)}
+                                    {item.reminder.repeat && item.reminder.repeat !== "none" ? ` · repeats ${item.reminder.repeat}` : ""}
+                                </p>
+                                {!mine && <button type="button" onClick={() => addReminderToMine(item)}>Add it to my calendar</button>}
+                            </div>
+                        )}
+                        {item.book && (
+                            <div className="shared-book">
+                                {item.book.sections.map((sec, si) => (
+                                    <div key={si} className="shared-book__section">
+                                        {item.kind === "folder" && <h3 className="shared-book__notebook"><BookOpen size={14} aria-hidden="true" /> {sec.title}</h3>}
+                                        {sec.pages.length === 0 && <p className="business-muted">No pages yet.</p>}
+                                        {sec.pages.map((pg, pi) => (
+                                            <details key={pi} className="shared-book__page" open={si === 0 && pi === 0}>
+                                                <summary>{pg.title}</summary>
+                                                {pg.blocks.length === 0 && <p className="business-muted">This page is empty.</p>}
+                                                {pg.blocks.map((b, bi) => b.type === "divider" ? <hr key={bi} /> : <p key={bi} className={`shared-page__${b.type}`}>{b.text}</p>)}
+                                            </details>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {(item.page || item.book) && (
+                            <div className="shared-item__actions">
+                                {mine && item.sourceId && (item.kind === "page" || item.kind === "notebook" || item.kind === "folder") && (
+                                    <button type="button" onClick={() => {
+                                        const pageId = item.kind === "page" ? item.sourceId
+                                            : loadPages().find((x) => x.notebookId === item.sourceId || loadNotebooks().some((n) => n.folderId === item.sourceId && n.id === x.notebookId))?.id;
+                                        navigate(pageId ? `/notebook?pageId=${encodeURIComponent(pageId)}` : "/notebook");
+                                    }}>Open in the full editor</button>
+                                )}
+                                {!mine && <button type="button" onClick={() => takeIntoMyNotebook(item)}>Take it into my notebook</button>}
+                            </div>
+                        )}
+
                         {/* 2026-12-13 (Shaq): who made the last change, and when. */}
                         <p className="shared-item__edited business-muted">
                             Last changed by {item.updatedBy === user.uid ? "you" : item.updatedByName || business.employees.find((e) => e.uid === item.updatedBy)?.name || "a teammate"}
@@ -301,6 +546,7 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
                         {(mine || isOwner) && (
                             <div className="shared-item__actions">
                                 {mine && item.kind === "page" && <button onClick={() => refreshPage(item)}>Update from my page</button>}
+                                {mine && (item.kind === "notebook" || item.kind === "folder" || item.kind === "reminder") && <button onClick={() => refreshMine(item)}>Update from mine</button>}
                                 {mine && (
                                     <button onClick={() => void setSharedAccess(business.id, item.id, item.access === "edit" ? "view" : "edit")}>
                                         Make {item.access === "edit" ? "view only" : "editable"}

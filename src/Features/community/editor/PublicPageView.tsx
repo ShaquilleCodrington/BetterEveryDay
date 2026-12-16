@@ -9,7 +9,8 @@
 // 2026-11-29
 import { Link } from "react-router-dom";
 import type { Task } from "../../../Data/tasks";
-import type { ChecklistItem } from "../../../Components/Checklist";
+import CheckList, { type ChecklistItem } from "../../../Components/Checklist";
+import { useGuideTicks } from "../guideTicks";
 import type { Block, PageBundle } from "../../notes/types";
 import { taskStatusLabel } from "../../../Data/tasks";
 
@@ -43,11 +44,27 @@ function LinkedText({ text, blockId, linkFor }: {
     );
 }
 
-function ReadOnlyChecklist({ items, blockId = "", linkFor }: {
+function ReadOnlyChecklist({ items, blockId = "", linkFor, tickable = false }: {
     items: ChecklistItem[];
     blockId?: string;
     linkFor?: LinkFor;
+    tickable?: boolean;
 }) {
+    // 2026-12-16 (Shaq): in the BetterEveryDay guide the checklists are the
+    // real checklist and you can tick them. Ticks are kept on this device,
+    // apart from your own pages.
+    const [ticks, setTick] = useGuideTicks();
+    if (tickable) {
+        return (
+            <CheckList
+                items={items.map(item => ({ ...item, checked: ticks[item.id] ?? item.checked }))}
+                onItemsChange={next => next.forEach(item => {
+                    if ((ticks[item.id] ?? items.find(i => i.id === item.id)?.checked) !== item.checked) setTick(item.id, item.checked);
+                })}
+                renderText={item => <span style={wrap}><LinkedText text={item.text} blockId={blockId} linkFor={linkFor} /></span>}
+            />
+        );
+    }
     return (
         <ul style={{ listStyle: "none", padding: 0, margin: "6px 0" }}>
             {items.map(item => (
@@ -64,7 +81,7 @@ function ReadOnlyChecklist({ items, blockId = "", linkFor }: {
 }
 
 // Same look as TaskCard, without its edit and delete controls.
-function ReadOnlyTask({ task }: { task: Task }) {
+function ReadOnlyTask({ task, tickable }: { task: Task; tickable?: boolean }) {
     return (
         <div className="glass-panel task-card" style={{ cursor: "default" }}>
             <div className="task-card-header" style={{ cursor: "default" }}>
@@ -77,7 +94,7 @@ function ReadOnlyTask({ task }: { task: Task }) {
                 <span className="task-chip"><strong>Priority</strong> {task.priority}</span>
             </div>
 
-            <ReadOnlyChecklist items={task.checklist} />
+            <ReadOnlyChecklist items={task.checklist} tickable={tickable} />
 
             {task.notes && (
                 <p className="task-note-line" style={wrap}>{task.notes}</p>
@@ -86,10 +103,11 @@ function ReadOnlyTask({ task }: { task: Task }) {
     );
 }
 
-function ReadOnlyBlock({ block, tasks, linkFor }: {
+function ReadOnlyBlock({ block, tasks, linkFor, tickable }: {
     block: Block;
     tasks: Task[];
     linkFor?: LinkFor;
+    tickable?: boolean;
 }) {
     // 2026-11-29
     const linked = (text: string) =>
@@ -97,14 +115,16 @@ function ReadOnlyBlock({ block, tasks, linkFor }: {
 
     switch (block.type) {
         case "heading":
-            return <h3 style={{ ...wrap, margin: "8px 0" }}>{linked(String(block.content ?? ""))}</h3>;
+            // 2026-12-16: headings and text were smaller than the lists
+            // under them; one size for the words, a bigger one for headings.
+            return <h3 style={{ ...wrap, margin: "8px 0", fontSize: "1.2rem" }}>{linked(String(block.content ?? ""))}</h3>;
 
         // 2026-11-29: text typed into a new block is saved as "empty",
         // so it is shown the same way as a text block.
         case "empty":
         case "text":
             return block.content
-                ? <p style={{ ...wrap, margin: 0 }}>{linked(String(block.content))}</p>
+                ? <p style={{ ...wrap, margin: 0, fontSize: "1rem", lineHeight: 1.6, color: "var(--text-base)" }}>{linked(String(block.content))}</p>
                 : null;
 
         case "list":
@@ -120,14 +140,14 @@ function ReadOnlyBlock({ block, tasks, linkFor }: {
             );
 
         case "checklist":
-            return <ReadOnlyChecklist items={block.content} blockId={block.id} linkFor={linkFor} />;
+            return <ReadOnlyChecklist items={block.content} blockId={block.id} linkFor={linkFor} tickable={tickable} />;
 
         case "divider":
             return <hr style={{ width: "100%" }} />;
 
         case "task": {
             const task = tasks.find(item => item.id === block.content.taskId);
-            return task ? <ReadOnlyTask task={task} /> : null;
+            return task ? <ReadOnlyTask task={task} tickable={tickable} /> : null;
         }
 
         default:
@@ -135,14 +155,16 @@ function ReadOnlyBlock({ block, tasks, linkFor }: {
     }
 }
 
-export default function PublicPageView({ bundle, linkFor }: {
+export default function PublicPageView({ bundle, linkFor, tickable }: {
     bundle: PageBundle;
     linkFor?: LinkFor;
+    // 2026-12-16: the guide's checklists can be ticked (kept on this device).
+    tickable?: boolean;
 }) {
     return (
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             {bundle.blocks.map(block => (
-                <ReadOnlyBlock key={block.id} block={block} tasks={bundle.tasks} linkFor={linkFor} />
+                <ReadOnlyBlock key={block.id} block={block} tasks={bundle.tasks} linkFor={linkFor} tickable={tickable} />
             ))}
         </div>
     );

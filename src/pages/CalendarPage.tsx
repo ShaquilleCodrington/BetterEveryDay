@@ -35,6 +35,7 @@ import type {
 // 2026-12-08: in Business mode, pay dates, bills and invoices show too.
 import { useWorkspaceMode } from "../Data/workspaceMode";
 import { useBusiness } from "../Features/business/businessStorage";
+import { MeetingPopup } from "../Features/business/GroupPanels";
 import { canSeePayment } from "../Features/business/roles";
 import { clockTime, meetingEnd, meetingsFor, myTeamIdsIn } from "../Features/business/features";
 import type { Meeting } from "../Features/business/types";
@@ -140,7 +141,10 @@ export default function CalendarPage({
 
   // 2026-12-08: Business mode adds money items for the 6 weeks shown.
   const [mode] = useWorkspaceMode();
-  const { business, tier } = useBusiness();
+  const { business, tier, update: updateBusiness } = useBusiness();
+  // 2026-12-15 (Shaq): plan a meeting from the picked day or an hour.
+  const [planningMeeting, setPlanningMeeting] = useState<{ date: string; start?: string } | null>(null);
+  const canPlanMeetings = mode === "business" && !!business;
   // 2026-12-14 (Shaq): your own budget's bills and money in show in both
   // modes, in their own colour, apart from the business's items.
   const { personal } = usePersonalMoney();
@@ -482,6 +486,15 @@ export default function CalendarPage({
           >
             See it hour by hour
           </button>
+          {canPlanMeetings && (
+            <button
+              type="button"
+              className="calendar-page__hours-open"
+              onClick={() => setPlanningMeeting({ date: selectedDate })}
+            >
+              + Plan a meeting
+            </button>
+          )}
 
           {/* 2026-12-12: reminders on this day; click one to change it. */}
           {selectedReminders.length > 0 && (
@@ -620,12 +633,27 @@ export default function CalendarPage({
             reminder: newReminder("", selectedDate, defaultReminderSchedule(`${String(Math.max(0, hour)).padStart(2, "0")}:00`), auth.currentUser?.uid ?? null),
             isNew: true,
           })}
+          onNewMeeting={canPlanMeetings ? (hour) => setPlanningMeeting({
+            date: selectedDate,
+            start: hour === -1 ? undefined : `${String(hour).padStart(2, "0")}:00`,
+          }) : undefined}
           onNewTask={(hour) => {
             setNewTaskSchedule(hour === -1
               ? { ...defaultSchedule(), allDay: true }
               : { ...defaultSchedule(), start: `${String(hour).padStart(2, "0")}:00` });
             setShowCreateTaskPopup(true);
           }}
+        />
+      )}
+
+      {planningMeeting && business && (
+        <MeetingPopup
+          business={business}
+          tier={tier}
+          update={updateBusiness}
+          date={planningMeeting.date}
+          start={planningMeeting.start}
+          onClose={() => setPlanningMeeting(null)}
         />
       )}
 

@@ -54,6 +54,9 @@ const SHORT_LABELS: Record<string, string> = {
     "My Nodes": "Nodes",
 };
 
+// 2026-12-16 (Shaq): the page the tabs were put away on (see below).
+let dismissedOnPath: string | null = null;
+
 export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     const navigate = useNavigate();
     const location = useLocation();
@@ -120,14 +123,22 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     // 2026-12-10 (Shaq): the tabs get out of the way while you read. Scrolling
     // down a page hides them; scrolling up, reaching the top, or moving the
     // pointer up to the top edge brings them back.
-    const [hidden, setHidden] = useState(false);
-    const hiddenRef = useRef(false);
+    const [hidden, setHidden] = useState(() => dismissedOnPath === path);
+    const hiddenRef = useRef(hidden);
     hiddenRef.current = hidden;
     // 2026-12-10 (Shaq): the X puts the tabs away. 2026-12-15 (Shaq): they're
     // gone from this page until you open another page; neither scrolling up
     // nor the pointer at the top edge brings them back.
-    const [dismissed, setDismissed] = useState(false);
-    const dismissedRef = useRef(false);
+    // 2026-12-16 (Shaq): they kept coming back on the same page when the
+    // page redrew its tabs. Which page they were put away on is now kept
+    // outside the tabs, so a redraw doesn't bring them back; leaving the
+    // page clears it, so coming back to it shows them again.
+    const [dismissed, setDismissedState] = useState(() => dismissedOnPath === path);
+    const setDismissed = (next: boolean) => {
+        dismissedOnPath = next ? path : null;
+        setDismissedState(next);
+    };
+    const dismissedRef = useRef(dismissed);
     dismissedRef.current = dismissed;
     useEffect(() => {
         if (!inline) return;
@@ -192,8 +203,10 @@ export default function FocusTabs({ variant = "reveal" }: FocusTabsProps) {
     }, [inline]);
     // A new page starts with the tabs on show.
     useEffect(() => {
+        if (dismissedOnPath === path) return;
+        dismissedOnPath = null;
         setHidden(false);
-        setDismissed(false);
+        setDismissedState(false);
     }, [path]);
 
     // Business Hub is only "open" on /business itself.

@@ -22,7 +22,6 @@ import { Link, NavLink, Navigate, useLocation, useSearchParams } from "react-rou
 
 import FeedbackPage from "./FeedbackPage";
 // 2026-12-10
-import ShowcaseSection from "../Features/community/ShowcaseSection";
 import OpenGroupsSection from "../Features/community/OpenGroups";
 // 2026-11-29
 import PageReader from "../Features/notes/editor/PageReader";
@@ -312,11 +311,11 @@ function CommunityReader({ pageId, userId }: { pageId: string; userId: string })
 // 2026-11-29
 // The Community sections, in the order they're shown.
 const SECTIONS = [
-    // 2026-12-10: the BetterEveryDay tour (Features/community/showcase.ts).
-    { label: "BetterEveryDay", path: "/community/bettereveryday" },
+    // 2026-12-16 (Shaq): Open groups first, then the Feedback Board, then
+    // Knowledge Nodes. The BetterEveryDay guide moved to Help (/help/guide).
     // 2026-12-11: groups anyone can join (Features/community/OpenGroups.tsx).
-    { label: "Open groups", path: "/community/groups" },
-    { label: "Feedback Board", path: "/community" },
+    { label: "Open groups", path: "/community" },
+    { label: "Feedback Board", path: "/community/feedback" },
     { label: "Knowledge Nodes", path: "/community/nodes" },
 ];
 
@@ -398,7 +397,8 @@ export default function CommunityPage({ userId }: CommunityPageProps) {
     const [section = "", ...trail] =
         useLocation().pathname.replace(/^\/community\/?/, "").split("/").filter(Boolean);
 
-    if (section !== "" && section !== "nodes" && section !== "pages" && section !== "bettereveryday" && section !== "groups") {
+    if (section === "bettereveryday") return <Navigate to={trail[0] ? `/help/guide/${trail[0]}` : "/help/guide"} replace />;
+    if (section !== "" && section !== "nodes" && section !== "pages" && section !== "feedback" && section !== "groups") {
         return <Navigate to="/community" replace />;
     }
 
@@ -421,13 +421,11 @@ export default function CommunityPage({ userId }: CommunityPageProps) {
             </nav>
 
             <div style={{ flex: 1, minHeight: 0 }}>
-                {section === "bettereveryday"
-                    ? <ShowcaseSection slug={trail[0]} userId={userId} />
-                    : section === "groups"
+                {section === "" || section === "groups"
                     ? <OpenGroupsSection groupId={trail[0]} />
-                    : section !== ""
-                    ? <NodeSection section={section} trail={trail} userId={userId} />
-                    : <FeedbackPage userId={userId} />}
+                    : section === "feedback"
+                    ? <FeedbackPage userId={userId} />
+                    : <NodeSection section={section} trail={trail} userId={userId} />}
             </div>
         </div>
     );
