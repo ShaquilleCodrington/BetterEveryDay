@@ -275,7 +275,7 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("can't list every comment unfiltered", Q(staff), false);
   await check("stranger can't read comments", Q(stranger, where("on", "==", "team"), where("teamId", "==", "")), false);
   await check("signed out can't read a comment", getDoc(C(env.unauthenticatedContext().firestore(), "k1")), false);
-  await check("the space's owner reads everything", Q(owner), true);
+  await check("the space's owner reads every team space", Q(owner, where("on", "==", "team"), where("teamId", "==", "tA")), true);
   await check("you change your own words (server time)", updateDoc(C(staff, "k1"), { text: "Hi everyone", editedAt: serverTimestamp() }), true);
   await check("can't change someone else's words", updateDoc(C(mgr, "k1"), { text: "changed", editedAt: serverTimestamp() }), false);
   await check("can't move your comment to another team", updateDoc(C(staff, "k1"), { teamId: "tA" }), false);
@@ -286,6 +286,43 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("a team editor removes someone's comment", deleteDoc(C(mgr, "k2")), true);
   await check("the sharer clears comments on their shared task", deleteDoc(C(staff, "k10")), true);
   await check("the owner removes any comment", deleteDoc(C(owner, "k1")), true);
+  // 2026-12-19: Chat. A direct chat ("dm:<uid>:<uid>") is only for its two people.
+  const dm = "dm:mgr:staff";
+  await check("staff writes to mgr directly", setDoc(C(staff, "d1"), c({ on: "direct", teamId: dm, text: "Hey Maya" })), true);
+  await check("mgr reads the direct chat", Q(mgr, where("on", "==", "direct"), where("teamId", "==", dm)), true);
+  await check("the space's owner can't read someone's direct chat", Q(owner, where("on", "==", "direct"), where("teamId", "==", dm)), false);
+  await check("can't write into someone else's direct chat", setDoc(C(owner, "d2"), c({ on: "direct", teamId: dm, authorUid: "owner" })), false);
+  await check("a direct chat can't pose as a team space", setDoc(C(staff, "d3"), c({ on: "team", teamId: dm })), false);
+  await check("a stranger can't open a direct chat with a member", setDoc(C(stranger, "d4"), c({ on: "direct", teamId: "dm:staff:stranger", authorUid: "stranger" })), false);
+  await check("a team editor can't remove someone's direct message", deleteDoc(C(mgr, "d1")), false);
+  await check("you remove your own direct message", deleteDoc(C(staff, "d1")), true);
+  // 2026-12-19: channels anyone can make; only the people in them see them.
+  const CH = (db, id) => doc(db, "businesses", B, "channels", id);
+  const ch = (o = {}) => ({ name: "Trainees", members: ["staff", "mgr"], createdBy: "staff", createdAt: serverTimestamp(), ...o });
+  await check("staff (no team edit) makes a channel", setDoc(CH(staff, "c1"), ch()), true);
+  await check("can't make a channel you're not in", setDoc(CH(staff, "c2"), ch({ members: ["mgr"] })), false);
+  await check("can't make a channel as someone else", setDoc(CH(staff, "c3"), ch({ createdBy: "mgr" })), false);
+  await check("a stranger can't make a channel", setDoc(CH(stranger, "c4"), ch({ members: ["stranger"], createdBy: "stranger" })), false);
+  await check("people in it read the channel", getDoc(CH(mgr, "c1")), true);
+  await check("the owner (not in it) can't read the channel", getDoc(CH(owner, "c1")), false);
+  await check("list the channels you're in", getDocs(query(collection(mgr, "businesses", B, "channels"), where("members", "array-contains", "mgr"))), true);
+  await check("only the maker changes who's in it", updateDoc(CH(mgr, "c1"), { members: ["mgr"] }), false);
+  await check("the maker adds someone", updateDoc(CH(staff, "c1"), { members: ["staff", "mgr", "owner"] }), true);
+  await updateDoc(CH(staff, "c1"), { members: ["staff", "mgr"] });
+  const chKey = "ch:c1";
+  await check("post in your channel", setDoc(C(mgr, "h1"), c({ on: "channel", teamId: chKey, authorUid: "mgr", authorName: "Maya" })), true);
+  await check("people in it read the channel's messages", Q(staff, where("on", "==", "channel"), where("teamId", "==", chKey)), true);
+  await check("the owner (not in it) can't read its messages", Q(owner, where("on", "==", "channel"), where("teamId", "==", chKey)), false);
+  await check("the owner (not in it) can't post in it", setDoc(C(owner, "h2"), c({ on: "channel", teamId: chKey, authorUid: "owner" })), false);
+  await check("a channel can't pose as a team space", setDoc(C(staff, "h3"), c({ on: "team", teamId: chKey })), false);
+  // 2026-12-19: every comment is a notebook block.
+  await check("a checklist block", setDoc(C(staff, "h4"), c({ on: "channel", teamId: chKey, text: "☐ Call back", block: { type: "checklist", items: [{ id: "i1", text: "Call back", checked: false }] } })), true);
+  await check("a block of an unknown type refused", setDoc(C(staff, "h5"), c({ on: "channel", teamId: chKey, block: { type: "script" } })), false);
+  await check("change your block's type", updateDoc(C(staff, "h4"), { text: "Call back", block: { type: "heading" }, editedAt: serverTimestamp() }), true);
+  await check("the maker deletes the channel", deleteDoc(CH(staff, "c1")), true);
+  // 2026-12-19: your connections, in your own account only.
+  await check("save a connection", setDoc(doc(staff, "users", "staff", "contacts", "mgr"), { name: "Maya", username: "maya", details: [{ label: "Phone", value: "555" }], updatedAt: serverTimestamp() }), true);
+  await check("no one else reads your connections", getDoc(doc(mgr, "users", "staff", "contacts", "mgr")), false);
   // 2026-12-13: the name under a shared-page change.
   await setDoc(doc(staff, "businesses", B, "shared", "s9"), { kind: "page", ownerUid: "staff", ownerName: "Sam", teamId: "", access: "edit", title: "Plan",
     task: null, page: { blocks: [] }, updatedAt: "2026-12-13T10:00:00Z", updatedBy: "staff", updatedByName: "Sam" });

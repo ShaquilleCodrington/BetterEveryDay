@@ -24,14 +24,16 @@ import { hiddenPageIds, hubLabel } from "../Features/business/features";
 import type { LucideIcon } from "lucide-react";
 import {
     Briefcase, CalendarDays, FileText, ListTodo, Network, NotebookTabs,
-    Handshake, PanelsTopLeft, PiggyBank, Receipt, Road, Signpost, Sticker, Users, Wallet,
+    PanelsTopLeft, PiggyBank, Receipt, Globe, MessagesSquare, Road, Signpost, Sticker, Users, Wallet,
 } from "lucide-react";
 
 export type WorkspaceMode = "personal" | "business";
 
 export const WORKSPACE_MODES: { id: WorkspaceMode; label: string; short: string }[] = [
     { id: "personal", label: "Student / Personal", short: "Personal" },
-    { id: "business", label: "Business", short: "Business" },
+    // 2026-12-19 (Shaq): the second mode is called Teams. A team can be a
+    // business (with the money pages). The stored id stays "business".
+    { id: "business", label: "Teams", short: "Teams" },
 ];
 
 const STORAGE_KEY = "bettereveryday:workspaceMode";
@@ -141,8 +143,8 @@ const PERSONAL_PAGES: ModePage[] = [
     { id: "journey", label: "Journey", icon: Road, path: "/journey" },
     { id: "nodes", label: "My Nodes", icon: Network, path: "/nodes" },
     { id: "research", label: "Research", icon: PanelsTopLeft },
-    // 2026-12-09: your teams and invites, in both modes.
-    { id: "teams", label: "Teams", icon: Handshake, path: "/teams", tab: false },
+    // 2026-12-19 (Shaq): Teams is its own mode now, so your teams and
+    // invites are on Team in Teams mode, not in the Personal sidebar.
 ];
 
 const BUSINESS_PAGES: ModePage[] = [
@@ -150,6 +152,12 @@ const BUSINESS_PAGES: ModePage[] = [
     // after the Hub; Bills below Budget; Invoices second to last; Payroll last.
     { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
     { id: "team", label: "Team", icon: Users, path: "/business/team" },
+    // 2026-12-19 (Shaq): Chat, its own page, right after Team.
+    { id: "chat", label: "Chat", icon: MessagesSquare, path: "/business/chat" },
+    // 2026-12-19 (Shaq): everything the business has made public, on its
+    // own page (was the Public page box on the Hub). Shaq named it
+    // "Published works".
+    { id: "public", label: "Published works", icon: Globe, path: "/business/public" },
     // 2026-12-16 (Shaq, round 18): Shared keeps its own page
     // (/business/shared) but isn't in the sidebar or tabs. You get there
     // with the Expand icon on the Shared block.

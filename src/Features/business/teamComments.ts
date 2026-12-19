@@ -34,11 +34,32 @@ import {
 } from "firebase/firestore";
 import { auth, database } from "../../Services/firebase/config";
 
-export type CommentPlace = { on: "team"; teamId: string } | { on: "shared"; teamId: string; sharedId: string };
+// 2026-12-19 (Shaq): "direct" = a chat between two people (Chat page);
+// its teamId is dmKey(you, them), so the rules can tell who's in it.
+// "channel" = a channel anyone made (channels.ts); teamId "ch:<id>".
+export type CommentPlace =
+    | { on: "team"; teamId: string }
+    | { on: "shared"; teamId: string; sharedId: string }
+    | { on: "direct"; teamId: string }
+    | { on: "channel"; teamId: string };
+
+export function dmKey(a: string, b: string): string {
+    return `dm:${[a, b].sort().join(":")}`;
+}
+
+// 2026-12-19 (Shaq): every comment is a notebook block. Missing = a plain
+// comment block (older comments). text always holds the plain words,
+// for previews; block holds the rest (its type, formatted parts,
+// checklist items).
+export interface CommentBlockData {
+    type: "comment" | "text" | "heading" | "list" | "checklist" | "divider";
+    spans?: { start: number; end: number; format: Record<string, unknown> }[];
+    items?: { id: string; text: string; checked: boolean }[];
+}
 
 export interface TeamComment {
     id: string;
-    on: "team" | "shared";
+    on: "team" | "shared" | "direct" | "channel";
     sharedId: string;      // "" for the team space
     teamId: string;        // "" = everyone in the space
     parentId: string | null; // a reply points at the comment it answers
@@ -47,6 +68,7 @@ export interface TeamComment {
     text: string;
     createdAt: Date | null; // null only for a moment, until the server stamps it
     editedAt: Date | null;
+    block?: CommentBlockData;
 }
 
 export const COMMENT_MAX = 4000;
@@ -58,8 +80,8 @@ function toDate(value: unknown): Date | null {
 }
 
 function placeQuery(businessId: string, place: CommentPlace) {
-    return place.on === "team"
-        ? query(commentsCol(businessId), where("on", "==", "team"), where("teamId", "==", place.teamId))
+    return place.on !== "shared"
+        ? query(commentsCol(businessId), where("on", "==", place.on), where("teamId", "==", place.teamId))
         : query(commentsCol(businessId), where("sharedId", "==", place.sharedId), where("teamId", "==", place.teamId));
 }
 
@@ -99,12 +121,13 @@ export function watchComments(
                 text: data.text ?? "",
                 createdAt: toDate(data.createdAt),
                 editedAt: toDate(data.editedAt),
+                ...(data.block ? { block: data.block as CommentBlockData } : {}),
             } as TeamComment;
         })));
     }, (e) => onError?.(e));
 }
 
-export async function postComment(businessId: string, place: CommentPlace, text: string, authorName: string, parentId: string | null = null): Promise<void> {
+export async function postComment(businessId: string, place: CommentPlace, text: string, authorName: string, parentId: string | null = null, block?: CommentBlockData): Promise<void> {
     const uid = auth.currentUser?.uid;
     if (!uid) throw new Error("Sign in to comment.");
     const words = text.trim().slice(0, COMMENT_MAX);
@@ -119,11 +142,16 @@ export async function postComment(businessId: string, place: CommentPlace, text:
         text: words,
         createdAt: serverTimestamp(),
         editedAt: null,
+        ...(block ? { block } : {}),
     });
 }
 
-export function editComment(businessId: string, id: string, text: string): Promise<void> {
-    return updateDoc(doc(commentsCol(businessId), id), { text: text.trim().slice(0, COMMENT_MAX), editedAt: serverTimestamp() });
+export function editComment(businessId: string, id: string, text: string, block?: CommentBlockData): Promise<void> {
+    return updateDoc(doc(commentsCol(businessId), id), {
+        text: text.trim().slice(0, COMMENT_MAX),
+        editedAt: serverTimestamp(),
+        ...(block ? { block } : {}),
+    });
 }
 
 export function removeComment(businessId: string, id: string): Promise<void> {

@@ -91,6 +91,10 @@ export default function EmptyBlock({
                 onConvertBlock(block.id, "checklist", []);
                 break;
 
+                // 2026-12-19 (Shaq): a comment with your name on it.
+                case "comment":
+                    onConvertBlock(block.id, "comment", null);
+                    break;
                 case "task":
                 onConvertBlock(block.id, "task", null);
                 break;

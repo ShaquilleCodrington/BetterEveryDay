@@ -28,6 +28,8 @@ import {
     deleteLink,
 } from "../storage/knowledgeStorage";
 import { autoSync } from "../../../Services/Snapshot/syncManager";
+// 2026-12-19 (Shaq): who wrote a comment block.
+import { commentAuthor } from "../blocks/CommentBlock";
 import { putPageInTrash } from "../../../Data/trash";
 import { nodeIdsOnPages } from "../utils/knowledgeRules";
 
@@ -1311,11 +1313,13 @@ export function useNotesPageFunctions({
                 // 2026-12-04: they're kept when the text is unchanged
                 // (e.g. text to heading).
                 // 2026-12-04: formatted parts come along too.
+                // 2026-12-19 (Shaq): a comment carries who wrote it.
                 return {
                     ...block,
                     type,
                     content: carried.content,
                     spans: carried.spans,
+                    ...(type === "comment" ? { by: commentAuthor(), createdAt: updatedAt } : {}),
                     updatedAt,
                 };
             });
@@ -1416,6 +1420,7 @@ export function useNotesPageFunctions({
             pageId: block.pageId,
             type,
             content,
+            ...(type === "comment" ? { by: commentAuthor() } : {}),
             createdAt: now,
             updatedAt: now,
         } as Block;

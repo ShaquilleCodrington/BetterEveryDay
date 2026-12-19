@@ -14,7 +14,9 @@ import type { Task } from "../../Data/tasks";
     | "empty" | "text"
     | "heading" | "list"
     | "divider" | "task"
-    | "checklist";
+    | "checklist"
+    // 2026-12-19 (Shaq): a comment, with the name of who wrote it.
+    | "comment";
 
     export interface NotebookFolder
     {
@@ -182,6 +184,16 @@ export interface CheckBlock extends BaseBlock {
     content: ChecklistItem[];
 }
 
+// 2026-12-19 (Shaq): a comment anywhere on a page. Written with the
+// same editor as a text block; by = who wrote it (the block's
+// createdAt is when). Only the writer can change the words.
+export interface CommentBlock extends BaseBlock {
+    type: "comment";
+
+    content: string;
+    by?: { uid: string | null; name: string };
+}
+
 //Block union
 
 export type Block = 
@@ -191,7 +203,8 @@ export type Block =
     | ListBlock
     | DividerBlock
     | TaskBlock
-    | CheckBlock;
+    | CheckBlock
+    | CommentBlock;
 
     /* =====================================================
    Knowledge Graph (added 2026-11-28)

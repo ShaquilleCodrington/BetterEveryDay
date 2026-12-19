@@ -216,6 +216,59 @@ export function ensureSoloBusiness(): Promise<BusinessData> {
     return creatingSolo;
 }
 
+// 2026-12-19 (Shaq): start another team while you're already in one (for
+// example BetterEveryDay, then a small one with one other person). A new
+// space in the cloud with you as its owner; it opens, the one you were in
+// stays where it is (Teams lists both), and the first setup asks team or
+// business, then its name and public page. Needs an account.
+export async function startAnotherTeam(name: string): Promise<boolean> {
+    const user = auth.currentUser;
+    if (!user) return false;
+    const profile = await getProfile();
+    const tiers = defaultTiers();
+    const top = tiers[0];
+    const fresh: BusinessData = {
+        id: crypto.randomUUID(),
+        name: name.trim() || "New team",
+        ownerUid: user.uid,
+        tiers,
+        employees: [{
+            id: crypto.randomUUID(),
+            name: profile.name,
+            email: profile.email,
+            uid: user.uid,
+            tierId: top.id,
+            onPayroll: false,
+            payCents: 0,
+            frequency: "biweekly",
+            firstPayDate: new Date().toISOString().slice(0, 10),
+        }],
+        bills: [],
+        budget: [],
+        solo: false,
+        setupDone: false,
+    };
+    setSyncState("saving");
+    try {
+        const owned = await createBusinessInCloud(fresh, user.uid);
+        parkIfSolo(owned.id);
+        stopWatchingBusiness();
+        saveBusiness({ ...owned, solo: false });
+        await saveProfile({
+            ...profile,
+            businesses: [{ businessId: owned.id, tierId: top.id }, ...profile.businesses.filter((b) => b.businessId !== owned.id)],
+        });
+        window.dispatchEvent(new Event("profile-update"));
+        startWatching(owned.id, user.uid);
+        setSyncState("saved");
+        return true;
+    } catch (error) {
+        console.error("[business] starting another team failed", error);
+        setSyncState("error");
+        return false;
+    }
+}
+
 // Turns your solo business into a team business: same id and data, now in
 // the cloud with you as the owner, so you can invite people. Needs an account.
 export async function makeTeamBusiness(name: string): Promise<boolean> {

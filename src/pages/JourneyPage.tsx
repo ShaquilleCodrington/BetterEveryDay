@@ -450,6 +450,7 @@ useEffect(() =>
     {
         setSelectedJourneyId(journeyId);
         setSelectedPageId(pageId);
+        setJourneyBrowserCollapsed(true);
     }
 }, [location.key]);
 
@@ -613,14 +614,8 @@ const [journeyBrowserCollapsed, setJourneyBrowserCollapsed] =
 // 2026-12-16 (Shaq, round 17): opening a page folds this page browser (the
 // app's sidebar stays as it was). Arriving on a plain visit leaves it open
 // so you can pick; a link to a page, or picking one, folds it.
-const lastOpenedPage = useRef<string | null | undefined>(undefined);
-useEffect(() => {
-    const before = lastOpenedPage.current;
-    lastOpenedPage.current = selectedPageId;
-    if (!selectedPageId || before === selectedPageId) return;
-    if (before === undefined && !new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("pageId")) return;
-    setJourneyBrowserCollapsed(true);
-}, [selectedPageId]);
+// 2026-12-17 (Shaq): only picking a page (or a link straight to one) folds
+// it; making or opening a journey keeps the browser open.
 // The round button's middle shortcut opens this browser again.
 useEffect(() => {
     const open = () => setJourneyBrowserCollapsed(false);
@@ -766,7 +761,9 @@ useEffect(() => {
     {
         setSelectedPageId(pageId);
 
-        if (pageId && isMobile)
+        // 2026-12-17 (Shaq): picking a page always folds the browser
+        // (was phones only).
+        if (pageId)
         {
             setJourneyBrowserCollapsed(true);
         }

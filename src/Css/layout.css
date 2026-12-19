@@ -151,9 +151,11 @@
   flex: 1 1 auto;
   min-width: 0;
 
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* 2026-12-19 (Shaq): a long name ("Published works") goes onto a
+     second line instead of being cut off with "...". */
+  overflow-wrap: anywhere;
+  white-space: normal;
+  line-height: 1.25;
 
   font-size: clamp(
     9px,

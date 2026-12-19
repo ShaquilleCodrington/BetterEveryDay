@@ -48,6 +48,8 @@ import CommentThread from "./CommentThread";
 import { removeCommentsOn } from "./teamComments";
 import { canModerateComments, myCommentName } from "./TeamTalkPanel";
 import ExpandToPage from "../../Components/ExpandToPage";
+import { loadTrash } from "../../Data/trash";
+import { loadCurrentSnapshot, type DeletedCollection } from "../../Services/Snapshot/snapshot";
 
 const STATUSES = TASK_STATUSES; // 2026-12-12: the one shared list
 
@@ -78,12 +80,29 @@ function useShared(business: BusinessData, user: User) {
             setError("Couldn't load what's shared. Check your connection.");
         });
     }, [business.id, isOwner, teamIds.join(",")]);
-    return { isOwner, teamIds, teamName, items, error, setError };
+    // 2026-12-19 (Shaq): what you deleted drops off the list at once, while
+    // useFollowMine takes it off the shared list for everyone.
+    const shown = items?.filter((i) => !(i.ownerUid === user.uid && i.sourceId && sourceIsGone(i))) ?? null;
+    return { isOwner, teamIds, teamName, items: shown, allItems: items, error, setError };
 }
 
 // 2026-12-16 (Shaq): what you shared follows what you write. When your own
 // page, notebook or folder changed since it was shared, the shared copy is
 // sent again the next time you open the Team or Shared page.
+// 2026-12-19 (Shaq): what you deleted stops being shared. A page, task,
+// notebook, folder or reminder you deleted (it's in the Trash, or the sync's
+// record of deletions has it) is taken off the shared list, with its
+// comments. Only clear deletions count, never "not found on this device",
+// so a device that hasn't synced yet can't wipe what's shared.
+const DELETED_IN: Record<SharedItem["kind"], DeletedCollection> = {
+    page: "pages", task: "tasks", notebook: "notebooks", folder: "notebookFolders", reminder: "reminders",
+};
+function sourceIsGone(item: SharedItem): boolean {
+    const deleted = loadCurrentSnapshot()?.deleted?.[DELETED_IN[item.kind]];
+    if (deleted && deleted[item.sourceId] !== undefined) return true;
+    return loadTrash().some((t) => t.page.id === item.sourceId || t.notebook?.id === item.sourceId);
+}
+
 function useFollowMine(business: BusinessData, user: User, tasks: Task[], items: SharedItem[] | null, myName: string) {
     useEffect(() => {
         if (!items) return;
@@ -91,6 +110,13 @@ function useFollowMine(business: BusinessData, user: User, tasks: Task[], items:
         const notebooks = loadNotebooks();
         for (const item of items) {
             if (item.ownerUid !== user.uid || !item.sourceId) continue;
+            if (sourceIsGone(item)) {
+                void removeCommentsOn(business.id, item.id, item.teamId)
+                    .catch(() => {})
+                    .then(() => unshareItem(business.id, item.id))
+                    .catch((e) => console.error("[shared] couldn't take a deleted item off", e));
+                continue;
+            }
             if (item.kind === "page") {
                 const p = pages.find((x) => x.id === item.sourceId);
                 if (p && (p.updatedAt || "") > item.updatedAt)
@@ -113,8 +139,8 @@ function changedWhen(item: SharedItem): string {
 
 // The Team page's panel: share something, then one row per shared item.
 export default function SharedPanel({ business, user, tasks, onCreateTask, compact = false }: { business: BusinessData; user: User; tasks: Task[]; onCreateTask?: (task: Task) => void; compact?: boolean }) {
-    const { isOwner, teamIds, teamName, items, error, setError } = useShared(business, user);
-    useFollowMine(business, user, tasks, items, myCommentName(business, user));
+    const { isOwner, teamIds, teamName, items, allItems, error, setError } = useShared(business, user);
+    useFollowMine(business, user, tasks, allItems, myCommentName(business, user));
     const teamsICanUse = (business.teams ?? []).filter((t) => isOwner || teamIds.includes(t.id));
 
     // 2026-12-16 (Shaq): start by making something new right here, or by
@@ -222,8 +248,8 @@ export default function SharedPanel({ business, user, tasks, onCreateTask, compa
     return (
         <section className={`glass-panel business-panel shared-panel${compact ? "" : " has-expand"}`}>
             {/* 2026-12-16 (Shaq, round 18): Expand opens the full Shared page. */}
-            {!compact && <ExpandToPage to="/business/shared" what="Shared" />}
-            <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> {compact ? "Make or share something" : `Shared in ${business.name || "this space"}`}</h2>
+            {!compact && <ExpandToPage to="/business/shared" what="Files" />}
+            <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> {compact ? "Make or share something" : `Files in ${business.name || "this team"}`}</h2>
 
             <div className="shared-mode" role="group" aria-label="Make or choose">
                 <button type="button" aria-pressed={mode === "create"} className={mode === "create" ? "btn-primary" : undefined} onClick={() => setMode("create")}>Create new</button>
@@ -326,7 +352,7 @@ export default function SharedPanel({ business, user, tasks, onCreateTask, compa
                     ))}
                 </ul>
             )}
-            {!!items?.length && <Link to="/business/shared" className="shared-panel__all">See everything shared</Link>}
+            {!!items?.length && <Link to="/business/shared" className="shared-panel__all">See all files</Link>}
             </>)}
         </section>
     );
@@ -352,9 +378,9 @@ function pageCount(book: { sections: { pages: unknown[] }[] }): string {
 
 // The full page: one shared item (itemId), or everything shared.
 export function SharedFullPage({ business, user, tasks, itemId }: { business: BusinessData; user: User; tasks: Task[]; itemId?: string }) {
-    const { isOwner, teamName, items, error } = useShared(business, user);
+    const { isOwner, teamName, items, allItems, error } = useShared(business, user);
     const myName = myCommentName(business, user);
-    useFollowMine(business, user, tasks, items, myName);
+    useFollowMine(business, user, tasks, allItems, myName);
     const navigate = useNavigate();
     const [note, setNote] = useState("");
     // 2026-12-16 (Shaq): pull what's shared into your own notebooks.
@@ -405,9 +431,9 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
         <section className="glass-panel business-panel shared-panel shared-full">
             <nav className="shared-full__nav">
                 <Link to="/business/team"><ArrowLeft size={14} aria-hidden="true" /> Team</Link>
-                {itemId && <Link to="/business/shared">Everything shared</Link>}
+                {itemId && <Link to="/business/shared">All files</Link>}
             </nav>
-            {!itemId && <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> Everything shared in {business.name || "this space"}</h2>}
+            {!itemId && <h2 className="teams-section-title"><Share2 size={16} aria-hidden="true" /> All files in {business.name || "this team"}</h2>}
             {error && <p className="reminders-warn">{error}</p>}
             {note && <p className="business-muted" role="status">{note}</p>}
             {shown === null && <p className="business-muted">Loading…</p>}

@@ -21,13 +21,13 @@
 // 2026-12-14 (Shaq): your own budget, apart from the business.
 import { PERSONAL_COLOR, PERSONAL_TIER, personalMoneySetUp, usePersonalMoney } from "../Features/business/personalMoney";
 import FocusTabs from "../Components/Dashboard/FocusTabs";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import TeamTalkPanel from "../Features/business/TeamTalkPanel";
 import SharedPanel, { SharedFullPage } from "../Features/business/SharedPanel";
 import { YourTeams } from "./TeamsPage";
 import type { Task } from "../Data/tasks";
-import { FileDown } from "lucide-react";
+import { FileDown, Globe } from "lucide-react";
 import { closeDeletedBusiness, ensureSoloBusiness, makeTeamBusiness, useBusiness } from "../Features/business/businessStorage";
 import {
     billDates,
@@ -67,8 +67,11 @@ import { FirstSetup, MeetingsPanel, PublicPagePanel, SmallTeams, SpaceSettings }
 import { DELETE_DAYS, featureOn, kindWord, recoverDaysLeft, spaceKind } from "../Features/business/features";
 import type { MoneyFeature } from "../Features/business/types";
 import ExpandToPage from "../Components/ExpandToPage";
+import { makePageIn } from "../Features/business/sharedBooks";
+import { loadNotebooks, loadPages } from "../Features/notes/storage/notebookStorage";
+import ChatPanel from "../Features/business/ChatPanel";
 
-type Section = "payroll" | "bills" | "budget" | "team" | "shared";
+type Section = "payroll" | "bills" | "budget" | "team" | "shared" | "public" | "chat";
 
 const FREQUENCY_LABELS: Record<PayFrequency, string> = {
     weekly: "Weekly",
@@ -184,7 +187,7 @@ export default function BusinessPage() {
                     <ComingUp {...props} />
                     {featureOn(business, "invoices") && <InvoicesTab {...props} />}
                     <SpaceSettings {...props} />
-                    <PublicPagePanel {...props} />
+                    {/* 2026-12-19 (Shaq): the public page moved to its own Public page. */}
                     <DeleteBusiness {...props} />
                 </>
             )}
@@ -196,6 +199,10 @@ export default function BusinessPage() {
             {section === "team" && <TeamSpace {...props} />}
             {/* 2026-12-14 (Shaq): a shared page or task opens full size; /business/shared is all of them. */}
             {section === "shared" && <SharedSpace {...props} itemId={itemId} />}
+            {/* 2026-12-19 (Shaq): everything this space has made public. */}
+            {section === "public" && <PublicSpace {...props} />}
+            {/* 2026-12-19 (Shaq): Chat, its own page. */}
+            {section === "chat" && <ChatSpace {...props} />}
         </div>
         </div>
     );
@@ -1820,6 +1827,81 @@ function TeamSpace(props: TabProps) {
     );
 }
 
+// ── Chat (2026-12-19, Shaq) ── channels on top, connections below (ChatPanel.tsx).
+function ChatSpace(props: TabProps) {
+    const { business } = props;
+    const user = auth.currentUser;
+    if (business.solo || !business.ownerUid || !user) {
+        return (
+            <section className="glass-panel business-panel">
+                <h2>Chat</h2>
+                <p className="business-muted">
+                    {user ? "Chat needs other people. On the Team page, open this space to other people and invite them." : "Sign in to chat with your team."}
+                </p>
+            </section>
+        );
+    }
+    return <ChatPanel business={business} user={user} />;
+}
+
+// ── Public (2026-12-19, Shaq) ────────────────────────────────────────────
+// Everything this business shows the world, in one place: its public page
+// in Community › Open groups, and the pages you've published. Make a new
+// public page here; it opens in the full editor, where Publish puts it out.
+function PublicSpace(props: TabProps) {
+    const { business } = props;
+    const navigate = useNavigate();
+    const user = auth.currentUser;
+    const [title, setTitle] = useState("");
+    const [version, setVersion] = useState(0);
+    const published = useMemo(
+        () => (user ? loadPages().filter((p) => p.userId === user.uid && p.visibility === "public") : []),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [user?.uid, version],
+    );
+    const notebookTitle = (id: string) => loadNotebooks().find((n) => n.id === id)?.title ?? "";
+    function makePublicPage() {
+        const page = makePageIn(business.name, title.trim(), user?.uid ?? null, "Public in");
+        setTitle("");
+        navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`);
+    }
+    return (
+        <>
+            <PublicPagePanel {...props} />
+            <section className="glass-panel business-panel public-space">
+                <h2 className="teams-section-title"><Globe size={16} aria-hidden="true" /> Published pages</h2>
+                <p className="business-muted">
+                    Pages anyone can read in Community. Make one here: it opens in the full editor, and Publish (top of the page) puts it out.
+                    It also lives in your notebook "Public in {business.name || "my team"}".
+                </p>
+                {user ? (
+                    <div className="public-space__make">
+                        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the page" aria-label="New public page's name"
+                            onKeyDown={(e) => { if (e.key === "Enter") makePublicPage(); }} />
+                        <button className="btn-primary" onClick={makePublicPage}>Make a public page</button>
+                    </div>
+                ) : (
+                    <p className="business-muted">Sign in to publish pages.</p>
+                )}
+                {user && published.length === 0 && <p className="business-muted">Nothing published yet.</p>}
+                {published.length > 0 && (
+                    <ul className="shared-rows">
+                        {published.map((p) => (
+                            <li key={p.id} className="shared-row">
+                                <Link to={`/notebook?pageId=${encodeURIComponent(p.id)}`} className="shared-row__link" onClick={() => setVersion((v) => v + 1)}>
+                                    <span className="shared-badge shared-badge--page">Public</span>
+                                    <strong>{p.title || "Untitled page"}</strong>
+                                    <span className="business-muted shared-row__who">{notebookTitle(p.notebookId)}</span>
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+        </>
+    );
+}
+
 // 2026-12-14 (Shaq): what's shared, full size: one item, or everything.
 function SharedSpace({ business, itemId }: TabProps & { itemId?: string }) {
     const { tasks, onCreateTask } = useOutletContext<{ tasks: Task[]; onCreateTask?: (task: Task) => void }>();
@@ -1827,8 +1909,8 @@ function SharedSpace({ business, itemId }: TabProps & { itemId?: string }) {
     if (!user || !business.ownerUid || business.solo) {
         return (
             <section className="glass-panel business-panel">
-                <h2>Shared</h2>
-                <p className="business-muted">Sign in to see what your team shared.</p>
+                <h2>Files</h2>
+                <p className="business-muted">Sign in to see your team's files.</p>
             </section>
         );
     }

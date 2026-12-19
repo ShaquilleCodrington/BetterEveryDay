@@ -353,7 +353,7 @@ const calendarBody: ReactNode = (
     <Part title="Hour by hour">
       <p>Click a day you've already picked (or "See it hour by hour") to open it by the hour: All day, then 12 AM to 11 PM. Click an hour to add words, a checklist, a reminder or a task there.</p>
     </Part>
-    <Part title="In Business mode">
+    <Part title="In Teams">
       <p>The Calendar also shows your group's meetings in the group's colour, with the time and a join link. A meeting for one team only shows for the people in that team.</p>
     </Part>
   </>
@@ -437,7 +437,7 @@ const teamBody: ReactNode = (
 
 const teamsBody: ReactNode = (
   <>
-    <p>Your teams across BetterEveryDay: the ones you're in, invites waiting for you, and invites you sent. Talking, sharing and the members of a team are on its Team page in Business.</p>
+    <p>Your teams across BetterEveryDay: the ones you're in, invites waiting for you, and invites you sent. Talking, sharing and the members of a team are on its Team page in Teams.</p>
     <Part title="Inviting people">
       <Steps items={[
         "Invite by @username (the main way) or by any email address.",

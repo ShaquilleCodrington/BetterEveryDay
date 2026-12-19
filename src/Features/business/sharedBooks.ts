@@ -73,8 +73,10 @@ export function makeNotebook(title: string, userId: string | null, folderId?: st
 }
 
 // A new page in the notebook named after the space ("Shared in Job Seekers").
-export function makePageIn(spaceName: string, title: string, userId: string | null): Page {
-    const name = `Shared in ${spaceName || "my team"}`;
+// 2026-12-19 (Shaq): `inWhat` names the notebook: "Shared in" (default) or
+// "Public in" for pages made on the Public page.
+export function makePageIn(spaceName: string, title: string, userId: string | null, inWhat = "Shared in"): Page {
+    const name = `${inWhat} ${spaceName || "my team"}`;
     let notebook = loadNotebooks().find((n) => n.title === name);
     if (!notebook) {
         notebook = createNotebook(name, userId);

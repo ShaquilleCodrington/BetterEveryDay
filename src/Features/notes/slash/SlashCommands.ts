@@ -40,6 +40,12 @@ export const SLASH_COMMANDS: SlashCommand[] =
         command: "task",
         label: "Task",
     },
+    // 2026-12-19 (Shaq): a comment with your name on it.
+    {
+        id: "comment",
+        command: "comment",
+        label: "Comment",
+    },
 ];
 
 

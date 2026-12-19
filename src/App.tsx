@@ -747,13 +747,13 @@ function BusinessOnly({ children }: { children: ReactNode }) {
 
   return (
     <div className="glass-panel" style={{ padding: "24px", maxWidth: "460px" }}>
-      <h2>This is part of Business</h2>
+      <h2>This is part of Teams</h2>
       <p style={{ margin: "8px 0 16px", color: "var(--text-muted)" }}>
-        Invoices, payroll, bills and the budget are in Business mode. Your
+        Invoices, payroll, bills and the budget are in Teams, for a business. Your
         notebooks, tasks and calendar stay the same.
       </p>
       <button className="btn-primary" onClick={() => setMode("business")}>
-        Switch to Business
+        Switch to Teams
       </button>
     </div>
   );

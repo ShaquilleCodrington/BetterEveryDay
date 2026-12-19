@@ -1049,15 +1049,6 @@
 .team-talk__tab { font-size: 12px; padding: 4px 12px; border-radius: 999px; }
 .team-talk__tab--on { background: var(--bg-active, rgba(0, 113, 227, 0.14)); color: var(--text-heading); border-color: rgba(0, 113, 227, 0.45); }
 .comment-thread { display: flex; flex-direction: column; gap: 8px; }
-.comment { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--border-panel); border-radius: 10px; background: var(--bg-panel); }
-.comment--reply { margin-left: 24px; }
-.comment__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: 12px; }
-.comment__head strong { color: var(--text-heading); font-size: 13px; }
-.comment__head time { color: var(--text-label); }
-.comment__text { margin: 0; color: var(--text-base); white-space: pre-wrap; overflow-wrap: anywhere; }
-.comment__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.comment__actions button { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; }
-.comment__confirm { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-base); }
 /* 2026-12-16 (Shaq): past meetings, and who came. */
 .meeting-past__title { font-size: var(--font-size-h3); margin: 14px 0 6px; }
 .meeting-attended { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
@@ -1067,12 +1058,6 @@
 .meeting-attended .meeting-attended__person { flex-direction: row; width: auto; text-transform: none; letter-spacing: normal; font-weight: 400; color: var(--text-primary, inherit); overflow-wrap: anywhere; }
 .meeting-attended .meeting-attended__person input[type="checkbox"] { width: 16px; height: 16px; min-width: 0; padding: 0; margin: 0; flex: none; border-radius: 3px; }
 
-.comment-composer { display: flex; flex-direction: column; gap: 6px; }
-.comment-composer textarea { width: 100%; resize: vertical; font: inherit; min-height: 96px; }
-/* 2026-12-16 (Shaq): the "Bigger box" button. */
-.comment-composer--big textarea { min-height: 260px; }
-.comment-composer__actions { display: flex; justify-content: flex-end; gap: 6px; }
-.comment-composer__size { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; }
 .shared-item__comments-toggle { align-self: flex-start; font-size: 12px; padding: 4px 10px; }
 
 /* 2026-12-14 (Shaq): your own budget, kept apart from the business's.
@@ -1154,3 +1139,65 @@
 .hub-talk .btn-primary { width: auto; }
 .hub-talk h2 { margin-bottom: 4px; }
 .hub-talk p { margin: 0 0 var(--space-sm); }
+
+/* 2026-12-19 (Shaq): start another team, under Your teams (TeamsPage.tsx). */
+.teams-start-new { align-self: flex-start; width: auto; }
+.teams-start-new__form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
+.teams-start-new__form input { flex: 1 1 16rem; min-width: 0; }
+.teams-start-new__form button { width: auto; }
+.teams-start-new__form p { flex-basis: 100%; margin: 0; }
+
+/* 2026-12-19 (Shaq): the Public page (BusinessPage.tsx PublicSpace). */
+.public-space__make { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.public-space__make input { flex: 1 1 16rem; min-width: 0; }
+.public-space__make button { width: auto; }
+
+/* ── Chat (2026-12-19, Shaq) ── ChatPanel.tsx. Left: channels then people,
+   laid out like the notebook browser. Right: the conversation. */
+.chat-page { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: var(--space-md); align-items: start; }
+.chat-list { position: sticky; top: var(--space-md); z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: var(--space-sm); }
+.chat-list__head { display: flex; align-items: center; justify-content: space-between; padding: 10px 8px 4px; font-size: var(--font-size-xs, 11px); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
+.chat-list__add { width: 24px; height: 24px; min-height: 0; padding: 0; display: inline-grid; place-items: center; border-radius: 6px; }
+.chat-list__item { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 7px 8px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--text-base); }
+.chat-list__item span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-list__item:hover { background: var(--bg-btn-hover); }
+.chat-list__item--on { background: var(--bg-btn-active, var(--bg-btn-hover)); border-color: var(--border-btn); font-weight: 600; }
+.chat-list__empty { padding: 4px 8px; margin: 0; }
+.chat-make { display: flex; flex-direction: column; gap: 6px; padding: 6px 8px 10px; }
+.chat-make__who { display: flex; align-items: center; gap: 8px; font-size: var(--font-size-sm); }
+.chat-make__actions { display: flex; gap: 6px; }
+.chat-make__actions button { width: auto; }
+/* Hover a person: more about them and your last message. */
+.chat-person { position: relative; }
+.chat-person__card { position: absolute; left: calc(100% + 8px); top: 0; z-index: 50; width: 240px; display: none; flex-direction: column; gap: 4px; padding: 10px 12px; font-size: var(--font-size-sm); background: var(--bg-menu, var(--bg-panel)); }
+.chat-person:hover .chat-person__card, .chat-person:focus-within .chat-person__card { display: flex; }
+.chat-person__last { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--border-hr); color: var(--text-muted); }
+.chat-talk { min-height: 60vh; }
+.chat-talk__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; border-bottom: 1px solid var(--border-hr); padding-bottom: var(--space-sm); }
+.chat-talk__head h2 { display: flex; align-items: center; gap: 6px; margin: 0; }
+.chat-talk__about { margin-left: auto; width: auto; font-size: var(--font-size-sm); }
+.chat-details { display: flex; flex-direction: column; gap: 6px; }
+.chat-details__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; gap: 6px; }
+.chat-details > button { align-self: flex-start; width: auto; }
+@media (max-width: 760px) {
+  .chat-page { grid-template-columns: 1fr; }
+  .chat-list { position: static; max-height: none; }
+  .chat-person__card { left: 0; top: 100%; }
+}
+/* 2026-12-19 (Shaq): comments are notebook blocks (CommentThread.tsx).
+   Each message is a block; the box at the bottom is a comment block of
+   your own, with Send on its right. No cards, like a notebook page. */
+.comment-thread--blocks { gap: 4px; }
+.comment-thread__blocks { display: flex; flex-direction: column; gap: 2px; }
+.comment-thread__block { position: relative; border-radius: 6px; padding: 0 4px; }
+.comment-thread__block:hover { background: hsl(0 0% 50% / 0.06); }
+.comment-thread__block > .comment-block__head { padding-left: 4px; }
+.comment-thread__remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; min-height: 0; padding: 0; display: none; place-items: center; }
+.comment-thread__block:hover .comment-thread__remove { display: inline-grid; }
+.comment-thread__empty { display: flex; align-items: center; gap: 6px; margin: 6px 0; color: var(--text-muted); }
+.comment-thread__draft { display: flex; align-items: flex-end; gap: 8px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border-hr); }
+.comment-thread__draft-block { flex: 1; min-width: 0; }
+.comment-thread__send { width: 36px; height: 36px; min-height: 0; padding: 0; display: inline-grid; place-items: center; flex: none; }
+.comment-thread--chat .comment-thread__blocks { min-height: 40vh; }
+/* Someone else's block: no + beside it (only the writer changes it). */
+.comment-thread__block:not(.comment-thread__block--mine) .block-action { visibility: hidden; }

@@ -32,9 +32,10 @@ const SIDES: {
     },
     {
         id: "business",
-        title: "Business",
-        blurb: "Run the business side.",
-        features: ["Payroll and bills", "Budget and invoices", "Your team"],
+        // 2026-12-19 (Shaq): Teams, which holds businesses too.
+        title: "Teams",
+        blurb: "Work with your team, or run a business.",
+        features: ["Chat and channels", "Meetings on one calendar", "Payroll, bills and budget for a business"],
         icon: Briefcase,
     },
 ];

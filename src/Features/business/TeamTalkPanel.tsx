@@ -15,6 +15,7 @@ import type { BusinessData } from "./types";
 import { can } from "./roles";
 import { readMyTeamIds } from "./sharedItems";
 import CommentThread from "./CommentThread";
+import ExpandToPage from "../../Components/ExpandToPage";
 
 export function myCommentName(business: BusinessData, user: User): string {
     return business.employees.find((e) => e.uid === user.uid)?.name || user.displayName || user.email?.split("@")[0] || "Someone";
@@ -43,7 +44,9 @@ export default function TeamTalkPanel({ business, user }: { business: BusinessDa
     const current = spaces.find((s) => s.id === teamId) ?? spaces[0];
 
     return (
-        <section className="glass-panel business-panel team-talk">
+        <section className="glass-panel business-panel team-talk has-expand">
+            {/* 2026-12-19 (Shaq): the whole conversation lives on the Chat page. */}
+            <ExpandToPage to="/business/chat" what="Chat" />
             <h2 className="teams-section-title"><MessagesSquare size={16} aria-hidden="true" /> Talk in {business.name || "this space"}</h2>
             <p className="business-muted">
                 {current.id === "" ? "Everyone here sees these comments." : `Only people in ${current.name} see these comments.`}

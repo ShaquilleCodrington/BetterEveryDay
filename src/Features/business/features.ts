@@ -35,7 +35,9 @@ export function hiddenPageIds(business: BusinessData | null | undefined): Set<st
 
 // What to call the hub.
 export function hubLabel(business: BusinessData | null | undefined): string {
-    return spaceKind(business) === "group" ? "Team Hub" : "Business Hub";
+    // 2026-12-19 (Shaq): always "Team Hub"; a business is a kind of team.
+    void business;
+    return "Team Hub";
 }
 
 // 2026-12-12 (Shaq, round 9): the word people see for each kind. The kind

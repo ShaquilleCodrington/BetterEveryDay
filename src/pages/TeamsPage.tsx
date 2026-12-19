@@ -34,7 +34,7 @@ import {
     readMyMembership,
 } from "../Features/business/businessCloud";
 import type { Invite } from "../Features/business/businessCloud";
-import { loadBusiness, loadParkedSolo, openSoloBusiness, syncBusinessOnSignIn } from "../Features/business/businessStorage";
+import { loadBusiness, loadParkedSolo, openSoloBusiness, startAnotherTeam, syncBusinessOnSignIn } from "../Features/business/businessStorage";
 import { recoverDaysLeft } from "../Features/business/features";
 
 interface TeamRow {
@@ -159,6 +159,19 @@ export function YourTeams({ compact = false }: { compact?: boolean }) {
         }
     }
 
+    // 2026-12-19 (Shaq): start another team, even while you're in one.
+    const [newName, setNewName] = useState("");
+    const [starting, setStarting] = useState<"idle" | "open" | "working" | "failed">("idle");
+    async function startNew() {
+        setStarting("working");
+        const ok = await startAnotherTeam(newName);
+        if (!ok) { setStarting("failed"); return; }
+        setStarting("idle");
+        setNewName("");
+        setWorkspaceMode("business");
+        navigate("/business");
+    }
+
     const waitingCount = invites?.length ?? 0;
 
     return (
@@ -254,7 +267,7 @@ export function YourTeams({ compact = false }: { compact?: boolean }) {
                                     <Briefcase size={18} />
                                 </span>
                                 <div className="teams-row__text">
-                                    <strong>{team.name || "Business"}</strong>
+                                    <strong>{team.name || "Team"}</strong>
                                     <span className="business-muted">
                                         {team.isOwner ? "Owner" : team.tierName || "Member"}
                                         {team.isOpen && " · open now"}
@@ -274,6 +287,29 @@ export function YourTeams({ compact = false }: { compact?: boolean }) {
                                 </div>
                             </div>
                         ))}
+                        {/* 2026-12-19 (Shaq): another team, separate from the ones above. */}
+                        {starting === "idle" ? (
+                            <button className="teams-start-new" disabled={busy} onClick={() => setStarting("open")}>+ Start another team</button>
+                        ) : (
+                            <div className="teams-start-new__form">
+                                <input
+                                    value={newName}
+                                    onChange={(e) => setNewName(e.target.value)}
+                                    placeholder="Name it, e.g. Side project with Sam"
+                                    aria-label="New team's name"
+                                    autoFocus
+                                    onKeyDown={(e) => { if (e.key === "Enter" && newName.trim()) void startNew(); }}
+                                />
+                                <button className="btn-primary" disabled={!newName.trim() || starting === "working"} onClick={() => void startNew()}>
+                                    {starting === "working" ? "Starting…" : "Start it"}
+                                </button>
+                                <button disabled={starting === "working"} onClick={() => setStarting("idle")}>Cancel</button>
+                                <p className="business-muted">
+                                    It starts with just you. You'll pick team or business, then invite people. The teams above stay as they are.
+                                </p>
+                                {starting === "failed" && <p className="business-muted">That didn't go through. Check your connection and try again.</p>}
+                            </div>
+                        )}
                     </section>
 
                     {sent.length > 0 && (

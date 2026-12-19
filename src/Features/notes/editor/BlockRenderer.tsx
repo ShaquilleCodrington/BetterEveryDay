@@ -8,6 +8,8 @@ import ListBlock from "../blocks/ListBlock";
 import DividerBlock from "../blocks/DividerBlock";
 import TaskBlock from "../blocks/TaskBlock";
 import CheckBlock from "../blocks/CheckBlock";
+// 2026-12-19 (Shaq)
+import CommentBlock from "../blocks/CommentBlock";
 
 interface BlockRendererProps {
     block: Block;
@@ -144,6 +146,20 @@ export default function BlockRenderer({
                     </div>
             );
 
+
+        // 2026-12-19 (Shaq): a comment with its writer's name.
+        case "comment":
+            return (
+            <div data-block>
+                <CommentBlock block={block}
+                    onFormatSpans={onFormatSpans}
+                    onUpdateBlock={onUpdateBlock}
+                    onConvertBlock={onConvertBlock}
+                    onCreateBlockAfter={onCreateBlockAfter}
+                    onDeleteBlock={onDeleteBlock}
+                    focused={focused} />
+            </div>
+            );
 
         default:
             return null;

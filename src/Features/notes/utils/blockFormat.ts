@@ -20,7 +20,7 @@ import { findFont } from "../../document/documentFonts";
 
 // Block types that can be formatted. Text typed into a new
 // block is saved as "empty", so it formats like text.
-export const FORMATTABLE: BlockType[] = ["text", "empty", "heading", "list", "checklist"];
+export const FORMATTABLE: BlockType[] = ["text", "empty", "heading", "list", "checklist", "comment"];
 
 export function defaultsFor(type: BlockType): DocStyle {
     return type === "heading" ? BLOCK_DEFAULTS.heading
@@ -50,7 +50,7 @@ export function withField<K extends keyof DocStyle>(
 // whole block only.
 // 2026-12-04: lists too (their lines are one piece of text), and
 // checklists, whose items each keep their own parts (item.spans).
-export const SPAN_TYPES: BlockType[] = ["text", "empty", "heading", "list", "checklist"];
+export const SPAN_TYPES: BlockType[] = ["text", "empty", "heading", "list", "checklist", "comment"];
 
 type FormatKey = keyof BlockFormat;
 

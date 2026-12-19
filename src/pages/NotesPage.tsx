@@ -124,6 +124,8 @@ useEffect(() => {
     if (page) {
         setSelectedPageId(page.id);
         handleSelectedNotebook(page.notebookId);
+        // 2026-12-17 (Shaq): a link straight to a page folds the browser.
+        setNotebookBrowserCollapsed(true);
     }
 }, [location.key]);
 
@@ -134,16 +136,10 @@ const [notebookBrowserCollapsed, setNotebookBrowserCollapsed] =
     useState(false);
 
 // 2026-12-16 (Shaq, round 17): opening a page folds this page browser (the
-// app's sidebar stays as it was). Arriving on a plain visit leaves it open
-// so you can pick; a link to a page, or picking one, folds it.
-const lastOpenedPage = useRef<string | null | undefined>(undefined);
-useEffect(() => {
-    const before = lastOpenedPage.current;
-    lastOpenedPage.current = selectedPageId;
-    if (!selectedPageId || before === selectedPageId) return;
-    if (before === undefined && !new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("pageId")) return;
-    setNotebookBrowserCollapsed(true);
-}, [selectedPageId]);
+// app's sidebar stays as it was).
+// 2026-12-17 (Shaq): only picking a page in the browser folds it (or a link
+// straight to a page). Opening a notebook loads its first page but keeps
+// the browser open, because the first page is rarely the one you want.
 // The round button's middle shortcut opens this browser again.
 useEffect(() => {
     const open = () => setNotebookBrowserCollapsed(false);
@@ -253,7 +249,11 @@ useEffect(() => {
                 onRenameNotebook={handleRenameNotebook}
 
                 onCreatePage={handleCreatePage}
-                onSelectedPage={setSelectedPageId}
+                onSelectedPage={(pageId: string | null) => {
+                    setSelectedPageId(pageId);
+                    // 2026-12-17 (Shaq): picking a page always folds the browser.
+                    if (pageId) setNotebookBrowserCollapsed(true);
+                }}
                 onDeletePage={handleDeletePage}
                 onRenamePage={handleRenamePage}
                 selectedPageId={selectedPageId}

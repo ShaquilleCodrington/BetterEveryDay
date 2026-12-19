@@ -41,7 +41,8 @@ type ThumbSettings = {
 // 2026-12-16 (Shaq, round 17): left to right, Home (Dashboard, or the Team
 // Hub in Business), the page browser in a notebook or the sidebar anywhere
 // else, and Find on this page.
-const DEFAULTS: ThumbSettings = { on: true, presets: ["home", "browser", "find"], right: 20, bottom: 24 };
+// 2026-12-18 (Shaq): left to right, open the page browser, open the sidebar, find on this page.
+const DEFAULTS: ThumbSettings = { on: true, presets: ["browser", "sidebar", "find"], right: 20, bottom: 24 };
 
 export function loadThumb(): ThumbSettings {
     try {
@@ -79,7 +80,7 @@ function allPages(): ModePage[] {
 
 export function thumbChoices(): Choice[] {
     return [
-        { id: "home", label: "Home (Dashboard, or Team Hub in Business)", icon: <House size={ICON} aria-hidden="true" /> },
+        { id: "home", label: "Home (Dashboard, or the Hub in Teams)", icon: <House size={ICON} aria-hidden="true" /> },
         { id: "browser", label: "Pages in a notebook, the sidebar elsewhere", icon: <LibraryBig size={ICON} aria-hidden="true" /> },
         { id: "toolbar", label: "Bring back the toolbar", icon: <PanelTop size={ICON} aria-hidden="true" /> },
         { id: "sidebar", label: "Open the sidebar", icon: <PanelLeft size={ICON} aria-hidden="true" /> },

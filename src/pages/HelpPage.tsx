@@ -21,7 +21,7 @@ import { replayWalkthrough } from "../Components/Walkthrough";
 const benefits: string[] = [
   "Everything connects. A task on a page is the same task in your Task List and on your Calendar, and nodes tie pages together across notebooks and journeys.",
   "Long goals don't get lost. A journey keeps the purpose, the weekly rhythm and every session page in one place.",
-  "Work with people. Business mode gives a company or a group members, tiers, small teams and meetings on a shared calendar.",
+  "Work with people. Teams gives a company or a group members, tiers, small teams and meetings on a shared calendar.",
   "Mood-aware. Congruence shows the work that fits the energy you have today.",
   "Share what you learn. Publish a page or a node to Community, and tell us what to build on the Feedback Board.",
 ];
@@ -210,9 +210,8 @@ export default function HelpPage() {
           <Callout kind="tip" title="The back to the top button">
             <p>
               Click it to go back to the top of the page. Hover over it or right-click it on a computer,
-              or hold it on a phone, for three shortcuts around it: to start, Home (your Dashboard, or
-              the Team Hub in Business), your pages (the page list in a notebook, the sidebar anywhere
-              else) and find on this page. Drag it anywhere you like and it stays there.
+              or hold it on a phone, for three shortcuts around it: to start, your pages (the page list in a notebook or
+              journey, the sidebar anywhere else), the sidebar, and find on this page. Drag it anywhere you like and it stays there.
               The small gear next to the shortcuts opens Settings &gt; General, where you pick your three
               or turn the button off. While you type, it fades on a computer and hides on a phone.
             </p>

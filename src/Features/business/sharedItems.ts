@@ -77,6 +77,10 @@ export function pageSnapshot(page: Page, blocks: Block[], tasks: Task[], ownerNa
             case "divider":
                 out.push({ type: "divider", text: "" });
                 break;
+            // 2026-12-19 (Shaq): a comment keeps who wrote it.
+            case "comment":
+                if (b.content.trim()) out.push({ type: "text", text: `${b.by?.name ?? "Someone"}: ${b.content}` });
+                break;
             case "task": {
                 const t = tasks.find((x) => x.id === b.content.taskId);
                 if (t) out.push({ type: "task", text: `${t.title} · ${t.status}` });

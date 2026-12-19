@@ -181,6 +181,12 @@ function toItem(block: Block, tasks: Task[]): DocItem | null {
                 ...withRuns(block, String(block.content ?? ""),
                     resolveStyle(BLOCK_DEFAULTS.heading, block.format)) };
 
+        // 2026-12-19 (Shaq): a comment prints with who wrote it.
+        case "comment": {
+            const words = `${block.by?.name ?? "Someone"}: ${plainText(String(block.content ?? ""))}`;
+            return block.content ? { kind: "paragraph", blockId: block.id, text: words, style: resolveStyle(BLOCK_DEFAULTS.text, block.format) } : null;
+        }
+
         case "empty":
         case "text":
             return block.content

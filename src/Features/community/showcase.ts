@@ -187,7 +187,7 @@ const PAGES: ShowcasePage[] = [
         related: ["groups"],
         pieces: [
             ["p", "The Calendar shows your [[Tasks]] on the day they are due. Pick a day to see everything on it."],
-            ["p", "In Business mode it also shows your group's meetings, in the group's own colour, with the time and a join link. A meeting for one team only shows for the people in that team. See [[Groups and Teams]]."],
+            ["p", "In Teams it also shows your group's meetings, in the group's own colour, with the time and a join link. A meeting for one team only shows for the people in that team. See [[Groups and Teams]]."],
         ],
     },
     {
@@ -239,14 +239,14 @@ const PAGES: ShowcasePage[] = [
     {
         slug: "groups",
         title: "Groups and Teams",
-        blurb: "Business mode for companies, clubs and communities.",
+        blurb: "Teams, for companies, clubs and communities.",
         hue: 0,
         parent: "features",
         pieces: [
-            ["p", "Switch to Business mode to work with other people. A company gets payroll, bills, budget and invoices. A group, like a study group or a job-search circle, gets just what it needs: members, small teams and meetings."],
+            ["p", "Switch to Teams to work with other people. A company gets payroll, bills, budget and invoices. A group, like a study group or a job-search circle, gets just what it needs: members, small teams and meetings."],
             ["h", "Set up a group in a few minutes"],
             ["c", [
-                "Switch to Business, then choose \"A group\" on the Group Hub",
+                "Switch to Teams, then choose \"A group\" on the Group Hub",
                 "Invite people by @username or email",
                 "Make small teams and put people in them",
                 "Plan a meeting for everyone or for one team",

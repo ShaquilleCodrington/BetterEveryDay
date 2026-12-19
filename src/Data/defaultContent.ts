@@ -1162,7 +1162,7 @@ function createStartHereExperience(
                     "Open My Nodes and look at the graph",
                     "Make a page and type [[ with a topic you care about",
                     "Take the tour: Community > BetterEveryDay",
-                    "Working with others? Switch to Business and make a group",
+                    "Working with others? Switch to Teams and make a group",
                 ], "Your first steps"),
         ]),
     };

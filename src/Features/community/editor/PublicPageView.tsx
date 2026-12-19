@@ -145,6 +145,12 @@ function ReadOnlyBlock({ block, tasks, linkFor, tickable }: {
         case "divider":
             return <hr style={{ width: "100%" }} />;
 
+        // 2026-12-19 (Shaq): a comment, with who wrote it.
+        case "comment":
+            return block.content
+                ? <p style={{ ...wrap, margin: 0, fontSize: "1rem", lineHeight: 1.6, color: "var(--text-base)" }}><strong>{block.by?.name ?? "Someone"}:</strong> {linked(String(block.content))}</p>
+                : null;
+
         case "task": {
             const task = tasks.find(item => item.id === block.content.taskId);
             return task ? <ReadOnlyTask task={task} tickable={tickable} /> : null;
