@@ -38,7 +38,7 @@
 //
 // ======================================================
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "firebase/auth";
 import LoginScreen from "./Services/firebase/login";
 import {
@@ -117,10 +117,12 @@ import ShowcaseSection from "./Features/community/ShowcaseSection";
 import OpenGroupsSection from "./Features/community/OpenGroups";
 import Walkthrough from "./Components/Walkthrough";
 import ReminderWatcher from "./Features/schedule/ReminderWatcher";
+import { meetingReminders, useMyTeams } from "./Features/business/myTeams";
 import { useScheduleEffects } from "./Features/schedule/useScheduleEffects";
 import { useReminderGoogleSync, useReminders } from "./Features/schedule/useReminders";
 import { useSharedTaskSync } from "./Features/business/useSharedTaskSync";
 import ThumbButton, { OPEN_SIDEBAR_EVENT } from "./Components/ThumbButton";
+import { CLOSE_SIDEBAR_EVENT, reportPanel } from "./Components/panelState";
 import QuickFind from "./Components/QuickFind";
 
 // Pages are loaded the first time they are opened (code splitting).
@@ -471,9 +473,17 @@ function MainLayout({
   // button can still open the sidebar.
   useEffect(() => {
     const open = () => setSidebarState("open");
+    // 2026-12-20 (Shaq): the round button can close it too.
+    const close = () => setSidebarState("closed");
     window.addEventListener(OPEN_SIDEBAR_EVENT, open);
-    return () => window.removeEventListener(OPEN_SIDEBAR_EVENT, open);
+    window.addEventListener(CLOSE_SIDEBAR_EVENT, close);
+    return () => {
+      window.removeEventListener(OPEN_SIDEBAR_EVENT, open);
+      window.removeEventListener(CLOSE_SIDEBAR_EVENT, close);
+    };
   }, []);
+  // 2026-12-20 (Shaq): tell the round button whether the sidebar shows.
+  useEffect(() => reportPanel("sidebar", sidebarState !== "closed"), [sidebarState]);
 
   useEffect(() => {
     if (!currentUser) {
@@ -502,6 +512,9 @@ function MainLayout({
   useScheduleEffects(tasks, setTasks);
   // 2026-12-12: reminders are their own records; Google Calendar follows them.
   const reminders = useReminders();
+  // 2026-12-20 (Shaq): meetings in every team you're in ring like reminders.
+  const myTeams = useMyTeams();
+  const alarms = useMemo(() => [...reminders, ...meetingReminders(myTeams)], [reminders, myTeams]);
   useReminderGoogleSync(reminders);
   // 2026-12-12: tasks shared into a team follow teammates' changes, both ways.
   useSharedTaskSync(tasks, setTasks, currentUser);
@@ -653,7 +666,7 @@ function MainLayout({
           {/* 2026-12-16 (Shaq): Ctrl+K finds anything you've made. */}
           <QuickFind />
           {/* 2026-12-12: task reminders while the app is open, and missed ones. */}
-          <ReminderWatcher tasks={tasks} reminders={reminders} />
+          <ReminderWatcher tasks={tasks} reminders={alarms} />
 
           {/* The Dashboard shows its own tabs. */}
           {/* 2026-12-09: so do the business pages. */}

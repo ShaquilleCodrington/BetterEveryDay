@@ -205,6 +205,15 @@ export const reopenTask = (task: Task, status: string): Task => ({
   updatedAt: new Date().toISOString(),
 });
 
+// 2026-12-20 (Shaq) — a change made right on a task card (its due date,
+// status, priority...) on any page: the Task List, Calendar, Congruence
+// and notebooks all use this. A done task set back to another status is
+// stamped as reopened.
+export const patchTask = (task: Task, patch: Partial<Task>): Task =>
+  task.completed && patch.status && patch.status !== "Completed"
+    ? reopenTask({ ...task, ...patch }, patch.status)
+    : { ...task, ...patch, updatedAt: new Date().toISOString() };
+
 // 2026-12-12 (Shaq) — Completed tasks stay put. When two copies of a task
 // meet on sync, a done copy beats a not-done copy, unless the not-done
 // copy was reopened AFTER the completion. Otherwise the newest edit wins.

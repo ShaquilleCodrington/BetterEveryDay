@@ -1,7 +1,8 @@
 // 2026-12-14: your own budget on the Calendar.
 import { PERSONAL_COLOR, usePersonalMoney } from "../Features/business/personalMoney";
-import { useMemo, useState } from "react";
-import type { Task } from "../Data/tasks";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { patchTask, type Task } from "../Data/tasks";
 import type { ChecklistItem } from "../Components/Checklist";
 import TaskCard from "../Components/TaskCard";
 import EditTaskPopup from "../Components/EditTaskPopup";
@@ -37,9 +38,12 @@ import { useWorkspaceMode } from "../Data/workspaceMode";
 import { useBusiness } from "../Features/business/businessStorage";
 import { MeetingPopup } from "../Features/business/GroupPanels";
 import { canSeePayment } from "../Features/business/roles";
-import { clockTime, meetingEnd, meetingsFor, myTeamIdsIn } from "../Features/business/features";
+import { clockTime, meetingEnd } from "../Features/business/features";
 import type { Meeting } from "../Features/business/types";
 import { auth } from "../Services/firebase/config";
+// 2026-12-20 (Shaq): everything you have in every team, on your calendar.
+import { useMyTeams } from "../Features/business/myTeams";
+import { useClickAway } from "../Components/useClickAway";
 import {
   DEFAULT_BUSINESS_COLOR,
   formatMoney,
@@ -62,6 +66,26 @@ type CalendarPageProps = {
 };
 
 const MAX_VISIBLE_EVENTS = 3;
+
+// 2026-12-20 (Shaq): what the calendar shows. The view button cycles
+// Everything -> Personal -> each of your teams by name; the filter
+// dropdown beside it turns kinds of items on and off.
+type CalendarFilters = { tasks: boolean; reminders: boolean; meetings: boolean; money: boolean };
+const VIEW_KEY = "bettereveryday:calendarView";
+const FILTER_KEY = "bettereveryday:calendarFilters";
+const ALL_FILTERS: CalendarFilters = { tasks: true, reminders: true, meetings: true, money: true };
+const FILTER_LABELS: Record<keyof CalendarFilters, string> = {
+  tasks: "Tasks",
+  reminders: "Reminders",
+  meetings: "Meetings",
+  money: "Bills, pay and money in",
+};
+function readFilters(): CalendarFilters {
+  try { return { ...ALL_FILTERS, ...JSON.parse(localStorage.getItem(FILTER_KEY) ?? "{}") }; } catch { return ALL_FILTERS; }
+}
+
+// A meeting with the team it's in, so its chip takes that team's colour.
+type TeamMeeting = Meeting & { teamName: string; teamColor: string };
 
 // 2026-12-04: the order of the count circles in the narrow view.
 const DATE_KINDS: CalendarDateKind[] = ["created", "working", "completed"];
@@ -112,6 +136,34 @@ export default function CalendarPage({
     setSelectedDate(date);
   };
 
+  // 2026-12-20 (Shaq): every team you're in, the open one included.
+  const myTeams = useMyTeams();
+  const [view, setViewState] = useState<string>(() => localStorage.getItem(VIEW_KEY) ?? "all");
+  const views = useMemo(() => [
+    { id: "all", label: "Everything" },
+    { id: "personal", label: "Personal" },
+    ...myTeams.map((t) => ({ id: t.id, label: t.name })),
+  ], [myTeams]);
+  const viewNow = views.find((v) => v.id === view) ?? views[0];
+  const cycleView = () => {
+    const next = views[(views.indexOf(viewNow) + 1) % views.length];
+    setViewState(next.id);
+    try { localStorage.setItem(VIEW_KEY, next.id); } catch { /* storage off */ }
+  };
+  const [filters, setFiltersState] = useState<CalendarFilters>(readFilters);
+  const setFilter = (key: keyof CalendarFilters, on: boolean) => {
+    const next = { ...filters, [key]: on };
+    setFiltersState(next);
+    try { localStorage.setItem(FILTER_KEY, JSON.stringify(next)); } catch { /* storage off */ }
+  };
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersRef = useRef<HTMLDivElement>(null);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
+  useClickAway(filtersRef, filtersOpen, closeFilters);
+  const showPersonal = viewNow.id === "all" || viewNow.id === "personal";
+  const teamsShown = myTeams.filter((t) => viewNow.id === "all" || viewNow.id === t.id);
+  const showTasks = showPersonal && filters.tasks;
+
   const calendarDays = useMemo(
     () => getCalendarMonthDays(calendarMonth),
     [calendarMonth]
@@ -127,12 +179,14 @@ export default function CalendarPage({
   const eventsByDate = useMemo(
     () =>
       groupCalendarEventsByDate(
+        // 2026-12-20 (Shaq): tasks are yours (Personal); the view and
+        // filter can hide them.
         calendarEvents.filter((calendarEvent) =>
-          tasksById.has(calendarEvent.taskId)
+          showTasks && tasksById.has(calendarEvent.taskId)
         ),
         tasks
       ),
-    [calendarEvents, tasks, tasksById]
+    [calendarEvents, tasks, tasksById, showTasks]
   );
 
   const selectedEvents = selectedDate
@@ -148,39 +202,42 @@ export default function CalendarPage({
   // 2026-12-14 (Shaq): your own budget's bills and money in show in both
   // modes, in their own colour, apart from the business's items.
   const { personal } = usePersonalMoney();
+
   const paymentsByDate = useMemo(() => {
     if (calendarDays.length === 0) {
       return new Map<CalendarDate, ReturnType<typeof paymentsBetween>>();
     }
     const from = calendarDays[0].date;
     const to = calendarDays[calendarDays.length - 1].date;
-    const mine = paymentsBetween(personal, [], from, to)
-      .map((item) => ({ ...item, id: `personal:${item.id}`, personal: true }));
-    const theirs = mode === "business" && business
-      ? paymentsBetween(business, getInvoices(), from, to)
-        // 2026-12-09: only what your tier may see (no pay dates without payroll).
-        .filter((item) => canSeePayment(tier, item.kind))
+    if (!filters.money) return groupPaymentsByDate([]);
+    const mine = showPersonal
+      ? paymentsBetween(personal, [], from, to).map((item) => ({ ...item, id: `personal:${item.id}`, personal: true }))
       : [];
+    // 2026-12-09: only what your tier may see (no pay dates without payroll).
+    const theirs = teamsShown.flatMap((team) =>
+      paymentsBetween(team.business, team.isOpen ? getInvoices() : [], from, to)
+        .filter((item) => canSeePayment(team.tier, item.kind))
+        .map((item) => ({ ...item, id: `${team.id}:${item.id}`, teamColor: team.color ?? DEFAULT_BUSINESS_COLOR, teamName: team.name })));
     return groupPaymentsByDate([...mine, ...theirs].sort((a, b) => a.date.localeCompare(b.date)));
-  }, [mode, business, tier, calendarDays, personal]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamsShown.map((t) => t.id).join(), myTeams, calendarDays, personal, filters.money, showPersonal]);
 
-  // 2026-12-10: meetings in the business or group (yours and your teams').
+  // 2026-12-10: meetings (yours and your teams'). 2026-12-20 (Shaq): from
+  // every team you're in, each in its team's colour, in both modes.
   const meetingsByDate = useMemo(() => {
-    const map = new Map<CalendarDate, Meeting[]>();
-    if (mode !== "business" || !business || calendarDays.length === 0) return map;
+    const map = new Map<CalendarDate, TeamMeeting[]>();
+    if (!filters.meetings || calendarDays.length === 0) return map;
     const from = calendarDays[0].date;
     const to = calendarDays[calendarDays.length - 1].date;
-    // 2026-12-11: tier-only meetings show to that tier and above.
-    const calendarUid = auth.currentUser?.uid ?? null;
-    const calendarRank = business.solo || !calendarUid || business.ownerUid === calendarUid
-        ? null
-        : business.tiers.find((t) => t.id === business.employees.find((e) => e.uid === calendarUid)?.tierId)?.rank ?? 99;
-    for (const meeting of meetingsFor(business, myTeamIdsIn(business, calendarUid), calendarRank)) {
+    const all = teamsShown.flatMap((team) => team.meetings.map((m) => ({ ...m, teamName: team.name, teamColor: team.color ?? DEFAULT_BUSINESS_COLOR })))
+      .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+    for (const meeting of all) {
       if (meeting.date < from || meeting.date > to) continue;
       map.set(meeting.date as CalendarDate, [...(map.get(meeting.date as CalendarDate) ?? []), meeting]);
     }
     return map;
-  }, [mode, business, calendarDays]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teamsShown.map((t) => t.id).join(), myTeams, calendarDays, filters.meetings]);
 
   const selectedMeetings = selectedDate
     ? meetingsByDate.get(selectedDate) ?? []
@@ -196,11 +253,11 @@ export default function CalendarPage({
     const sorted = [...reminders].sort((a, b) =>
       (a.schedule.allDay ? "00:00" : a.schedule.start).localeCompare(b.schedule.allDay ? "00:00" : b.schedule.start));
     for (const calendarDay of calendarDays) {
-      const onDay = sorted.filter((reminder) => occursOn(reminder, calendarDay.date));
+      const onDay = showPersonal && filters.reminders ? sorted.filter((reminder) => occursOn(reminder, calendarDay.date)) : [];
       if (onDay.length) map.set(calendarDay.date, onDay);
     }
     return map;
-  }, [reminders, calendarDays]);
+  }, [reminders, calendarDays, showPersonal, filters.reminders]);
 
   const selectedReminders = selectedDate
     ? remindersByDate.get(selectedDate) ?? []
@@ -251,6 +308,30 @@ export default function CalendarPage({
 
         <button onClick={handleNextMonth}>Next</button>
         <button onClick={handleToday}>Today</button>
+
+        {/* 2026-12-20 (Shaq): what you're looking at. Click to go round:
+            Everything, Personal, then each team by name. */}
+        <div className="calendar-view">
+          <button type="button" className="calendar-view__cycle" onClick={cycleView}
+            title="Click to switch: Everything, Personal, then each of your teams">
+            {viewNow.label}
+          </button>
+          <div className="calendar-view__filters" ref={filtersRef}>
+            <button type="button" aria-expanded={filtersOpen} aria-haspopup="true" onClick={() => setFiltersOpen(!filtersOpen)}>
+              <SlidersHorizontal size={14} aria-hidden="true" /> Show <ChevronDown size={14} aria-hidden="true" />
+            </button>
+            {filtersOpen && (
+              <div className="calendar-view__menu glass-panel" role="menu">
+                {(Object.keys(FILTER_LABELS) as (keyof CalendarFilters)[]).map((key) => (
+                  <label key={key} className="calendar-view__option">
+                    <input type="checkbox" checked={filters[key]} onChange={(e) => setFilter(key, e.target.checked)} />
+                    {FILTER_LABELS[key]}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="calendar-page__weekdays">
@@ -378,9 +459,10 @@ export default function CalendarPage({
                 <div className="calendar-page__day-events">
                   {visibleMeetings.map((meeting) => (
                     <span
-                      key={meeting.id}
+                      key={meeting.teamName + meeting.id}
                       className="calendar-page__event calendar-page__event--business calendar-page__event--meeting"
-                      title={`${clockTime(meeting.start)} ${meeting.title}`}
+                      style={{ ["--business-color" as string]: meeting.teamColor }}
+                      title={`${clockTime(meeting.start)} ${meeting.title} · ${meeting.teamName}`}
                     >
                       {clockTime(meeting.start)} {meeting.title}
                     </span>
@@ -399,6 +481,7 @@ export default function CalendarPage({
                     <span
                       key={item.id}
                       className={`calendar-page__event calendar-page__event--business${item.personal ? " calendar-page__event--personal" : ""}`}
+                      style={"teamColor" in item ? { ["--business-color" as string]: item.teamColor as string } : undefined}
                       title={`${item.personal ? "My budget: " : ""}${item.label} ${formatMoney(item.amountCents)}`}
                     >
                       {item.label}
@@ -520,7 +603,8 @@ export default function CalendarPage({
           {selectedMeetings.length > 0 && (
             <ul className="calendar-page__payments">
               {selectedMeetings.map((meeting) => (
-                <li key={meeting.id} className="calendar-page__payment calendar-page__meeting">
+                <li key={meeting.teamName + meeting.id} className="calendar-page__payment calendar-page__meeting"
+                  style={{ ["--business-color" as string]: meeting.teamColor }}>
                   {/* 2026-12-16 (Shaq, round 18): "9:00 AM – 10:30 AM"; each time stays whole and
                       the end time drops to its own line only when there isn't room. */}
                   <span className="calendar-page__when">
@@ -528,6 +612,8 @@ export default function CalendarPage({
                   </span>
                   <span className="calendar-page__what">
                     <b>{meeting.title}</b>
+                    {/* 2026-12-20 (Shaq): which team it's in. */}
+                    <> · {meeting.teamName}</>
                     {meeting.where && <> · {/^https?:\/\//.test(meeting.where)
                       ? <a href={meeting.where} target="_blank" rel="noreferrer">Join link</a>
                       : meeting.where}</>}
@@ -544,7 +630,7 @@ export default function CalendarPage({
                   key={item.id}
                   className={`calendar-page__payment${item.personal ? " calendar-page__payment--personal" : ""}`}
                 >
-                  <span>{item.personal ? "My budget · " : ""}{item.label}</span>
+                  <span>{item.personal ? "My budget · " : "teamName" in item ? `${item.teamName as string} · ` : ""}{item.label}</span>
                   <span>
                     {item.direction === "in" ? "+" : "−"}
                     {formatMoney(item.amountCents)}
@@ -570,6 +656,8 @@ export default function CalendarPage({
                 <TaskCard
                   key={task.id}
                   {...task}
+                  // 2026-12-20 (Shaq): change the task right on its card.
+                  onFieldChange={(patch) => onEditTask(patchTask(task, patch))}
                   onDelete={() =>
                     onDeleteTask(task.id)
                   }

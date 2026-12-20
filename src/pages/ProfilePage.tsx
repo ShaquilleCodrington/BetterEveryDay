@@ -684,7 +684,7 @@ export default function ProfilePage() {
                     name: e.target.value,
                   }))
                 }
-                placeholder="Your name"
+                placeholder="Your name, e.g. Betty Sun"
                 style={{ fontSize: "18px" }}
               />
             </div>
@@ -709,7 +709,7 @@ export default function ProfilePage() {
               <input
                 value={draft.username}
                 onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))}
-                placeholder="e.g. shaq.codrington"
+                placeholder="e.g. betty.sun"
               />
               {!usernameError && availability && (
                 <p className={`profile-username-check profile-username-check--${availability}`} role="status">

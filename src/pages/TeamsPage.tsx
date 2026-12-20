@@ -295,7 +295,7 @@ export function YourTeams({ compact = false }: { compact?: boolean }) {
                                 <input
                                     value={newName}
                                     onChange={(e) => setNewName(e.target.value)}
-                                    placeholder="Name it, e.g. Side project with Sam"
+                                    placeholder="Name it, e.g. Side project with Betty"
                                     aria-label="New team's name"
                                     autoFocus
                                     onKeyDown={(e) => { if (e.key === "Enter" && newName.trim()) void startNew(); }}

@@ -151,7 +151,8 @@ const BUSINESS_PAGES: ModePage[] = [
     // 2026-12-12 (Shaq, round 9): people first, money after. Team right
     // after the Hub; Bills below Budget; Invoices second to last; Payroll last.
     { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
-    { id: "team", label: "Team", icon: Users, path: "/business/team" },
+    // 2026-12-20 (Shaq): the page is called Teams.
+    { id: "team", label: "Teams", icon: Users, path: "/business/team" },
     // 2026-12-19 (Shaq): Chat, its own page, right after Team.
     { id: "chat", label: "Chat", icon: MessagesSquare, path: "/business/chat" },
     // 2026-12-19 (Shaq): everything the business has made public, on its

@@ -504,7 +504,7 @@ export const pageHelpContent: Record<string, PageHelpEntry> = {
   "/help/guide": { anchorId: "tour", icon: "✨", title: "BetterEveryDay guide", subtitle: "How the app fits together, and what's new", body: tourBody },
   "/teams": { anchorId: "teams", icon: "🤝", title: "Teams", subtitle: "Your teams and invites", body: teamsBody },
   "/business": { anchorId: "hub", icon: "💼", title: "Hub", subtitle: "Your company or group: meetings and what it's for", body: hubBody },
-  "/business/team": { anchorId: "team", icon: "👥", title: "Team", subtitle: "Talk, members, tiers and small teams", body: teamBody },
+  "/business/team": { anchorId: "team", icon: "👥", title: "Teams", subtitle: "Talk, members, tiers and smaller teams", body: teamBody },
   "/business/payroll": { anchorId: "payroll", icon: "💵", title: "Payroll", subtitle: "Who gets paid, how much and when", body: payrollBody },
   "/business/bills": { anchorId: "bills", icon: "🧾", title: "Bills", subtitle: "What's due and what's paid", body: billsBody },
   "/business/budget": { anchorId: "budget", icon: "🐷", title: "Budget", subtitle: "Plan the month's money", body: budgetBody },

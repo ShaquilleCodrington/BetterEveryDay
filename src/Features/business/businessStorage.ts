@@ -300,7 +300,9 @@ export async function makeTeamBusiness(name: string): Promise<boolean> {
 // On sign-in: bring down the team's copy of your business (cloud wins),
 // or upload the one made on this device before you signed in. Your tier
 // comes from your member document and is copied onto your profile.
-export async function syncBusinessOnSignIn(uid: string): Promise<void> {
+// 2026-12-20: stillWanted lets a team switch drop this catch-up when you've
+// already switched to another team, so the older one never comes back.
+export async function syncBusinessOnSignIn(uid: string, stillWanted: () => boolean = () => true): Promise<void> {
     const profile = await getProfile();
     const membership = profile.businesses[0];
     const local = loadBusiness();
@@ -333,11 +335,13 @@ export async function syncBusinessOnSignIn(uid: string): Promise<void> {
             return;
         }
         const member = await readMyMembership(businessId, uid);
+        if (!stillWanted()) { setSyncState("saved"); return; }
         // Budget lines handed in by "add only" tiers get folded in.
         const requests = await takeBudgetRequests(businessId);
         const merged = requests.length
             ? { ...cloud, budget: [...cloud.budget, ...requests.filter((r) => !cloud.budget.some((b) => b.id === r.id))] }
             : cloud;
+        if (!stillWanted()) { setSyncState("saved"); return; }
         parkIfSolo(merged.id);
         saveBusiness(merged);
         if (requests.length) {

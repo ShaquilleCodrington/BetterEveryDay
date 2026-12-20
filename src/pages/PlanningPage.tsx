@@ -1,7 +1,7 @@
 //Imports
 import { useEffect, useState } from "react";
 import TaskCard from "../Components/TaskCard";
-import { applyChecklistChange, type Task } from "../Data/tasks";
+import { applyChecklistChange, patchTask, type Task } from "../Data/tasks";
 import type { ChecklistItem } from "../Components/Checklist";
 import { deleteTask, getTasksByMood} from "../Data/taskStorage";
 import EditTaskPopup from "../Components/EditTaskPopup";
@@ -90,6 +90,8 @@ function handleChecklistChange(taskId: string, items: ChecklistItem[]) {
         planningTasks.map((task) => (
           <TaskCard key={task.id}
             {...task}
+            // 2026-12-20 (Shaq): change the task right on its card.
+            onFieldChange={(patch) => handleEditTask(patchTask(task, patch))}
             onEdit={() => setEditingTask(task)}
             onDelete={() => handleDeleteTask(task.id)}
             onChecklistChange={(items) => handleChecklistChange(task.id, items)}

@@ -1119,3 +1119,17 @@ button.day-hours__item { cursor: pointer; width: auto; }
 .dt-wheel__item:hover { background: none; color: var(--text-base); transform: none; }
 .dt-wheel__item--picked { color: var(--text-base); font-weight: 600; }
 .dt-wheel:focus-visible { box-shadow: 0 0 0 2px var(--border-input-focus); border-radius: 8px; }
+
+/* 2026-12-20 (Shaq): the calendar's view button (Everything, Personal,
+   each team) and the Show dropdown beside it. */
+.calendar-view { flex: 1 0 100%; display: flex; justify-content: center; gap: var(--space-sm); }
+.calendar-page__header .calendar-view button { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.calendar-view__cycle { min-width: 160px; justify-content: center; font-weight: 600; }
+.calendar-view__filters { position: relative; }
+.calendar-view__menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; min-width: 220px; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--bg-menu, var(--bg-panel)); }
+.calendar-view__option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; font-size: var(--font-size-sm); text-transform: none; letter-spacing: normal; cursor: pointer; }
+.calendar-view__option:hover { background: var(--bg-btn-hover); }
+.calendar-view__option input { width: 16px; height: 16px; margin: 0; flex: none; }
+@container (min-width: 560px) {
+  .calendar-view { flex: 0 0 auto; }
+}

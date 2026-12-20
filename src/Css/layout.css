@@ -1641,7 +1641,10 @@ html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs
 }
 .thumb-find input { flex: 1; min-width: 0; }
 .thumb-find button { padding: 4px 8px; }
-.thumb-find__none { font-size: var(--font-size-xs); color: var(--text-muted); white-space: nowrap; }
+.thumb-find__count { font-size: var(--font-size-xs); color: var(--text-muted); white-space: nowrap; }
+/* 2026-12-20 (Shaq): what Find on this page found. */
+::highlight(bed-find) { background-color: rgba(255, 214, 10, 0.35); }
+::highlight(bed-find-now) { background-color: #ffb020; color: #000; }
 
 .thumb-settings__row { display: flex; align-items: center; gap: 8px; color: var(--text-base); text-transform: none; letter-spacing: normal; font-size: 13px; }
 .thumb-settings__row input { width: auto; margin: 0; }
@@ -1669,3 +1672,21 @@ html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs
 .has-expand > h2 { padding-right: 34px; }
 .expand-to-page { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; border: 1px solid transparent; background: transparent; color: var(--text-muted); cursor: pointer; }
 .expand-to-page:hover, .expand-to-page:focus-visible { color: var(--text-base); background: var(--bg-btn-hover); border-color: var(--border-btn); }
+
+/* 2026-12-20 (Shaq): the team switcher under Personal | Teams
+   (Components/TeamSwitcher.tsx). */
+.team-switcher { position: relative; margin: calc(var(--space-md) * -0.5) 0 var(--space-md); }
+.team-switcher__btn { width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: var(--radius-sidebar-btn); border: 1px solid var(--border-sidebar); background: transparent; color: inherit; font-size: var(--font-size-xs); text-align: left; }
+.team-switcher__btn:hover { background: var(--bg-btn-hover); }
+.team-switcher__dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.team-switcher__name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.team-switcher__menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 80; display: flex; flex-direction: column; gap: 2px; padding: 4px; background: var(--bg-menu, var(--bg-panel)); }
+.team-switcher__item { width: 100%; display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: none; border-radius: 6px; background: transparent; color: inherit; font-size: var(--font-size-xs); text-align: left; }
+.team-switcher__item:hover { background: var(--bg-btn-hover); }
+.team-switcher__more { border-top: 1px solid var(--border-hr); border-radius: 0 0 6px 6px; font-weight: 400; }
+
+/* 2026-12-20 (Shaq): the team switch at the top of each team page. */
+.team-switcher--page { margin: 0; }
+.team-switcher--page .team-switcher__btn { width: auto; border-color: var(--border-btn); }
+.team-switcher--page .team-switcher__menu { right: auto; min-width: 240px; }
+.team-switcher__label { font-weight: 600; white-space: nowrap; }

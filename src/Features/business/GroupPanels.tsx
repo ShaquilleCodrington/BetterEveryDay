@@ -468,10 +468,11 @@ export function SmallTeams({ business, tier, update }: Props) {
 
     return (
         <section className="glass-panel business-panel">
-            <h2>Teams</h2>
+            {/* 2026-12-20 (Shaq): "smaller teams", with his examples. */}
+            <h2>Smaller teams</h2>
             <p className="business-muted">
-                Smaller teams inside this {spaceKind(business) === "group" ? "group" : "business"}, for example
-                "Interview practice" or "Resume reviews". A meeting can be for everyone or for one team.
+                Make a smaller team inside this {spaceKind(business) === "group" ? "team" : "business"}, for example
+                "Marketing", "Planning" or "Interview practice". A meeting can be for everyone or for one team.
             </p>
             <div className="small-teams">
                 {teams.map((team) => {
@@ -583,7 +584,7 @@ export function SmallTeams({ business, tier, update }: Props) {
                     <input
                         autoFocus
                         className="small-team__name"
-                        placeholder="Team name, e.g. Interview practice"
+                        placeholder="Team name, e.g. Marketing"
                         value={making.name}
                         onChange={(e) => setMaking({ ...making, name: e.target.value })}
                         onKeyDown={(e) => { if (e.key === "Enter" && making.name.trim()) addTeam(); }}

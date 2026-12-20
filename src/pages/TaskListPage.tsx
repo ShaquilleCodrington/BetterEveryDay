@@ -5,7 +5,7 @@ import EditTaskPopup from "../Components/EditTaskPopup";
 import SortControl from "../Components/SortControl";
 import type { SortDirection } from "../Components/SortControl";
 import { useOutletContext } from "react-router-dom";
-import { isTaskDone, type Task, type TaskOutletContext } from "../Data/tasks";
+import { isTaskDone, patchTask, type Task, type TaskOutletContext } from "../Data/tasks";
 import
 {
     sortTasksByTitle,
@@ -151,6 +151,8 @@ export default function TaskListPage() {
         {sortedTasks.map((task) =>
           <TaskCard key={task.id}
             {...task}
+            // 2026-12-20 (Shaq): change the task right on its card, like in a notebook.
+            onFieldChange={(patch) => onEditTask(patchTask(task, patch))}
             onDelete={() => onDeleteTask(task.id)}
             onEdit={() => setEditingTask(task)}
             onChecklistChange={(items) =>

@@ -17,12 +17,13 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowUp, House, LibraryBig, Moon, PanelLeft, PanelTop, Search, SearchCode, Settings, Sun, Timer, X } from "lucide-react";
 import { QUICK_FIND_EVENT } from "./QuickFind";
 import { pagesForMode, useTheme, useWorkspaceMode, type ModePage } from "../Data/workspaceMode";
 import { openTimer } from "./Timer/openTimer";
 import { GENERAL_SETTINGS_KEYS } from "../Data/generalSettings";
+import { CLOSE_PAGE_BROWSER_EVENT, CLOSE_SIDEBAR_EVENT, usePanelState } from "./panelState";
 
 // ── What's saved ─────────────────────────────────────────────────────────
 const KEY = "bettereveryday:thumbButton";
@@ -81,9 +82,9 @@ function allPages(): ModePage[] {
 export function thumbChoices(): Choice[] {
     return [
         { id: "home", label: "Home (Dashboard, or the Hub in Teams)", icon: <House size={ICON} aria-hidden="true" /> },
-        { id: "browser", label: "Pages in a notebook, the sidebar elsewhere", icon: <LibraryBig size={ICON} aria-hidden="true" /> },
+        { id: "browser", label: "Open or close the browser (pages in a notebook, the sidebar elsewhere)", icon: <LibraryBig size={ICON} aria-hidden="true" /> },
         { id: "toolbar", label: "Bring back the toolbar", icon: <PanelTop size={ICON} aria-hidden="true" /> },
-        { id: "sidebar", label: "Open the sidebar", icon: <PanelLeft size={ICON} aria-hidden="true" /> },
+        { id: "sidebar", label: "Open or close the sidebar", icon: <PanelLeft size={ICON} aria-hidden="true" /> },
         { id: "find", label: "Find on this page", icon: <Search size={ICON} aria-hidden="true" /> },
         // 2026-12-16 (Shaq): Ctrl+K quick find, from the round button too.
         { id: "quick", label: "Find in everything", icon: <SearchCode size={ICON} aria-hidden="true" /> },
@@ -127,18 +128,103 @@ function scrollEverythingUp() {
 }
 
 // ── Find on this page ────────────────────────────────────────────────────
-// The browser's own find (Ctrl+F) can't be opened from a page, so this is
-// a small find bar of our own that uses the browser's search to jump to
-// each match.
+// 2026-12-20 (Shaq): the browser's own find (window.find) didn't light up
+// the words or scroll to them. Now it's ours: every match on the page is
+// lit up, the one you're on is brighter, and the page scrolls to it.
+// Enter / down arrow = next, Shift+Enter / up arrow = previous.
+const FIND_ALL = "bed-find";
+const FIND_NOW = "bed-find-now";
+type HighlightsApi = { set: (name: string, value: unknown) => void; delete: (name: string) => void };
+function highlights(): HighlightsApi | null {
+    const css = (window as unknown as { CSS?: { highlights?: HighlightsApi } }).CSS;
+    const Highlight = (window as unknown as { Highlight?: unknown }).Highlight;
+    return css?.highlights && Highlight ? css.highlights : null;
+}
+function makeHighlight(ranges: Range[]): unknown {
+    const Highlight = (window as unknown as { Highlight: new (...r: Range[]) => unknown }).Highlight;
+    return new Highlight(...ranges);
+}
+function clearFound() {
+    const api = highlights();
+    api?.delete(FIND_ALL);
+    api?.delete(FIND_NOW);
+}
+
+function findRanges(text: string): Range[] {
+    const needle = text.trim().toLowerCase();
+    if (!needle) return [];
+    const root = document.querySelector(".main-content") ?? document.body;
+    const ranges: Range[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+        acceptNode: (node) => {
+            const parent = node.parentElement;
+            if (!parent || parent.closest(".thumb-find, script, style, [aria-hidden='true']")) return NodeFilter.FILTER_REJECT;
+            if (!node.nodeValue || !node.nodeValue.toLowerCase().includes(needle)) return NodeFilter.FILTER_SKIP;
+            // Skip words nobody can see (folded panels, hidden pages).
+            if (parent.getClientRects().length === 0) return NodeFilter.FILTER_SKIP;
+            return NodeFilter.FILTER_ACCEPT;
+        },
+    });
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const value = node.nodeValue!.toLowerCase();
+        for (let at = value.indexOf(needle); at !== -1; at = value.indexOf(needle, at + needle.length)) {
+            const range = document.createRange();
+            range.setStart(node, at);
+            range.setEnd(node, at + needle.length);
+            ranges.push(range);
+        }
+    }
+    return ranges;
+}
+
+function showMatch(range: Range) {
+    const el = range.startContainer.parentElement;
+    if (!el) return;
+    const smooth = localStorage.getItem(GENERAL_SETTINGS_KEYS.smoothScroll) !== "false";
+    el.scrollIntoView({ block: "center", inline: "nearest", behavior: smooth ? "smooth" : "auto" });
+}
+
 function FindBar({ onClose }: { onClose: () => void }) {
     const [text, setText] = useState("");
-    const [missing, setMissing] = useState(false);
-    const find = (backwards: boolean) => {
-        if (!text) return;
-        const browserFind = (window as unknown as { find?: (s: string, c: boolean, b: boolean, wrap: boolean) => boolean }).find;
-        const found = browserFind ? browserFind.call(window, text, false, backwards, true) : false;
-        setMissing(!found);
+    const [ranges, setRanges] = useState<Range[]>([]);
+    const [at, setAt] = useState(0);
+
+    // Look again as you type (a beat after the last key).
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            const found = findRanges(text);
+            setRanges(found);
+            setAt(0);
+        }, 150);
+        return () => window.clearTimeout(timer);
+    }, [text]);
+
+    // Light them up and go to the current one.
+    useEffect(() => {
+        const api = highlights();
+        if (!ranges.length) { clearFound(); return; }
+        const now = ranges[at] ?? ranges[0];
+        if (api) {
+            api.set(FIND_ALL, makeHighlight(ranges));
+            api.set(FIND_NOW, makeHighlight([now]));
+        }
+        showMatch(now);
+    }, [ranges, at]);
+
+    useEffect(() => () => clearFound(), []);
+
+    const step = (by: number) => {
+        if (!ranges.length) {
+            // The page may have changed since; look again.
+            const found = findRanges(text);
+            setRanges(found);
+            setAt(0);
+            return;
+        }
+        setAt((current) => (current + by + ranges.length) % ranges.length);
     };
+    const close = () => { clearFound(); onClose(); };
+
     return createPortal(
         <div className="thumb-find" role="search">
             <Search size={15} aria-hidden="true" />
@@ -147,16 +233,22 @@ function FindBar({ onClose }: { onClose: () => void }) {
                 aria-label="Find on this page"
                 placeholder="Find on this page"
                 value={text}
-                onChange={(e) => { setText(e.target.value); setMissing(false); }}
+                onChange={(e) => setText(e.target.value)}
                 onKeyDown={(e) => {
-                    if (e.key === "Enter") { e.preventDefault(); find(e.shiftKey); e.currentTarget.focus(); }
-                    if (e.key === "Escape") onClose();
+                    if (e.key === "Enter") { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+                    if (e.key === "ArrowDown") { e.preventDefault(); step(1); }
+                    if (e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+                    if (e.key === "Escape") close();
                 }}
             />
-            {missing && <span className="thumb-find__none">Not found</span>}
-            <button type="button" onClick={() => find(true)} aria-label="Previous match">↑</button>
-            <button type="button" onClick={() => find(false)} aria-label="Next match">↓</button>
-            <button type="button" onClick={onClose} aria-label="Close find"><X size={14} aria-hidden="true" /></button>
+            {text.trim() && (
+                <span className="thumb-find__count" aria-live="polite">
+                    {ranges.length ? `${at + 1} of ${ranges.length}` : "Not found"}
+                </span>
+            )}
+            <button type="button" onClick={() => step(-1)} aria-label="Previous match" disabled={!ranges.length}>↑</button>
+            <button type="button" onClick={() => step(1)} aria-label="Next match" disabled={!ranges.length}>↓</button>
+            <button type="button" onClick={close} aria-label="Close find"><X size={14} aria-hidden="true" /></button>
         </div>,
         document.body,
     );
@@ -172,9 +264,9 @@ export default function ThumbButton() {
     const settings = useThumbSettings();
     const navigate = useNavigate();
     const [mode] = useWorkspaceMode();
-    const location = useLocation();
     const [theme, setTheme] = useTheme();
     const typing = useTyping();
+    const panels = usePanelState();
     const touchOnly = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 
     // Where it sits (px from the right and bottom), kept on screen.
@@ -214,10 +306,13 @@ export default function ThumbButton() {
         setRing(null);
         if (id === "toolbar") window.dispatchEvent(new Event(SHOW_TOOLBAR_EVENT));
         else if (id === "settings") navigate("/settings/general#thumb-button");
-        else if (id === "sidebar") window.dispatchEvent(new Event(OPEN_SIDEBAR_EVENT));
+        // 2026-12-20 (Shaq): each one opens what's closed and closes what's open.
+        else if (id === "sidebar") window.dispatchEvent(new Event(panels.sidebar ? CLOSE_SIDEBAR_EVENT : OPEN_SIDEBAR_EVENT));
         else if (id === "home") navigate(mode === "business" ? "/business" : "/dashboard");
         else if (id === "browser") window.dispatchEvent(new Event(
-            /^\/(notebook|journey)/.test(location.pathname) ? OPEN_PAGE_BROWSER_EVENT : OPEN_SIDEBAR_EVENT));
+            panels.browser !== null
+                ? (panels.browser ? CLOSE_PAGE_BROWSER_EVENT : OPEN_PAGE_BROWSER_EVENT)
+                : (panels.sidebar ? CLOSE_SIDEBAR_EVENT : OPEN_SIDEBAR_EVENT)));
         else if (id === "find") setFinding(true);
         else if (id === "quick") window.dispatchEvent(new Event(QUICK_FIND_EVENT));
         else if (id === "back") navigate(-1);
@@ -227,7 +322,7 @@ export default function ThumbButton() {
             const page = allPages().find((p) => `page:${p.id}` === id);
             if (page?.path) navigate(page.path);
         }
-    }, [navigate, setTheme, theme, mode, location.pathname]);
+    }, [navigate, setTheme, theme, mode, panels]);
 
     if (!settings.on) return finding ? <FindBar onClose={() => setFinding(false)} /> : null;
 
@@ -244,6 +339,14 @@ export default function ThumbButton() {
         const found = choices.find((c) => c.id === id) ?? choices[0];
         if (found.id === "theme") {
             return { ...found, icon: theme === "dark" ? <Sun size={ICON} aria-hidden="true" /> : <Moon size={ICON} aria-hidden="true" />, label: theme === "dark" ? "Light mode" : "Dark mode", small: false };
+        }
+        // 2026-12-20 (Shaq): say what it will do now.
+        if (found.id === "sidebar") return { ...found, label: panels.sidebar ? "Close sidebar" : "Open sidebar", small: false };
+        if (found.id === "browser") {
+            const label = panels.browser !== null
+                ? (panels.browser ? "Close browser" : "Open browser")
+                : (panels.sidebar ? "Close sidebar" : "Open sidebar");
+            return { ...found, label, small: false };
         }
         if (found.id.startsWith("page:")) {
             return { ...found, label: pagesForMode(mode).find((p) => `page:${p.id}` === found.id)?.label ?? found.label.replace(/^Go to /, ""), small: false };

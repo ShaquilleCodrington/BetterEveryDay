@@ -11,6 +11,7 @@ import { useLayoutEffect } from "react";
 // 2026-12-08: Personal / Student / Business.
 import { homeForMode, pagesForMode, useWorkspaceMode, WORKSPACE_MODES } from "../Data/workspaceMode";
 import { useBusiness } from "../Features/business/businessStorage";
+import TeamSwitcher from "./TeamSwitcher";
 // CHANGED: added props so the parent (MainLayout) can control collapsed state
 
 type SidebarState = "closed" | "collapsed" | "open";
@@ -84,6 +85,10 @@ export default function Sidebar({ state, onToggle }: SidebarProps) {
           </Tooltip>
         ))}
       </div>
+
+      {/* 2026-12-20 (Shaq): which team you're in, and a quick switch to
+          your others (Components/TeamSwitcher.tsx). */}
+      {mode === "business" && !collapsed && <TeamSwitcher />}
       
       {/* 2026-12-08: the pages come from one list per mode
           (Data/workspaceMode.ts), shared with the folder tabs. Business

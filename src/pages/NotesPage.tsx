@@ -17,6 +17,7 @@ import ResizeDivider from "../Components/ResizeDivider";
 // 2026-11-30
 import ViewAsToggle, { type ViewAs } from "../Components/ViewAsToggle";
 import { OPEN_PAGE_BROWSER_EVENT } from "../Components/ThumbButton";
+import { CLOSE_PAGE_BROWSER_EVENT, reportPanel } from "../Components/panelState";
 import DeletePageButton from "../Components/DeletePageButton";
 import { useStoredSize } from "../Data/useStoredSize";
 // 2026-12-07: the same collapsible divider as Journey pages.
@@ -143,9 +144,18 @@ const [notebookBrowserCollapsed, setNotebookBrowserCollapsed] =
 // The round button's middle shortcut opens this browser again.
 useEffect(() => {
     const open = () => setNotebookBrowserCollapsed(false);
+    // 2026-12-20 (Shaq): and close it.
+    const close = () => setNotebookBrowserCollapsed(true);
     window.addEventListener(OPEN_PAGE_BROWSER_EVENT, open);
-    return () => window.removeEventListener(OPEN_PAGE_BROWSER_EVENT, open);
+    window.addEventListener(CLOSE_PAGE_BROWSER_EVENT, close);
+    return () => {
+        window.removeEventListener(OPEN_PAGE_BROWSER_EVENT, open);
+        window.removeEventListener(CLOSE_PAGE_BROWSER_EVENT, close);
+        reportPanel("browser", null);
+    };
 }, []);
+// 2026-12-20 (Shaq): the round button says Open or Close browser.
+useEffect(() => reportPanel("browser", !notebookBrowserCollapsed), [notebookBrowserCollapsed]);
 
        
 const notebookBrowserBasis = "22%";

@@ -19,6 +19,7 @@
 // ======================================================
 
 // 2026-12-14 (Shaq): your own budget, apart from the business.
+import TeamSwitcher from "../Components/TeamSwitcher";
 import { PERSONAL_COLOR, PERSONAL_TIER, personalMoneySetUp, usePersonalMoney } from "../Features/business/personalMoney";
 import FocusTabs from "../Components/Dashboard/FocusTabs";
 import { useEffect, useMemo, useState } from "react";
@@ -149,6 +150,8 @@ export default function BusinessPage() {
                     />
                 </h1>
                 <div className="business-page__meta">
+                    {/* 2026-12-20 (Shaq): go to your other teams from here too. */}
+                    <TeamSwitcher where="page" />
                     {/* Business items' colour on the Calendar. */}
                     <label className="business-page__color">
                         Calendar colour

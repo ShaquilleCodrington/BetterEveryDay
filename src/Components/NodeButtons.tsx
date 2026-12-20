@@ -9,7 +9,8 @@
 // subnode then shows in the strip at the top of the page.
 // ======================================================
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useClickAway } from "./useClickAway";
 import Tooltip from "./Tooltip";
 import NodeTitlePopup from "./NodeTitlePopup";
 import { loadGraph } from "../Features/notes/storage/knowledgeStorage";
@@ -28,6 +29,10 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
     // 2026-12-03
     const [showSubnode, setShowSubnode] = useState(false);
     const [showPicker, setShowPicker] = useState(false);
+    // 2026-12-20 (Shaq): clicking anywhere else closes the node list.
+    const pickerRef = useRef<HTMLDivElement>(null);
+    const closePicker = useCallback(() => setShowPicker(false), []);
+    useClickAway(pickerRef, showPicker, closePicker);
     const [message, setMessage] = useState<string | null>(null);
 
     // Your nodes and public ones, read only while the list is open.
@@ -57,7 +62,7 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
                 </button>
             </Tooltip>
 
-            <div className="page-actions__picker">
+            <div className="page-actions__picker" ref={pickerRef}>
                 <Tooltip text="Put an existing node on this page">
                     <button onClick={() => setShowPicker(!showPicker)} className="page-actions__button">
                         {/* 2026-12-03: was "+ Add Node Block" */}

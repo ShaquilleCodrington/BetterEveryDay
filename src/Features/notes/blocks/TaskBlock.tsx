@@ -1,5 +1,5 @@
 import type { Block } from "../types";
-import { applyChecklistChange, reopenTask, type Task } from "../../../Data/tasks";
+import { applyChecklistChange, patchTask, type Task } from "../../../Data/tasks";
 import type { ChecklistItem } from "../../../Components/Checklist";
 import TaskCard from "../../../Components/TaskCard";
 import EditTaskPopup from "../../../Components/EditTaskPopup";
@@ -78,13 +78,8 @@ export default function TaskBlock(
 
             onChecklistChange={handleChecklistChange}
             // 2026-12-11: fill in the card's fields right on the page.
-            onFieldChange={(patch) => onEditTask(
-                // 2026-12-12: a done task set back to another status is
-                // stamped as reopened (see pickTaskCopy).
-                matchedTask.completed && patch.status && patch.status !== "Completed"
-                    ? reopenTask({ ...matchedTask, ...patch }, patch.status)
-                    : { ...matchedTask, ...patch, updatedAt: new Date().toISOString() }
-            )}
+            // 2026-12-20: the same change as on every other page (patchTask).
+            onFieldChange={(patch) => onEditTask(patchTask(matchedTask, patch))}
             onEdit={() => setEditingTask(matchedTask)}
             // 2026-11-29: removes only the block. No confirm step,
             // because "+ Add Task" puts the card back. (2026-12-03: renamed)
