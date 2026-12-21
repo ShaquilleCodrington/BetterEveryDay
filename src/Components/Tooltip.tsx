@@ -42,9 +42,12 @@ export default function Tooltip({ text, children, side = "bottom" }: TooltipProp
   return (
     <span
       className="tooltip-wrapper"
-      onMouseEnter={() => setVisible(true)}
-      onMouseLeave={() => setVisible(false)}
-      onFocus={() => setVisible(true)}
+      // 2026-12-21 (Shaq): on phones a tap left the bubble stuck on screen
+      // (a tap counts as hover and focus). Now only a mouse pointing at it,
+      // or moving to it with the keyboard, shows it.
+      onPointerEnter={(e) => { if (e.pointerType === "mouse") setVisible(true); }}
+      onPointerLeave={() => setVisible(false)}
+      onFocus={(e) => { if ((e.target as HTMLElement).matches?.(":focus-visible")) setVisible(true); }}
       onBlur={() => setVisible(false)}
     >
       {children}

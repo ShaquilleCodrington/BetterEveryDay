@@ -23,6 +23,7 @@ import {
 // 2026-11-30: the List / Graph header moved to its own component,
 // shared with Community.
 import ListGraphHeader from "../Components/ListGraphHeader";
+import { GUIDE_NODES, adoptGuideNode, myGuideNode } from "../Features/community/guideNodes";
 
 import HueRing from "../Components/HueRing";
 import NodeTitlePopup from "../Components/NodeTitlePopup";
@@ -262,6 +263,9 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
             ))}
 
             <hr style={hr} />
+            <GuideNodes userId={userId} onChanged={onChanged} />
+
+            <hr style={hr} />
             <GenerationColors onChanged={onChanged} />
 
             {deleted.length > 0 && (
@@ -279,6 +283,45 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                 </>
             )}
         </>
+    );
+}
+
+// 2026-12-21 (Shaq): BetterEveryDay's own nodes, there for everyone.
+// "Add to my nodes" makes one yours (with its parent), to put on your
+// own pages and build on.
+function GuideNodes({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
+    const [, setVersion] = useState(0);
+    function adopt(title: string) {
+        adoptGuideNode(title, userId);
+        setVersion(v => v + 1);
+        onChanged();
+        if (userId) void autoSync(userId);
+    }
+    return (
+        <section>
+            <h3 style={{ marginBottom: "4px" }}>BetterEveryDay nodes</h3>
+            <p style={muted}>
+                Ready-made nodes from the BetterEveryDay guide. Add one to make it
+                your own: put it on your pages, link it, rename it. The guide in
+                Help stays as it is.
+            </p>
+            {GUIDE_NODES.map(guide => {
+                const mine = myGuideNode(guide.title, userId);
+                return (
+                    <div key={guide.slug} style={{ padding: "5px 0", paddingLeft: `${Math.min(guide.depth, 4) * 20}px` }}>
+                        <Link to={guide.path} style={linkStyle}>{guide.title}</Link>
+                        <span style={muted}> · {guide.blurb}</span>{" "}
+                        {mine ? (
+                            <Link to={`/nodes/${mine.id}`} style={linkStyle}>In your nodes</Link>
+                        ) : (
+                            <button type="button" style={{ width: "auto", padding: "2px 10px", fontSize: "0.8rem" }} onClick={() => adopt(guide.title)}>
+                                + Add to my nodes
+                            </button>
+                        )}
+                    </div>
+                );
+            })}
+        </section>
     );
 }
 
@@ -802,4 +845,4 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
             </main>
         </div>
     );
-}
+}

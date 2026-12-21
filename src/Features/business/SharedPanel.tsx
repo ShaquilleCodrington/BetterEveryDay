@@ -44,6 +44,7 @@ import {
     SHARED_KIND_LABEL,
 } from "./sharedItems";
 import { TASK_STATUSES } from "../../Data/tasks";
+import { linkMyNotebook, openSharedNotebook, syncSharedNotebooks } from "./sharedNotebookSync";
 import CommentThread from "./CommentThread";
 import { removeCommentsOn } from "./teamComments";
 import { canModerateComments, myCommentName } from "./TeamTalkPanel";
@@ -108,6 +109,7 @@ function useFollowMine(business: BusinessData, user: User, tasks: Task[], items:
         if (!items) return;
         const pages = loadPages();
         const notebooks = loadNotebooks();
+        let linkNotebook = false;
         for (const item of items) {
             if (item.ownerUid !== user.uid || !item.sourceId) continue;
             if (sourceIsGone(item)) {
@@ -122,12 +124,15 @@ function useFollowMine(business: BusinessData, user: User, tasks: Task[], items:
                 if (p && (p.updatedAt || "") > item.updatedAt)
                     void updateSharedContent(business.id, item.id, { title: p.title, page: pageSnapshot(p, loadBlocks(), tasks, item.ownerName, item.page) }, myName).catch(() => {});
             } else if (item.kind === "notebook") {
-                const n = notebooks.find((x) => x.id === item.sourceId);
-                const touched = n && pages.filter((x) => x.notebookId === n.id).some((x) => (x.updatedAt || "") > item.updatedAt);
-                if (n && ((n.updatedAt || "") > item.updatedAt || touched))
-                    void updateSharedContent(business.id, item.id, { title: n.title, book: notebookSnapshot(n, tasks, item.ownerName) }, myName).catch(() => {});
+                // 2026-12-21 (Shaq): a shared notebook is matched up on every
+                // sync (sharedNotebookSync.ts), never sent over whole, which
+                // would undo what others added. One shared before this gets
+                // linked now.
+                if (notebooks.some((x) => x.id === item.sourceId)) linkNotebook = true;
+                linkMyNotebook(item.sourceId, business.id, item.id);
             }
         }
+        if (linkNotebook) void syncSharedNotebooks(user.uid);
     // Once per visit and whenever the list changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [items?.map((i) => i.id + i.updatedAt).join()]);
@@ -180,7 +185,13 @@ export default function SharedPanel({ business, user, tasks, onCreateTask, compa
         }
         if (thingKind === "notebook") {
             const n = loadNotebooks().find((x) => x.id === id);
-            return n ? shareItem(business.id, { ...base, title: n.title || "Untitled notebook", book: notebookSnapshot(n, tasks, myName) }) : null;
+            if (!n) return null;
+            const itemId = await shareItem(business.id, { ...base, title: n.title || "Untitled notebook", book: notebookSnapshot(n, tasks, myName) });
+            // 2026-12-21 (Shaq): your notebook is the shared one from now on;
+            // every sync matches it up with the team's copy.
+            linkMyNotebook(n.id, business.id, itemId);
+            void syncSharedNotebooks(user.uid);
+            return itemId;
         }
         const f = loadNotebookFolders().find((x) => x.id === id);
         return f ? shareItem(business.id, { ...base, title: f.title || "Untitled folder", book: folderSnapshot(f, tasks, myName) }) : null;
@@ -384,7 +395,14 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
     const navigate = useNavigate();
     const [note, setNote] = useState("");
     // 2026-12-16 (Shaq): pull what's shared into your own notebooks.
-    function takeIntoMyNotebook(item: SharedItem) {
+    async function takeIntoMyNotebook(item: SharedItem) {
+        // 2026-12-21 (Shaq): a shared notebook opens as your ONE copy of it,
+        // kept current on every sync, instead of a new frozen copy each time.
+        if (item.kind === "notebook") {
+            const first = await openSharedNotebook(item, business.id, user.uid);
+            navigate(first ? `/notebook?pageId=${encodeURIComponent(first)}` : "/notebook");
+            return;
+        }
         const list = item.page ? [{ title: item.title, blocks: item.page.blocks }]
             : item.book ? item.book.sections.flatMap((sec) => sec.pages) : [];
         const first = copyIntoMyNotebook(item.book ? item.title : `${item.title} (from ${business.name || "my team"})`, list, user.uid);
@@ -397,8 +415,8 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
     }
     function refreshMine(item: SharedItem) {
         if (item.kind === "notebook") {
-            const n = loadNotebooks().find((x) => x.id === item.sourceId);
-            if (n) void updateSharedContent(business.id, item.id, { title: n.title, book: notebookSnapshot(n, tasks, item.ownerName) }, myName);
+            linkMyNotebook(item.sourceId, business.id, item.id);
+            void syncSharedNotebooks(user.uid);
         } else if (item.kind === "folder") {
             const f = loadNotebookFolders().find((x) => x.id === item.sourceId);
             if (f) void updateSharedContent(business.id, item.id, { title: f.title, book: folderSnapshot(f, tasks, item.ownerName) }, myName);
@@ -548,7 +566,9 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
                                         navigate(pageId ? `/notebook?pageId=${encodeURIComponent(pageId)}` : "/notebook");
                                     }}>Open in the full editor</button>
                                 )}
-                                {!mine && <button type="button" onClick={() => takeIntoMyNotebook(item)}>Take it into my notebook</button>}
+                                {!mine && <button type="button" onClick={() => void takeIntoMyNotebook(item)}>
+                                    {item.kind === "notebook" ? "Open in my notebooks" : "Save a copy in my notebooks"}
+                                </button>}
                             </div>
                         )}
 
@@ -575,7 +595,7 @@ export function SharedFullPage({ business, user, tasks, itemId }: { business: Bu
                         {(mine || isOwner) && (
                             <div className="shared-item__actions">
                                 {mine && item.kind === "page" && <button onClick={() => refreshPage(item)}>Update from my page</button>}
-                                {mine && (item.kind === "notebook" || item.kind === "folder" || item.kind === "reminder") && <button onClick={() => refreshMine(item)}>Update from mine</button>}
+                                {mine && (item.kind === "notebook" || item.kind === "folder" || item.kind === "reminder") && <button onClick={() => refreshMine(item)}>{item.kind === "notebook" ? "Sync now" : "Update from mine"}</button>}
                                 {mine && (
                                     <button onClick={() => void setSharedAccess(business.id, item.id, item.access === "edit" ? "view" : "edit")}>
                                         Make {item.access === "edit" ? "view only" : "editable"}

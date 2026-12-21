@@ -147,10 +147,13 @@ const PERSONAL_PAGES: ModePage[] = [
     // invites are on Team in Teams mode, not in the Personal sidebar.
 ];
 
-const BUSINESS_PAGES: ModePage[] = [
-    // 2026-12-12 (Shaq, round 9): people first, money after. Team right
-    // after the Hub; Bills below Budget; Invoices second to last; Payroll last.
-    { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
+// 2026-12-21 (Shaq), a building rule: pages that Teams shares with Personal
+// keep their Personal order and come first, so they sit where you already
+// expect them. A Personal page that isn't in Teams (Task List, Congruence,
+// Research) is skipped and the next one moves up. The Hub takes the
+// Dashboard's place at the top. Pages only Teams has come after them.
+const SHARED_WITH_PERSONAL = new Set(["calendar", "notebook", "journey", "nodes"]);
+const TEAMS_ONLY_PAGES: ModePage[] = [
     // 2026-12-20 (Shaq): the page is called Teams.
     { id: "team", label: "Teams", icon: Users, path: "/business/team" },
     // 2026-12-19 (Shaq): Chat, its own page, right after Team.
@@ -162,19 +165,19 @@ const BUSINESS_PAGES: ModePage[] = [
     // 2026-12-16 (Shaq, round 18): Shared keeps its own page
     // (/business/shared) but isn't in the sidebar or tabs. You get there
     // with the Expand icon on the Shared block.
-    { id: "calendar", label: "Calendar", icon: CalendarDays, path: "/calendar" },
+    // 2026-12-12 (Shaq, round 9): Bills below Budget; Invoices second to
+    // last; Payroll last.
     { id: "budget", label: "Budget", icon: PiggyBank, path: "/business/budget" },
     { id: "bills", label: "Bills", icon: Receipt, path: "/business/bills" },
     { id: "invoice", label: "Invoices", icon: FileText, path: "/invoice" },
     { id: "payroll", label: "Payroll", icon: Wallet, path: "/business/payroll" },
+];
+const BUSINESS_PAGES: ModePage[] = [
+    { id: "business", label: "Business Hub", icon: Briefcase, path: "/business" },
     // 2026-12-09 (Shaq): Congruence is a personal page, so it isn't here.
-    // 2026-12-14 (Shaq): Notebook, Journey and My Nodes get tabs in Business
-    // too, so every page you work on has the tabs.
-    { id: "notebook", label: "Notebook", icon: NotebookTabs, path: "/notebook" },
-    { id: "journey", label: "Journey", icon: Road, path: "/journey" },
-    { id: "nodes", label: "My Nodes", icon: Network, path: "/nodes" },
-    // 2026-12-14 (Shaq): no separate Teams page in Business. Talk, people and
-    // your teams and invites are all on Team.
+    // 2026-12-14 (Shaq): Notebook, Journey and My Nodes are in Teams too.
+    ...PERSONAL_PAGES.filter((page) => SHARED_WITH_PERSONAL.has(page.id)),
+    ...TEAMS_ONLY_PAGES,
 ];
 
 // 2026-12-10: pass the open business so money pages it has switched off

@@ -124,6 +124,8 @@ import { useSharedTaskSync } from "./Features/business/useSharedTaskSync";
 import ThumbButton, { OPEN_SIDEBAR_EVENT } from "./Components/ThumbButton";
 import { CLOSE_SIDEBAR_EVENT, reportPanel } from "./Components/panelState";
 import QuickFind from "./Components/QuickFind";
+// 2026-12-21 (Shaq): registers shared-notebook matching on every sync.
+import "./Features/business/sharedNotebookSync";
 
 // Pages are loaded the first time they are opened (code splitting).
 const FocusPage = lazy(() => import("./pages/FocusPage"));

@@ -388,7 +388,8 @@
   border-color: transparent;
   color: var(--text-heading);
   padding-inline: 0;
-  min-width: 240px;
+  min-width: min(240px, 100%);
+  max-width: 100%;
 }
 
 .business-page__name:hover:not(:disabled),
@@ -401,6 +402,10 @@
   display: flex;
   align-items: center;
   gap: var(--space-md);
+  /* 2026-12-21 (Shaq): on a phone, Switch team, Calendar colour, You and
+     Saved wrap onto more lines instead of running off the screen. */
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .business-page__color {
@@ -1211,3 +1216,61 @@
 .chat-space + .chat-space { border-top: 1px solid var(--border-hr); margin-top: 6px; }
 .chat-space__name { display: inline-flex; align-items: center; gap: 6px; }
 .chat-person__from { margin-left: auto; font-size: var(--font-size-xs, 11px); color: var(--text-muted); text-align: right; overflow-wrap: anywhere; }
+
+/* ── Phones and narrow panels (2026-12-21, Shaq) ───────────────────────
+   Meetings: date, then what, then Change / Cancel it on their own line,
+   so the title never squeezes into one letter per line. */
+@container (max-width: 520px) {
+  .meeting-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .meeting-row__actions { justify-content: flex-start; }
+  .meeting-row__actions button { width: auto; }
+}
+/* A person's menu (rename, move, remove) opens above the panels below it. */
+.business-panel:has(.team-person__menu),
+.business-panel:has(.team-switcher__menu),
+.business-page__header:has(.team-switcher__menu) { position: relative; z-index: 30; }
+.team-person-wrap:has(.team-person__menu) { z-index: 31; }
+.team-person__menu { z-index: 40; max-width: calc(100vw - 24px); }
+/* Phones: a zoomed-out page, so more of it fits and it's easier to tap
+   around: less padding, smaller headings, tighter gaps. */
+@media (max-width: 600px) {
+  .business-page.dashboard-folder { padding: var(--space-sm) var(--space-sm) var(--space-lg); }
+  .business-page { gap: var(--space-sm); }
+  .business-page .business-panel { padding: 12px; gap: var(--space-sm); }
+  .business-page h2 { font-size: 1.05rem; }
+  .business-page .business-page__name { font-size: 1.35rem; }
+  .business-page__header { gap: var(--space-xs); }
+  .business-page__meta { gap: 6px 12px; font-size: var(--font-size-xs, 11px); }
+  .business-page__color, .business-page__role { font-size: var(--font-size-xs, 11px); }
+  .business-page .business-muted { font-size: 0.8rem; }
+  .business-page p { line-height: 1.45; }
+}
+/* Chat on a phone: the list is short and scrolls on its own, people's
+   teams go under their name, and the talk gets the rest. */
+.chat-person .chat-list__item { flex-wrap: wrap; }
+.chat-person__from { max-width: 50%; }
+@media (max-width: 760px) {
+  .chat-list { max-height: 42vh; overflow-y: auto; }
+  .chat-view { padding: 6px 8px; }
+  .chat-person__from { flex-basis: 100%; max-width: none; margin-left: 22px; text-align: left; }
+  .chat-person__card { display: none !important; }
+  .chat-talk { min-height: 50vh; padding: 12px; }
+  .chat-talk__head h2 { font-size: 1rem; }
+  .chat-talk__about { margin-left: 0; }
+}
+
+/* 2026-12-21 (Shaq): Published works shows pages as cards with a preview. */
+.public-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-sm); }
+.public-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px; border: 1px solid var(--border-panel); border-left: 3px solid var(--business-color); border-radius: 10px; background: var(--bg-panel); }
+.public-card--new { border-style: dashed; }
+.public-card--new input { width: 100%; }
+.public-card--new button { align-self: flex-start; width: auto; }
+.public-card__open { display: flex; flex-direction: column; gap: 4px; color: inherit; text-decoration: none; min-width: 0; }
+.public-card__open:hover .public-card__title { text-decoration: underline; }
+.public-card__title { overflow-wrap: anywhere; }
+.public-card__where { font-size: var(--font-size-xs, 11px); color: var(--text-muted); }
+.public-card__preview { display: flex; flex-direction: column; gap: 2px; max-height: 7.5em; overflow: hidden; font-size: var(--font-size-sm); color: var(--text-muted); -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+.public-card__preview > span { flex-shrink: 0; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.public-card__actions { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+.public-card__actions button { width: auto; }
+@media (max-width: 600px) { .public-cards { grid-template-columns: 1fr; } }

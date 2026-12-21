@@ -50,6 +50,9 @@ import type { Task } from "../../Data/tasks";
 
             // Reserved for future notebook settings.
         settings: {};
+        // 2026-12-21 (Shaq): a notebook shared in a team: the one copy in
+        // your notebooks that stays current for everyone (sharedNotebookSync.ts).
+        sharedLink?: { businessId: string; itemId: string; syncedAt?: string };
     }
 
     //Page
@@ -75,6 +78,10 @@ import type { Task } from "../../Data/tasks";
             // When visibility was last set on purpose. Sync compares
             // this separately, so a later text edit can't undo it.
         visibilityChangedAt?: string;
+        // 2026-12-21: this page in a shared notebook (sharedNotebookSync.ts):
+        // its key there, and when this device last matched it up.
+        sharedKey?: string;
+        sharedSyncedAt?: string;
 
         // 2026-11-28: missing = "workspace".
         contentType?: PageContentType;
@@ -272,4 +279,4 @@ export interface PageBundle {
     page: Page;
     blocks: Block[];   // in page order
     tasks: Task[];     // only the tasks this page's task blocks show
-}
+}

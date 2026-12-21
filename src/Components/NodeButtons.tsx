@@ -14,6 +14,7 @@ import { useClickAway } from "./useClickAway";
 import Tooltip from "./Tooltip";
 import NodeTitlePopup from "./NodeTitlePopup";
 import { loadGraph } from "../Features/notes/storage/knowledgeStorage";
+import { GUIDE_NODES, adoptGuideNode } from "../Features/community/guideNodes";
 
 interface NodeButtonsProps {
     userId: string | null;
@@ -41,6 +42,15 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
             .filter(node => !node.deletedAt)
             .sort((a, b) => a.title.localeCompare(b.title))
         : [];
+
+    // 2026-12-21 (Shaq): BetterEveryDay's nodes you don't have yet.
+    const guideToAdd = showPicker
+        ? GUIDE_NODES.filter(guide => !nodes.some(node => node.title.toLowerCase() === guide.title.toLowerCase()))
+        : [];
+    function addGuide(title: string) {
+        adoptGuideNode(title, userId);
+        add(title);
+    }
 
     // Picking a node that already exists.
     function add(name: string) {
@@ -104,6 +114,23 @@ export default function NodeButtons({ userId, onAddNode, onAddSubnode }: NodeBut
                                     </span>
                                 </div>
                             ))
+                        )}
+
+                        {guideToAdd.length > 0 && (
+                            <>
+                                <h4 style={{ margin: "12px 0 4px" }}>BetterEveryDay nodes</h4>
+                                <div style={{ fontSize: "0.8rem", opacity: 0.7, marginBottom: 4 }}>Picking one makes it your own node.</div>
+                                {guideToAdd.map(guide => (
+                                    <div
+                                        key={guide.slug}
+                                        onClick={() => addGuide(guide.title)}
+                                        style={{ padding: "10px", cursor: "pointer", overflowWrap: "anywhere", borderBottom: "1px solid rgba(255,255,255,.15)" }}
+                                    >
+                                        {guide.title}
+                                        <span style={{ opacity: 0.6 }}> · {guide.parentTitle ? `under ${guide.parentTitle}` : "BetterEveryDay"}</span>
+                                    </div>
+                                ))}
+                            </>
                         )}
 
                         {message && <p role="status">{message}</p>}

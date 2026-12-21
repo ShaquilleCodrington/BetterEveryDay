@@ -288,6 +288,13 @@ async function syncPersonalSnapshot(
 // 11/05/2026 — Full sync: the personal Snapshot first, then the shared
 // feedback board. A feedback board failure is logged and never blocks
 // the personal sync; the next sync catches up.
+// 2026-12-21: steps that run at the end of every sync (the Sync button,
+// leaving a page, signing in).
+const afterSync: ((userId: string) => Promise<void>)[] = [];
+export function runAfterSync(step: (userId: string) => Promise<void>): void {
+    if (!afterSync.includes(step)) afterSync.push(step);
+}
+
 export async function sync(
     userId: string,
     options: SyncOptions = {}
@@ -323,6 +330,16 @@ export async function sync(
             "[sync] Community sync failed, will catch up on the next one:",
             error
         );
+    }
+
+    // 2026-12-21 (Shaq): then anything else that follows a sync, such as
+    // shared notebooks in teams (sharedNotebookSync.ts).
+    for (const after of afterSync) {
+        try {
+            await after(userId);
+        } catch (error) {
+            console.error("[sync] An after-sync step failed, will catch up on the next one:", error);
+        }
     }
 
     return snapshot;
@@ -549,4 +566,4 @@ export function startAutoSync(
         document.removeEventListener("visibilitychange", onHidden);
         window.removeEventListener("pagehide", onPageHide);
     };
-}
+}

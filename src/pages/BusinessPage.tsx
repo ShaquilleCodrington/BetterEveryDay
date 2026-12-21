@@ -22,7 +22,8 @@
 import TeamSwitcher from "../Components/TeamSwitcher";
 import { PERSONAL_COLOR, PERSONAL_TIER, personalMoneySetUp, usePersonalMoney } from "../Features/business/personalMoney";
 import FocusTabs from "../Components/Dashboard/FocusTabs";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useClickAway } from "../Components/useClickAway";
 import { Link, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import TeamTalkPanel from "../Features/business/TeamTalkPanel";
 import SharedPanel, { SharedFullPage } from "../Features/business/SharedPanel";
@@ -69,7 +70,10 @@ import { DELETE_DAYS, featureOn, kindWord, recoverDaysLeft, spaceKind } from "..
 import type { MoneyFeature } from "../Features/business/types";
 import ExpandToPage from "../Components/ExpandToPage";
 import { makePageIn } from "../Features/business/sharedBooks";
-import { loadNotebooks, loadPages } from "../Features/notes/storage/notebookStorage";
+import { loadBlocks, loadNotebooks, loadPages } from "../Features/notes/storage/notebookStorage";
+import { publishPageFromEditor, unpublishPage } from "../Features/notes/storage/knowledgeStorage";
+import { autoSync } from "../Services/Snapshot/syncManager";
+import type { Block, Page } from "../Features/notes/types";
 import ChatPanel from "../Features/business/ChatPanel";
 
 type Section = "payroll" | "bills" | "budget" | "team" | "shared" | "public" | "chat";
@@ -1419,6 +1423,10 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
     const canEditTiers = can(tier, "team", "edit") && tier?.rank === 1;
     const [settingsFor, setSettingsFor] = useState<string | null>(null);
     const [personOpen, setPersonOpen] = useState<string | null>(null);
+    // 2026-12-21 (Shaq): a click anywhere else closes a person's menu.
+    const personRef = useRef<HTMLDivElement>(null);
+    const closePerson = useCallback(() => setPersonOpen(null), []);
+    useClickAway(personRef, personOpen !== null, closePerson);
     const [addingTo, setAddingTo] = useState<string | null>(null);
     const [draft, setDraft] = useState({ name: "", email: "" });
     const [inviteNote, setInviteNote] = useState("");
@@ -1659,7 +1667,7 @@ function TeamTab({ business, tier, update: updateBusiness }: TabProps) {
 
                             <div className="team-pyramid__people">
                                 {people.map((employee) => (
-                                    <div key={employee.id} className="team-person-wrap">
+                                    <div key={employee.id} className="team-person-wrap" ref={personOpen === employee.id ? personRef : undefined}>
                                         <button
                                             type="button"
                                             className={`team-person${personOpen === employee.id ? " team-person--open" : ""}`}
@@ -1851,56 +1859,124 @@ function ChatSpace(props: TabProps) {
 // Everything this business shows the world, in one place: its public page
 // in Community › Open groups, and the pages you've published. Make a new
 // public page here; it opens in the full editor, where Publish puts it out.
+// 2026-12-21 (Shaq): Published works shows your pages as cards with a
+// preview of what's on each, so you don't have to guess. Published ones
+// first, with "+ New page" right there; then your other pages, each with
+// Publish. The team's public page setup sits below.
+function previewLines(page: Page, blocksById: Map<string, Block>, taskTitle: (id: string) => string): string[] {
+    const lines: string[] = [];
+    for (const id of page.blockIds ?? []) {
+        const block = blocksById.get(id);
+        if (!block) continue;
+        if (typeof block.content === "string") {
+            for (const line of block.content.split("\n")) if (line.trim()) lines.push(block.type === "list" ? `• ${line}` : line);
+        } else if (block.type === "checklist" && Array.isArray(block.content)) {
+            for (const item of block.content) if (item.text?.trim()) lines.push(`${item.checked ? "☑" : "☐"} ${item.text}`);
+        } else if (block.type === "task" && block.content && typeof block.content === "object" && "taskId" in block.content) {
+            lines.push(`Task: ${taskTitle(block.content.taskId) || "a task"}`);
+        }
+        if (lines.length >= 6) break;
+    }
+    return lines.slice(0, 6);
+}
+
+function PageCard({ page, lines, notebook, action }: { page: Page; lines: string[]; notebook: string; action?: ReactNode }) {
+    return (
+        <li className="public-card">
+            <Link to={`/notebook?pageId=${encodeURIComponent(page.id)}`} className="public-card__open">
+                <strong className="public-card__title">{page.title || "Untitled page"}</strong>
+                <span className="public-card__where">{notebook}</span>
+                <span className="public-card__preview">
+                    {lines.length ? lines.map((line, i) => <span key={i}>{line}</span>) : <span className="business-muted">Nothing written yet.</span>}
+                </span>
+            </Link>
+            {action && <div className="public-card__actions">{action}</div>}
+        </li>
+    );
+}
+
 function PublicSpace(props: TabProps) {
     const { business } = props;
     const navigate = useNavigate();
+    const { tasks } = useOutletContext<{ tasks: Task[] }>();
     const user = auth.currentUser;
     const [title, setTitle] = useState("");
+    const [find, setFind] = useState("");
+    const [note, setNote] = useState("");
     const [version, setVersion] = useState(0);
-    const published = useMemo(
-        () => (user ? loadPages().filter((p) => p.userId === user.uid && p.visibility === "public") : []),
+    const { mine, blocksById, notebooks } = useMemo(() => ({
+        mine: user ? loadPages().filter((p) => p.userId === user.uid).sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")) : [],
+        blocksById: new Map(loadBlocks().map((block) => [block.id, block] as const)),
+        notebooks: new Map(loadNotebooks().map((n) => [n.id, n.title] as const)),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [user?.uid, version],
-    );
-    const notebookTitle = (id: string) => loadNotebooks().find((n) => n.id === id)?.title ?? "";
+    }), [user?.uid, version]);
+    const taskTitle = (id: string) => tasks?.find((t) => t.id === id)?.title ?? "";
+    const published = mine.filter((p) => p.visibility === "public");
+    const words = find.trim().toLowerCase();
+    const others = mine
+        .filter((p) => p.visibility !== "public")
+        .filter((p) => !words || (p.title || "").toLowerCase().includes(words) || previewLines(p, blocksById, taskTitle).join(" ").toLowerCase().includes(words))
+        .slice(0, 30);
+
     function makePublicPage() {
         const page = makePageIn(business.name, title.trim(), user?.uid ?? null, "Public in");
         setTitle("");
         navigate(`/notebook?pageId=${encodeURIComponent(page.id)}`);
     }
+    function publish(page: Page) {
+        if (!user) return;
+        const message = publishPageFromEditor(page.id, user.uid);
+        setNote(message ?? `"${page.title || "Untitled page"}" is published.`);
+        setVersion((v) => v + 1);
+        void autoSync(user.uid).then(() => setVersion((v) => v + 1));
+    }
+    function unpublish(page: Page) {
+        if (!user) return;
+        unpublishPage(page.id, user.uid);
+        setNote(`"${page.title || "Untitled page"}" is private again.`);
+        setVersion((v) => v + 1);
+        void autoSync(user.uid).then(() => setVersion((v) => v + 1));
+    }
+
     return (
         <>
-            <PublicPagePanel {...props} />
             <section className="glass-panel business-panel public-space">
                 <h2 className="teams-section-title"><Globe size={16} aria-hidden="true" /> Published pages</h2>
                 <p className="business-muted">
-                    Pages anyone can read in Community. Make one here: it opens in the full editor, and Publish (top of the page) puts it out.
-                    It also lives in your notebook "Public in {business.name || "my team"}".
+                    Pages anyone can read in Community. Open one to keep working on it.
                 </p>
-                {user ? (
-                    <div className="public-space__make">
-                        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the page" aria-label="New public page's name"
-                            onKeyDown={(e) => { if (e.key === "Enter") makePublicPage(); }} />
-                        <button className="btn-primary" onClick={makePublicPage}>Make a public page</button>
-                    </div>
-                ) : (
-                    <p className="business-muted">Sign in to publish pages.</p>
-                )}
-                {user && published.length === 0 && <p className="business-muted">Nothing published yet.</p>}
-                {published.length > 0 && (
-                    <ul className="shared-rows">
+                {!user && <p className="business-muted">Sign in to publish pages.</p>}
+                {user && (
+                    <ul className="public-cards">
+                        <li className="public-card public-card--new">
+                            <strong className="public-card__title">+ New page</strong>
+                            <span className="business-muted">It opens in the full editor. Publish it from the top of the page when it's ready. It's kept in your notebook "Public in {business.name || "my team"}".</span>
+                            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name the page" aria-label="New public page's name"
+                                onKeyDown={(e) => { if (e.key === "Enter") makePublicPage(); }} />
+                            <button className="btn-primary" onClick={makePublicPage}>Make the page</button>
+                        </li>
                         {published.map((p) => (
-                            <li key={p.id} className="shared-row">
-                                <Link to={`/notebook?pageId=${encodeURIComponent(p.id)}`} className="shared-row__link" onClick={() => setVersion((v) => v + 1)}>
-                                    <span className="shared-badge shared-badge--page">Public</span>
-                                    <strong>{p.title || "Untitled page"}</strong>
-                                    <span className="business-muted shared-row__who">{notebookTitle(p.notebookId)}</span>
-                                </Link>
-                            </li>
+                            <PageCard key={p.id} page={p} lines={previewLines(p, blocksById, taskTitle)} notebook={notebooks.get(p.notebookId) ?? ""}
+                                action={<><span className="shared-badge shared-badge--page">Public</span><button onClick={() => unpublish(p)}>Make private</button></>} />
                         ))}
                     </ul>
                 )}
+                {note && <p className="business-muted" role="status">{note}</p>}
             </section>
+            {user && (
+                <section className="glass-panel business-panel public-space">
+                    <h2>Publish one of your pages</h2>
+                    <input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a page by its name or words on it" aria-label="Find one of your pages" />
+                    {others.length === 0 && <p className="business-muted">{words ? "No page has those words." : "All your pages are published."}</p>}
+                    <ul className="public-cards">
+                        {others.map((p) => (
+                            <PageCard key={p.id} page={p} lines={previewLines(p, blocksById, taskTitle)} notebook={notebooks.get(p.notebookId) ?? ""}
+                                action={<button className="btn-primary" onClick={() => publish(p)}>Publish</button>} />
+                        ))}
+                    </ul>
+                </section>
+            )}
+            <PublicPagePanel {...props} />
         </>
     );
 }

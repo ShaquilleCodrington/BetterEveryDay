@@ -1,3 +1,4 @@
+import { SHARED_NOTEBOOKS_CHANGED } from "../../business/sharedNotebookSync";
 import { useState, useEffect } from "react";
 // 2026-12-04: checklist items, for changing a block's type.
 import type { ChecklistItem } from "../../../Components/Checklist";
@@ -110,6 +111,21 @@ export function useNotesPageFunctions({
         setPages(loadPages());
         setBlocks(loadBlocks());
         setTasks(loadTasks());
+    }, []);
+
+    // 2026-12-21 (Shaq): a shared notebook matched up with the team's copy
+    // (sharedNotebookSync.ts): show what came in, and never write an old
+    // copy back over it.
+    useEffect(() =>
+    {
+        const reload = () =>
+        {
+            setNotebooks(loadNotebooks());
+            setPages(loadPages());
+            setBlocks(loadBlocks());
+        };
+        window.addEventListener(SHARED_NOTEBOOKS_CHANGED, reload);
+        return () => window.removeEventListener(SHARED_NOTEBOOKS_CHANGED, reload);
     }, []);
 
     // 2026-12-12: a page stays open in its tab while tasks change on
