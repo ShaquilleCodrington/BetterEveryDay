@@ -30,6 +30,7 @@ import { nodeLook } from "../Features/notes/utils/nodeColors";
 
 // 2026-11-30
 import ListGraphHeader from "../Components/ListGraphHeader";
+import GuideNodesList from "../Features/community/GuideNodesList";
 
 import {
     // 2026-11-30
@@ -144,7 +145,7 @@ function PageCard({ bundle, userId }: { bundle: PageBundle; userId: string }) {
     );
 }
 
-function NodeList() {
+function NodeList({ userId }: { userId: string }) {
     const nodes = listCommunityNodes();
     // 2026-11-29
     const graph = publicGraph();
@@ -156,6 +157,12 @@ function NodeList() {
                 Only what people have made public appears here. Publish a node
                 from My Nodes, or a page from a notebook or journey.
             </p>
+            <hr style={{ margin: "24px 0" }} />
+
+            {/* 2026-12-22 (Shaq): BetterEveryDay's own nodes are here, with
+                everything shared, not in My Nodes. */}
+            <GuideNodesList userId={userId} />
+
             <hr style={{ margin: "24px 0" }} />
 
             {nodes.length === 0 ? (
@@ -357,7 +364,8 @@ function NodeSection({ section, trail, userId }: {
                         padding: "clamp(16px, 4vw, 48px)",
                         // 2026-11-30: the graph gets the full height.
                         ...(graph
-                            ? { display: "flex", flexDirection: "column" as const, height: "100%", minHeight: "520px" }
+                            // 2026-12-22: grows with the graph instead of letting it hang out the bottom.
+                            ? { display: "flex", flexDirection: "column" as const, minHeight: "max(520px, 100%)" }
                             : null),
                     }}
                 >
@@ -382,7 +390,7 @@ function NodeSection({ section, trail, userId }: {
                                 </Suspense>
                             )
                         : trail.length === 0
-                            ? <NodeList />
+                            ? <NodeList userId={userId} />
                             : <NodeView trail={trail} userId={userId} />}
                 </div>
             </main>

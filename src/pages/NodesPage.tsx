@@ -23,9 +23,11 @@ import {
 // 2026-11-30: the List / Graph header moved to its own component,
 // shared with Community.
 import ListGraphHeader from "../Components/ListGraphHeader";
+import NodeFiltersMenu from "../Components/NodeFiltersMenu";
+import { passesFilters, useNodeFilters } from "../Features/notes/graph/nodeFilters";
+import { isAddedNode, refreshGuideCopies } from "../Features/community/guideNodes";
 import SortControl, { type SortDirection } from "../Components/SortControl";
 import SearchBox, { matchesText } from "../Components/SearchBox";
-import { GUIDE_NODES, adoptGuideNode, guideNodeLooks, myGuideNode } from "../Features/community/guideNodes";
 
 import HueRing from "../Components/HueRing";
 import NodeTitlePopup from "../Components/NodeTitlePopup";
@@ -168,6 +170,20 @@ function readNodeSort(): { field: string; direction: SortDirection } {
     return { field: "title", direction: "asc" };
 }
 
+// 2026-12-22 (Shaq): My Nodes filters (Components/NodeFiltersMenu.tsx,
+// Features/notes/graph/nodeFilters.ts). "Created by others" covers nodes
+// you added from Community, BetterEveryDay's too.
+function NodeFilterButton() {
+    const [filters, setFilters] = useNodeFilters();
+    const titles = new Map(loadNodes().filter(node => filters.hidden.includes(node.id)).map(node => [node.id, node.title] as const));
+    return <NodeFiltersMenu filters={filters} onChange={setFilters} hiddenTitles={titles} />;
+}
+
+function FilteredGraph({ userId, version }: NodesPageProps & { version: number }) {
+    const [filters] = useNodeFilters();
+    return <NodeGraph userId={userId} version={version} filters={filters} />;
+}
+
 function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
@@ -175,8 +191,11 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
     const [search, setSearch] = useState("");
     useEffect(() => { localStorage.setItem(NODE_SORT_KEY, JSON.stringify(sort)); }, [sort]);
     const graph = loadGraph(userId);
+    const [filters, setFilters] = useNodeFilters();
     const own = loadNodes().filter(node => node.userId === userId);
-    const deleted = own.filter(node => node.deletedAt);
+    // A BetterEveryDay node you took out of My Nodes isn't "deleted";
+    // it's still in Community.
+    const deleted = own.filter(node => node.deletedAt && !node.sourceNodeId);
 
     // Your live nodes under the topic each one belongs to.
     const topics = new Map<string, {
@@ -184,7 +203,9 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
         items: { node: KnowledgeNode; generation: number }[];
     }>();
 
-    for (const node of own.filter(item => !item.deletedAt && matchesText(search, item.title, ...(item.aliases ?? [])))) {
+    for (const node of own.filter(item => !item.deletedAt &&
+        passesFilters(filters, !isAddedNode(item, userId), item.id) &&
+        matchesText(search, item.title, ...(item.aliases ?? [])))) {
         const { topic, generation } = nodeLook(graph, node);
         const group = topics.get(topic.id) ?? { topic, items: [] };
         group.items.push({ node, generation });
@@ -235,6 +256,7 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                     currentDirection={sort.direction}
                     onChange={(field, direction) => setSort({ field, direction })}
                 />
+                <NodeFilterButton />
             </div>
 
             {creating && (
@@ -244,11 +266,6 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                     onClose={() => setCreating(false)}
                 />
             )}
-
-            <hr style={hr} />
-
-            {/* 2026-12-22 (Shaq): BetterEveryDay's nodes come first, so they're easy to find. */}
-            <GuideNodes userId={userId} onChanged={onChanged} />
 
             <hr style={hr} />
 
@@ -308,6 +325,11 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                                 >
                                     Details
                                 </Link>
+                                {/* 2026-12-22 (Shaq): put one node away; Filter brings it back. */}
+                                {" "}·{" "}
+                                <button type="button" className="node-hide" onClick={() => setFilters({ ...filters, hidden: [...filters.hidden, node.id] })}>
+                                    Hide
+                                </button>
                             </div>
                         ))}
                 </section>
@@ -331,53 +353,6 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                 </>
             )}
         </>
-    );
-}
-
-// 2026-12-21 (Shaq): BetterEveryDay's own nodes, there for everyone.
-// "Add to my nodes" makes one yours (with its parent), to put on your
-// own pages and build on.
-function GuideNodes({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
-    const [, setVersion] = useState(0);
-    // The same colours the graph gives them (generation colours).
-    const guideLooks = new Map(guideNodeLooks().map(look => [look.title, look] as const));
-    function adopt(title: string) {
-        adoptGuideNode(title, userId);
-        setVersion(v => v + 1);
-        onChanged();
-        if (userId) void autoSync(userId);
-    }
-    return (
-        <section>
-            <h3 style={{ marginBottom: "4px" }}>
-                <ColorDot color={guideLooks.get(GUIDE_NODES[0]?.title ?? "")?.color ?? "var(--accent)"} />
-                BetterEveryDay nodes
-                <span style={muted}> · shared by BetterEveryDay, kept up to date for everyone</span>
-            </h3>
-            <p style={muted}>
-                What each part of the app does and how they connect. Open one to read it.
-                They're in your graph too. Add one to make it your own: put it on your
-                pages and build on it. A node of yours with the same name joins up with it.
-            </p>
-            {GUIDE_NODES.map(guide => {
-                const mine = myGuideNode(guide.title, userId);
-                const look = guideLooks.get(guide.title);
-                return (
-                    <div key={guide.slug} style={{ padding: "5px 0", paddingLeft: `${Math.min(guide.depth, 4) * 20}px` }}>
-                        {look && <ColorDot color={look.color} ring={look.ringColor} />}
-                        <Link to={guide.path} style={linkStyle}>{guide.title}</Link>
-                        <span style={muted}> · {guide.blurb}</span>{" "}
-                        {mine ? (
-                            <Link to={`/nodes/${mine.id}`} style={linkStyle}>In your nodes</Link>
-                        ) : (
-                            <button type="button" style={{ width: "auto", padding: "2px 10px", fontSize: "0.8rem" }} onClick={() => adopt(guide.title)}>
-                                + Add to my nodes
-                            </button>
-                        )}
-                    </div>
-                );
-            })}
-        </section>
     );
 }
 
@@ -831,6 +806,8 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
     useEffect(() => {
         window.addEventListener(KNOWLEDGE_SYNCED_EVENT, redraw);
 
+        // 2026-12-22: BetterEveryDay nodes you added follow the original.
+        if (refreshGuideCopies(userId)) void Promise.resolve().then(redraw);
         if (userId) void autoSync(userId).then(redraw);
 
         return () => {
@@ -890,9 +867,14 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
                             <>
                                 {header}
                                 {graph ? (
-                                    <Suspense fallback={null}>
-                                        <NodeGraph userId={userId} version={version} />
-                                    </Suspense>
+                                    <>
+                                        <div style={{ marginBottom: "10px" }}>
+                                            <NodeFilterButton />
+                                        </div>
+                                        <Suspense fallback={null}>
+                                            <FilteredGraph userId={userId} version={version} />
+                                        </Suspense>
+                                    </>
                                 ) : (
                                     <NodeList userId={userId} onChanged={redraw} />
                                 )}

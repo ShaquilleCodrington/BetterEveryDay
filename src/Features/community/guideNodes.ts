@@ -9,7 +9,11 @@
 // ======================================================
 
 import { SHOWCASE, SHOWCASE_LIST, showcasePagePath } from "./showcase";
-import { connectNodes, findNode, findOrCreateNode, loadLinks } from "../notes/storage/knowledgeStorage";
+import {
+    connectNodes, deleteKnowledgeNode, findNode, findOrCreateNode, loadGraph, loadLinks,
+    loadNodes, renameNode, restoreKnowledgeNode, saveNodes,
+} from "../notes/storage/knowledgeStorage";
+import { parentsOf } from "../notes/utils/knowledgeRules";
 import type { KnowledgeNode } from "../notes/types";
 import { nodeLook } from "../notes/utils/nodeColors";
 
@@ -58,10 +62,81 @@ export function myGuideNode(title: string, userId: string | null): KnowledgeNode
     return found && found.userId === userId ? found : null;
 }
 
+// 2026-12-22 (Shaq): a guide node you add stays tied to BetterEveryDay's
+// original (sourceNodeId), so when we change the original your copy
+// follows. Removing it from My Nodes puts it away (restorable) without
+// touching your pages; adding it again brings the same copy back.
+const guideIdOf = (title: string) =>
+    SHOWCASE.nodes.find((node) => node.title.toLowerCase() === title.toLowerCase())?.id ?? null;
+
+function ownCopyOf(guideId: string, userId: string | null): KnowledgeNode | null {
+    return loadNodes().find((node) => node.userId === userId && node.sourceNodeId === guideId) ?? null;
+}
+
+// Nodes added before copies were tied to the original: same name as a
+// guide node, and BetterEveryDay itself or somewhere under it.
+function looksLikeOldCopy(node: KnowledgeNode, userId: string | null): string | null {
+    const guideId = guideIdOf(node.title);
+    if (!guideId || node.userId !== userId || node.sourceNodeId) return null;
+    const graph = loadGraph(userId);
+    const seen = new Set<string>();
+    const reachesRoot = (current: KnowledgeNode): boolean => {
+        if (current.title === GUIDE_NODES[0]?.title) return true;
+        if (seen.has(current.id)) return false;
+        seen.add(current.id);
+        return parentsOf(graph, current.id).some(reachesRoot);
+    };
+    return reachesRoot(node) ? guideId : null;
+}
+
+// True for a node of yours that came from Community (a BetterEveryDay
+// node you added, or any copy of someone else's node).
+export function isAddedNode(node: KnowledgeNode, userId: string | null): boolean {
+    return Boolean(node.sourceNodeId) || looksLikeOldCopy(node, userId) !== null;
+}
+
+// Ties old copies to their original and brings every copy's name up to
+// date with BetterEveryDay's. Run when My Nodes or Knowledge Nodes opens.
+export function refreshGuideCopies(userId: string | null): boolean {
+    let changed = false;
+    const tied = loadNodes().map((node) => {
+        const guideId = looksLikeOldCopy(node, userId);
+        if (!guideId) return node;
+        changed = true;
+        return { ...node, sourceNodeId: guideId, updatedAt: new Date().toISOString() };
+    });
+    if (changed) saveNodes(tied);
+    for (const node of loadNodes()) {
+        if (node.userId !== userId || node.deletedAt || !node.sourceNodeId) continue;
+        const original = SHOWCASE.nodes.find((item) => item.id === node.sourceNodeId);
+        if (original && original.title !== node.title && renameNode(node.id, original.title, userId) === null) changed = true;
+    }
+    return changed;
+}
+
+// Your copy of a guide node, if it's in My Nodes.
+export function myGuideCopy(title: string, userId: string | null): KnowledgeNode | null {
+    const guideId = guideIdOf(title);
+    const copy = guideId ? ownCopyOf(guideId, userId) : null;
+    if (copy) return copy.deletedAt ? null : copy;
+    return myGuideNode(title, userId);
+}
+
+export function removeGuideNode(title: string, userId: string | null): void {
+    const copy = myGuideCopy(title, userId);
+    if (copy) deleteKnowledgeNode(copy.id, userId);
+}
+
 // Makes the guide node yours (and its parent, so the tree comes along).
 export function adoptGuideNode(title: string, userId: string | null): KnowledgeNode {
     const guide = GUIDE_NODES.find((node) => node.title === title);
-    const mine = findOrCreateNode(title, userId);
+    const guideId = guideIdOf(title);
+    const earlier = guideId ? ownCopyOf(guideId, userId) : null;
+    if (earlier?.deletedAt) restoreKnowledgeNode(earlier.id, userId);
+    const mine = earlier ? (loadNodes().find((node) => node.id === earlier.id) ?? earlier) : findOrCreateNode(title, userId);
+    if (guideId && mine.userId === userId && !mine.sourceNodeId) {
+        saveNodes(loadNodes().map((node) => node.id === mine.id ? { ...node, sourceNodeId: guideId, updatedAt: new Date().toISOString() } : node));
+    }
     if (guide?.parentTitle && mine.userId === userId) {
         const parent = myGuideNode(guide.parentTitle, userId) ?? adoptGuideNode(guide.parentTitle, userId);
         const linked = loadLinks().some((link) => link.kind === "child-of" && link.fromNodeId === mine.id && link.toNodeId === parent.id);

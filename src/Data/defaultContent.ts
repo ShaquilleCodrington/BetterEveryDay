@@ -1125,7 +1125,7 @@ function createStartHereExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Type two square brackets and a name, like [[Piano]], and the page joins that topic. My Nodes starts with BetterEveryDay's own nodes: one for every part of the app, linked the way they work together. Open My Nodes and switch to the graph to see them, then add your own."
+                    "Type two square brackets and a name, like [[Piano]], and the page joins that topic. The nodes you make are in My Nodes. BetterEveryDay's own nodes, one for every part of the app, are in Community > Knowledge Nodes. Switch either one to the graph to see how they connect."
                 ),
             (id, page) =>
                 createDefaultHeadingBlock(id, page, "Journeys are for long goals"),

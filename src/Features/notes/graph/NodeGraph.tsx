@@ -30,6 +30,9 @@ import ForceGraph2D, {
 import { ColorDot } from "../editor/NodeMark";
 import { useTheme } from "../../../Data/workspaceMode";
 import { SHOWCASE, showcasePagePath, showcaseSlug } from "../../community/showcase";
+import { isAddedNode } from "../../community/guideNodes";
+import { loadNodes } from "../storage/knowledgeStorage";
+import { MORE_PREFIX, passesFilters, stepDownView, type NodeFilters } from "./nodeFilters";
 import { hueColor, loadGenerationHues } from "../utils/nodeColors";
 import {
     buildNodeGraph,
@@ -40,6 +43,22 @@ import {
     type GraphNodeData,
 } from "./graphData";
 import { calmForce, gravityForce, PHYSICS, spacingForce } from "./graphPhysics";
+
+// 2026-12-22 (Shaq): My Nodes filters: created by you / by others, and
+// single nodes you hid.
+function filtered(data: ReturnType<typeof buildNodeGraph>, filters: NodeFilters | null, userId: string | null) {
+    if (!filters) return data;
+    const stored = new Map(loadNodes().map(node => [node.id, node] as const));
+    const keep = new Set(data.nodes.filter(node => {
+        const record = stored.get(node.id);
+        const byYou = node.own && !(record && isAddedNode(record, userId));
+        return passesFilters(filters, byYou, node.id);
+    }).map(node => node.id));
+    return {
+        nodes: data.nodes.filter(node => keep.has(node.id)),
+        links: data.links.filter(line => keep.has(line.source) && keep.has(line.target)),
+    };
+}
 
 // A line's end is an id until the layout swaps in the node itself.
 const endId = (end: unknown): string =>
@@ -118,7 +137,9 @@ function Legend() {
 }
 
 // version changes whenever the stored nodes may have changed.
-export default function NodeGraph({ userId, version, community = false, showcase = false }: {
+export default function NodeGraph({ userId, version, community = false, showcase = false, filters = null }: {
+    // 2026-12-22 (Shaq): My Nodes filters and the step-down view (nodeFilters.ts).
+    filters?: NodeFilters | null;
     userId: string | null;
     version: number;
     // 2026-11-30: true = the public Community graph.
@@ -142,16 +163,36 @@ export default function NodeGraph({ userId, version, community = false, showcase
         () => JSON.stringify(
             showcase
                 ? buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? ""))
-                : community ? buildCommunityGraph(userId)
-                    // 2026-12-22 (Shaq): BetterEveryDay's nodes are in My Nodes too.
-                    : withOfficialNodes(buildNodeGraph(userId),
-                        buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? "")))),
-        [userId, version, community, showcase]);
+                // 2026-12-22 (Shaq): BetterEveryDay's own nodes show with
+                // everything shared in Knowledge Nodes; My Nodes is only yours.
+                : community ? withOfficialNodes(buildCommunityGraph(userId),
+                        buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? "")))
+                    : filtered(buildNodeGraph(userId), filters, userId)),
+        [userId, version, community, showcase, filters]);
+
+    // 2026-12-22 (Shaq): where you've stepped down to, and which "+ more"
+    // you opened. Only in My Nodes.
+    const stepping = Boolean(filters) && !community && !showcase;
+    const [focusId, setFocusId] = useState<string | null>(null);
+    const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+    const view = useMemo(() => {
+        const full = JSON.parse(dataText) as ReturnType<typeof buildNodeGraph>;
+        if (!stepping || !filters) return { ...full, path: [] as GraphNodeData[] };
+        return stepDownView(full, focusId, filters.generations, filters.children, expanded);
+    }, [dataText, stepping, filters, focusId, expanded]);
+    const viewText = JSON.stringify({ nodes: view.nodes, links: view.links });
+    // A new place in the tree is fitted to the screen again.
+    function stepTo(id: string | null) {
+        setFocusId(id);
+        touched.current = false;
+        fitted.current = false;
+        window.setTimeout(() => { if (!touched.current) fit(); }, 700);
+    }
 
     // Nodes keep their places when the data changes.
     const drawn = useRef(new Map<string, DrawnNode>());
     const data = useMemo(() => {
-        const next = JSON.parse(dataText) as ReturnType<typeof buildNodeGraph>;
+        const next = JSON.parse(viewText) as ReturnType<typeof buildNodeGraph>;
         const nodes: DrawnNode[] = next.nodes.map(node =>
             Object.assign(drawn.current.get(node.id) ?? {}, node));
 
@@ -160,7 +201,7 @@ export default function NodeGraph({ userId, version, community = false, showcase
         // as a line; the trees and related lines say how things connect.
         const links = (next.links as DrawnLine[]).filter(line => !(showcase && line.kind === "backlink"));
         return { nodes, links };
-    }, [dataText, showcase]);
+    }, [viewText, showcase]);
 
     // 2026-12-16: how deep each node is, and how many related lines it has.
     const [theme] = useTheme();
@@ -221,6 +262,18 @@ export default function NodeGraph({ userId, version, community = false, showcase
         graph.d3Force("calm", calmForce(PHYSICS.maxSpeed) as never);
         graph.d3ReheatSimulation();
     }, [ready, data, lineLook]);
+
+    const keepInView = useCallback((node: DrawnNode) => {
+        const graph = graphRef.current;
+        if (!graph || size.width === 0) return;
+        const edge = radius(node) + 4;
+        const topLeft = graph.screen2GraphCoords(edge, edge);
+        const bottomRight = graph.screen2GraphCoords(size.width - edge, size.height - edge);
+        const clamp = (value: number | undefined, low: number, high: number) =>
+            Math.min(Math.max(value ?? 0, low), high);
+        node.fx = node.x = clamp(node.fx ?? node.x, topLeft.x, bottomRight.x);
+        node.fy = node.y = clamp(node.fy ?? node.y, topLeft.y, bottomRight.y);
+    }, [size.width, size.height]);
 
     const fit = useCallback(() => {
         graphRef.current?.zoomToFit(400, 60);
@@ -309,12 +362,33 @@ export default function NodeGraph({ userId, version, community = false, showcase
                     justifyContent: "space-between", gap: "12px", marginTop: "8px",
                 }}>
                     <span style={{ opacity: 0.65, fontSize: "13px" }}>
-                        Click a node to open its page. Drag to move or pan, and scroll to zoom.
+                        {stepping
+                            ? "Click a node to step down to it, and click it again to open its page. \"+ more\" shows the rest. Drag to move or pan, and scroll to zoom."
+                            : "Click a node to open its page. Drag to move or pan, and scroll to zoom."}
                     </span>
                     {data.nodes.length > 0 && (
                         <button type="button" onClick={fit}>Fit to screen</button>
                     )}
                 </div>
+                {/* 2026-12-22 (Shaq): where you are, and the way back up. */}
+                {stepping && (
+                    <nav className="node-path" aria-label="Where you are in your nodes">
+                        <button type="button" className={focusId ? undefined : "btn-primary"} onClick={() => stepTo(null)}>Top</button>
+                        {view.path.map((node) => (
+                            <span key={node.id} className="node-path__step">
+                                <span aria-hidden="true">›</span>
+                                <button type="button" className={node.id === focusId ? "btn-primary" : undefined}
+                                    onClick={() => (node.id === focusId ? navigate(node.path) : stepTo(node.id))}
+                                    title={node.id === focusId ? "Open its page" : "Step back to here"}>
+                                    {node.title}
+                                </button>
+                            </span>
+                        ))}
+                        {focusId && view.path.length > 1 && (
+                            <button type="button" onClick={() => stepTo(view.path[view.path.length - 2].id)}>Up one level</button>
+                        )}
+                    </nav>
+                )}
             </div>
 
             <div
@@ -326,6 +400,8 @@ export default function NodeGraph({ userId, version, community = false, showcase
                 style={{
                     // 2026-12-16: taller, so a fitted graph is big enough to read.
                     flex: 1, minHeight: "max(420px, 62vh)", overflow: "hidden", padding: 0,
+                    // 2026-12-22: a drag never selects page text or scrolls the page.
+                    userSelect: "none", touchAction: "none", overscrollBehavior: "contain",
                 }}
             >
                 {data.nodes.length === 0 && (
@@ -366,10 +442,23 @@ export default function NodeGraph({ userId, version, community = false, showcase
                         // the first fit is close to the final one.
                         warmupTicks={140}
                         // 2026-12-16: a node you drag stays where you put it.
-                        onNodeDragEnd={node => { node.fx = node.x; node.fy = node.y; }}
+                        // 2026-12-22 (Shaq): dragging could carry a node off the
+                        // edge, where it stayed stuck out of sight; it now stops
+                        // at the edge of the graph's space.
+                        onNodeDrag={keepInView}
+                        onNodeDragEnd={node => { keepInView(node); node.fx = node.x; node.fy = node.y; }}
                         cooldownTime={8000}
                         onEngineStop={fitWhenSettled}
-                        onNodeClick={node => navigate(node.path)}
+                        onNodeClick={node => {
+                            // 2026-12-22 (Shaq): click to step down to a node;
+                            // click the one you're on to open its page.
+                            if (!stepping) { navigate(node.path); return; }
+                            if (node.id.startsWith(MORE_PREFIX)) {
+                                const parentId = node.id.slice(MORE_PREFIX.length);
+                                setExpanded(open => new Set([...open, parentId]));
+                            } else if (node.id !== focusId) stepTo(node.id);
+                            else navigate(node.path);
+                        }}
                     />
                 )}
             </div>
