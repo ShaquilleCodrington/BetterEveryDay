@@ -12,14 +12,15 @@ import { NotebookTabs, PanelLeft } from "lucide-react";
 import { useConfirmDelete } from "../../../Components/ConfirmDialog";
 import { deletePageMessage } from "../../../Components/DeletePageButton";
 import Tooltip from "../../../Components/Tooltip";
-import SortControl from "../../../Components/SortControl";
+import SortControl, { BROWSER_SORT_DEFAULT, browserSortFields } from "../../../Components/SortControl";
 import type { SortDirection } from "../../../Components/SortControl";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 // 2026-11-10: shared notebook browser state (rename / add-existing / page lookup)
 import {
     useNotebookBrowserState,
     getNotebookPages,
 } from "./useNotebookBrowserState";
+import { lastPageIn, readOpenedTimes, stampOpened } from "./recentPages";
 
 interface NotebookBrowserProps
 {
@@ -55,19 +56,14 @@ interface NotebookBrowserProps
 
 
 // 2026-12-16 (Shaq): when each notebook was last opened, on this device.
-const NOTEBOOK_OPENED_KEY = "bettereveryday:notebookOpened";
-function useNotebookOpenedTimes(selectedId: string | null | undefined): Record<string, string> {
-    const [times, setTimes] = useState<Record<string, string>>(() => {
-        try { return JSON.parse(localStorage.getItem(NOTEBOOK_OPENED_KEY) || "{}"); } catch { return {}; }
-    });
+// 2026-12-22: opening any page stamps its notebook too (recentPages.ts),
+// so this is read fresh whenever the open notebook or page changes.
+function useNotebookOpenedTimes(selectedId: string | null | undefined, pageId: string | null | undefined): Record<string, string> {
+    const [times, setTimes] = useState<Record<string, string>>(readOpenedTimes);
     useEffect(() => {
-        if (!selectedId) return;
-        setTimes((old) => {
-            const next = { ...old, [selectedId]: new Date().toISOString() };
-            localStorage.setItem(NOTEBOOK_OPENED_KEY, JSON.stringify(next));
-            return next;
-        });
-    }, [selectedId]);
+        if (selectedId) stampOpened(selectedId);
+        setTimes(readOpenedTimes());
+    }, [selectedId, pageId]);
     return times;
 }
 
@@ -150,25 +146,42 @@ const { requestDelete, confirmDialog } = useConfirmDelete();
 // 2026-12-09 (Shaq): notebooks get the same Sort as journeys.
 // 2026-12-16 (Shaq): by default the notebooks you opened last come first,
 // so what you use most stays at the top. Sort still changes it.
-const [sortField, setSortField] = useState("opened");
-const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-const sortFieldOptions = [
-    { value: "opened", label: "Last Opened" },
-    { value: "title", label: "Title" },
-    { value: "created", label: "Created" },
-    { value: "updated", label: "Recent Activity" },
-];
-const openedAt = useNotebookOpenedTimes(selectedNotebookId);
+// 2026-12-22 (Shaq): the same sort choices as Journeys (SortControl.tsx).
+const [sortField, setSortField] = useState(BROWSER_SORT_DEFAULT.field);
+const [sortDirection, setSortDirection] = useState<SortDirection>(BROWSER_SORT_DEFAULT.direction);
+const sortFieldOptions = browserSortFields("Page Count");
+const openedAt = useNotebookOpenedTimes(selectedNotebookId, selectedPageId);
 const sortedNotebooks = [...notebooks].sort((a, b) => {
     const order = sortField === "title"
         ? (a.title || "").localeCompare(b.title || "")
-        : sortField === "updated"
+        : sortField === "activity"
             ? (a.updatedAt || "").localeCompare(b.updatedAt || "")
+            : sortField === "count"
+                ? a.pageIds.length - b.pageIds.length
             : sortField === "opened"
                 ? (openedAt[a.id] || a.updatedAt || "").localeCompare(openedAt[b.id] || b.updatedAt || "")
                 : (a.createdAt || "").localeCompare(b.createdAt || "");
     return sortDirection === "asc" ? order : -order;
 });
+
+// 2026-12-22 (Shaq): "Recently opened" at the top of the browser: the
+// notebooks you opened last, wherever they're filed, newest first. The one
+// you're in is open with the page you're on marked, so you can carry on.
+const RECENT_COUNT = 5;
+const recentNotebooks = [...notebooks]
+    .filter((n) => openedAt[n.id])
+    .sort((a, b) => (openedAt[b.id] || "").localeCompare(openedAt[a.id] || ""))
+    .slice(0, RECENT_COUNT);
+const recentIds = new Set(recentNotebooks.map((n) => n.id));
+const showRecent = recentNotebooks.length > 0 && notebooks.length > 1;
+
+// Opening the browser shows the page you're on.
+const bodyRef = useRef<HTMLDivElement | null>(null);
+useEffect(() => {
+    if (collapsed) return;
+    const current = bodyRef.current?.querySelector(".browser-page--current");
+    if (current) current.scrollIntoView({ block: "nearest" });
+}, [collapsed, selectedPageId]);
 
 const looseNotebooks = sortedNotebooks.filter(
                     (notebook) => !notebook.folderId
@@ -179,9 +192,12 @@ const looseNotebooks = sortedNotebooks.filter(
             Handles notebook rename.
             Handles notebook deletion.
             Shows pages when selected.*/}
-    function renderNotebookRow(notebook: Notebook)
+    // 2026-12-22: showPages false = only the row (it's open in "Recently
+    // opened" above, so it isn't listed open twice).
+    function renderNotebookRow(notebook: Notebook, showPages = true)
     {
         const isSelected = selectedNotebookId === notebook.id;
+        const lastPage = !isSelected && showPages ? pages.find((p) => p.id === lastPageIn(notebook.id) && p.notebookId === notebook.id) : undefined;
 
         // 2026-11-10: page lookup via shared getNotebookPages
         const notebookPages = getNotebookPages(pages, notebook.id);
@@ -240,7 +256,11 @@ const looseNotebooks = sortedNotebooks.filter(
                                 }}
                             />
                         ) : (
-                            notebook.title
+                            <>
+                                {notebook.title}
+                                {/* 2026-12-22 (Shaq): where you left off in it. */}
+                                {lastPage && <span className="browser-row__last">{lastPage.title || "Untitled page"}</span>}
+                            </>
                         )}
                     </button>
 
@@ -286,7 +306,7 @@ const looseNotebooks = sortedNotebooks.filter(
                 </div>
 
                 {/* ================= Pages ================= */}
-                {isSelected && (
+                {isSelected && showPages && (
                     <>
                         {notebookPages.length > 0 && (
                             <div
@@ -314,6 +334,8 @@ const looseNotebooks = sortedNotebooks.filter(
                                             }}
                                         >
                                             <button
+                                                className={`browser-page${isPageSelected ? " browser-page--current" : ""}`}
+                                                aria-current={isPageSelected ? "page" : undefined}
                                                 onClick={() =>
                                                     onSelectedPage(page.id)
                                                 }
@@ -428,7 +450,7 @@ const looseNotebooks = sortedNotebooks.filter(
             </div>
 
             {!collapsed && (
-            <div className="browser-panel-body">
+            <div className="browser-panel-body" ref={bodyRef}>
             
             <div className="browser-actions">
                 
@@ -473,6 +495,15 @@ const looseNotebooks = sortedNotebooks.filter(
                     }}
                 >
                     No notebooks yet. Create your first notebook.
+                </div>
+            )}
+
+            {/* ================= Recently opened (2026-12-22) ================= */}
+            {showRecent && (
+                <div className="browser-recent">
+                    <div className="browser-section-label">Recently opened</div>
+                    {recentNotebooks.map((notebook) => renderNotebookRow(notebook))}
+                    <div className="browser-section-label">All notebooks</div>
                 </div>
             )}
 
@@ -680,7 +711,7 @@ const looseNotebooks = sortedNotebooks.filter(
                                 )}
 
                                 {notebooksInFolder.map((notebook) =>
-                                    renderNotebookRow(notebook)
+                                    renderNotebookRow(notebook, !(showRecent && recentIds.has(notebook.id)))
                                 )}
                             </div>
                         )}
@@ -691,7 +722,7 @@ const looseNotebooks = sortedNotebooks.filter(
             {/* ================= Loose Notebooks ================= */}
             {/* Always shown at root, same as before. */}
 
-            {looseNotebooks.map((notebook) => renderNotebookRow(notebook))}
+            {looseNotebooks.map((notebook) => renderNotebookRow(notebook, !(showRecent && recentIds.has(notebook.id))))}
         
         </div>
             )}

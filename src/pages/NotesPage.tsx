@@ -24,6 +24,8 @@ import { useStoredSize } from "../Data/useStoredSize";
 import CollapsibleDivider from "../Components/CollapsibleDivider";
 import { useStoredFlag } from "../Data/useStoredFlag";
 import { useResearchMobile } from "../Features/research/researchStorage";
+// 2026-12-22 (Shaq): clicking anywhere else closes the task list.
+import { useClickAway } from "../Components/useClickAway";
 // 2026-11-30
 import { FileText } from "lucide-react";
 // 2026-12-04: the page area layout.
@@ -112,6 +114,10 @@ export default function NotesPage({
 } = useNotesPageFunctions({
     selectedPageId,
 });
+
+// 2026-12-22 (Shaq): the "+ Add Task" list closes on a click anywhere else.
+const taskPickerRef = useRef<HTMLDivElement>(null);
+useClickAway(taskPickerRef, showTaskPicker, () => setShowTaskPicker(false));
 
 // 2026-11-29: /notebook?pageId=... opens that page. location.key changes
 // on every visit, so the same link works again.
@@ -439,7 +445,7 @@ useEffect(() => {
                         )}
 
                         {/* TASK PICKER */}
-                        <div className="page-actions__picker">
+                        <div className="page-actions__picker" ref={taskPickerRef}>
                                 <Tooltip text="Drop an existing task into this page">
                                     <button
                                         onClick={() =>

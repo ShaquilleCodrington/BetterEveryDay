@@ -27,6 +27,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Bold, Italic, Underline } from "lucide-react";
+import { createPortal } from "react-dom";
 
 // 2026-12-03: React's keyboard event, named so it doesn't hide the
 // browser's KeyboardEvent used by the menu's Escape handler.
@@ -111,7 +112,9 @@ export default function FormatMenu({ x, y, blockType, format, onChange, onClose,
     // default removes that field again (withField).
     const currentFont = findFont(style.font);
 
-    return (
+    // 2026-12-22 (Shaq): drawn over the whole window, so text further down
+    // the page can never cover it.
+    return createPortal((
         <div
             ref={menu}
             className="format-menu"
@@ -186,7 +189,7 @@ export default function FormatMenu({ x, y, blockType, format, onChange, onClose,
                 {selection ? "Highlighted text" : "Whole block"} · Shift + right-click: browser menu
             </p>
         </div>
-    );
+    ), document.body);
 }
 
 /* ---------- 2026-12-03: formatted parts of a block's text ---------- */

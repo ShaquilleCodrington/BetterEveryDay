@@ -49,6 +49,7 @@ import { addJourney } from "../../journey/Storage/journeyStorage";
 import { useAuthConnector } from "../../../Services/firebase/connector";
 // 2026-12-03: the browser's page order, used to open a notebook's first page.
 import { getNotebookPages } from "../browser/useNotebookBrowserState";
+import { lastPageIn, rememberPage } from "../browser/recentPages";
 import {
     loadCurrentSnapshot,
     saveCurrentSnapshot,
@@ -149,6 +150,12 @@ export function useNotesPageFunctions({
             (page) =>
                 page.id === selectedPageId
         );
+
+    // 2026-12-22 (Shaq): remember the page you're on in each notebook.
+    useEffect(() =>
+    {
+        if (selectedPage?.notebookId) rememberPage(selectedPage.notebookId, selectedPage.id);
+    }, [selectedPage?.id, selectedPage?.notebookId]);
 
 
         function reloadData()
@@ -493,6 +500,13 @@ export function useNotesPageFunctions({
         if (selectedPage?.notebookId === notebookId)
         {
             return selectedPage.id;
+        }
+
+        // 2026-12-22 (Shaq): back to the page you were last on in it.
+        const last = lastPageIn(notebookId);
+        if (last && pages.some((page) => page.id === last && page.notebookId === notebookId))
+        {
+            return last;
         }
 
         const firstPage = getNotebookPages(pages, notebookId)[0];

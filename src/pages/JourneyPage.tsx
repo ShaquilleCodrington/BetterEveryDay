@@ -40,6 +40,8 @@ import CollapsibleDivider from "../Components/CollapsibleDivider";
 import { useStoredFlag } from "../Data/useStoredFlag";
 import { useStoredSize } from "../Data/useStoredSize";
 import { useResearchMobile } from "../Features/research/researchStorage";
+// 2026-12-22 (Shaq): clicking anywhere else closes the task list.
+import { useClickAway } from "../Components/useClickAway";
 import
 {
     type JourneySession, 
@@ -174,6 +176,10 @@ export default function JourneyPage()
 } = useNotesPageFunctions({
     selectedPageId,
 });
+
+// 2026-12-22 (Shaq): the "+ Add Task" list closes on a click anywhere else.
+const taskPickerRef = useRef<HTMLDivElement>(null);
+useClickAway(taskPickerRef, showTaskPicker, () => setShowTaskPicker(false));
 
     // ======================================================
     // LOAD DATA
@@ -1096,7 +1102,7 @@ useEffect(() => {
 
                         {/* TASK PICKER */}
 
-                         <div className="page-actions__picker">
+                         <div className="page-actions__picker" ref={taskPickerRef}>
                                 <Tooltip text="Drop an existing task into this page">
                                     <button
                                         onClick={() =>

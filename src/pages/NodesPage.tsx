@@ -23,7 +23,9 @@ import {
 // 2026-11-30: the List / Graph header moved to its own component,
 // shared with Community.
 import ListGraphHeader from "../Components/ListGraphHeader";
-import { GUIDE_NODES, adoptGuideNode, myGuideNode } from "../Features/community/guideNodes";
+import SortControl, { type SortDirection } from "../Components/SortControl";
+import SearchBox, { matchesText } from "../Components/SearchBox";
+import { GUIDE_NODES, adoptGuideNode, guideNodeLooks, myGuideNode } from "../Features/community/guideNodes";
 
 import HueRing from "../Components/HueRing";
 import NodeTitlePopup from "../Components/NodeTitlePopup";
@@ -147,9 +149,31 @@ function GenerationColors({ onChanged }: { onChanged: () => void }) {
 
     /* ---------- The list ---------- */
 
+// 2026-12-22 (Shaq): My Nodes gets the same Sort button and search box as
+// the other lists. Sort orders the topics; inside a topic, nodes keep
+// their family order (parents above children).
+const NODE_SORT_KEY = "bettereveryday:nodesSort";
+const NODE_SORT_FIELDS = [
+    { value: "title", label: "Title" },
+    { value: "created", label: "Created" },
+    { value: "activity", label: "Recent Activity" },
+    { value: "count", label: "Node Count" },
+];
+
+function readNodeSort(): { field: string; direction: SortDirection } {
+    try {
+        const saved = JSON.parse(localStorage.getItem(NODE_SORT_KEY) || "null");
+        if (saved && NODE_SORT_FIELDS.some((f) => f.value === saved.field)) return saved;
+    } catch { /* fall through */ }
+    return { field: "title", direction: "asc" };
+}
+
 function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
     const navigate = useNavigate();
     const [creating, setCreating] = useState(false);
+    const [sort, setSort] = useState(readNodeSort);
+    const [search, setSearch] = useState("");
+    useEffect(() => { localStorage.setItem(NODE_SORT_KEY, JSON.stringify(sort)); }, [sort]);
     const graph = loadGraph(userId);
     const own = loadNodes().filter(node => node.userId === userId);
     const deleted = own.filter(node => node.deletedAt);
@@ -160,15 +184,23 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
         items: { node: KnowledgeNode; generation: number }[];
     }>();
 
-    for (const node of own.filter(item => !item.deletedAt)) {
+    for (const node of own.filter(item => !item.deletedAt && matchesText(search, item.title, ...(item.aliases ?? [])))) {
         const { topic, generation } = nodeLook(graph, node);
         const group = topics.get(topic.id) ?? { topic, items: [] };
         group.items.push({ node, generation });
         topics.set(topic.id, group);
     }
 
-    const groups = [...topics.values()]
-        .sort((a, b) => a.topic.title.localeCompare(b.topic.title));
+    const newest = (items: { node: KnowledgeNode }[], key: "createdAt" | "updatedAt") =>
+        items.reduce((max, { node }) => (node[key] > max ? node[key] : max), "");
+    const groups = [...topics.values()].sort((a, b) => {
+        let result = 0;
+        if (sort.field === "created") result = newest(a.items, "createdAt").localeCompare(newest(b.items, "createdAt"));
+        else if (sort.field === "activity") result = newest(a.items, "updatedAt").localeCompare(newest(b.items, "updatedAt"));
+        else if (sort.field === "count") result = a.items.length - b.items.length;
+        if (result === 0) result = a.topic.title.localeCompare(b.topic.title);
+        return sort.direction === "desc" ? -result : result;
+    });
 
     function create(title: string): string | null {
         const name = title.trim();
@@ -193,9 +225,17 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
                 finish. New nodes are private.
             </p>
 
-            <button type="button" onClick={() => setCreating(true)}>
-                + Create New Node
-            </button>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button type="button" onClick={() => setCreating(true)}>
+                    + Create New Node
+                </button>
+                <SortControl
+                    fields={NODE_SORT_FIELDS}
+                    currentField={sort.field}
+                    currentDirection={sort.direction}
+                    onChange={(field, direction) => setSort({ field, direction })}
+                />
+            </div>
 
             {creating && (
                 <NodeTitlePopup
@@ -207,7 +247,18 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
 
             <hr style={hr} />
 
-            {groups.length === 0 && (
+            {/* 2026-12-22 (Shaq): BetterEveryDay's nodes come first, so they're easy to find. */}
+            <GuideNodes userId={userId} onChanged={onChanged} />
+
+            <hr style={hr} />
+
+            <SearchBox value={search} onChange={setSearch} placeholder="Search your nodes" label="Search your nodes" />
+
+            {groups.length === 0 && search.trim() !== "" && (
+                <p style={muted}>No node matches that search.</p>
+            )}
+
+            {groups.length === 0 && search.trim() === "" && (
                 <p style={muted}>
                     No nodes yet. Create one here, or type [[Name]] on a notebook
                     or journey page.
@@ -263,9 +314,6 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
             ))}
 
             <hr style={hr} />
-            <GuideNodes userId={userId} onChanged={onChanged} />
-
-            <hr style={hr} />
             <GenerationColors onChanged={onChanged} />
 
             {deleted.length > 0 && (
@@ -291,6 +339,8 @@ function NodeList({ userId, onChanged }: NodesPageProps & { onChanged: () => voi
 // own pages and build on.
 function GuideNodes({ userId, onChanged }: NodesPageProps & { onChanged: () => void }) {
     const [, setVersion] = useState(0);
+    // The same colours the graph gives them (generation colours).
+    const guideLooks = new Map(guideNodeLooks().map(look => [look.title, look] as const));
     function adopt(title: string) {
         adoptGuideNode(title, userId);
         setVersion(v => v + 1);
@@ -299,16 +349,22 @@ function GuideNodes({ userId, onChanged }: NodesPageProps & { onChanged: () => v
     }
     return (
         <section>
-            <h3 style={{ marginBottom: "4px" }}>BetterEveryDay nodes</h3>
+            <h3 style={{ marginBottom: "4px" }}>
+                <ColorDot color={guideLooks.get(GUIDE_NODES[0]?.title ?? "")?.color ?? "var(--accent)"} />
+                BetterEveryDay nodes
+                <span style={muted}> · shared by BetterEveryDay, kept up to date for everyone</span>
+            </h3>
             <p style={muted}>
-                Ready-made nodes from the BetterEveryDay guide. Add one to make it
-                your own: put it on your pages, link it, rename it. The guide in
-                Help stays as it is.
+                What each part of the app does and how they connect. Open one to read it.
+                They're in your graph too. Add one to make it your own: put it on your
+                pages and build on it. A node of yours with the same name joins up with it.
             </p>
             {GUIDE_NODES.map(guide => {
                 const mine = myGuideNode(guide.title, userId);
+                const look = guideLooks.get(guide.title);
                 return (
                     <div key={guide.slug} style={{ padding: "5px 0", paddingLeft: `${Math.min(guide.depth, 4) * 20}px` }}>
+                        {look && <ColorDot color={look.color} ring={look.ringColor} />}
                         <Link to={guide.path} style={linkStyle}>{guide.title}</Link>
                         <span style={muted}> · {guide.blurb}</span>{" "}
                         {mine ? (
@@ -810,7 +866,8 @@ export default function NodesPage({ userId, details = false }: NodesPageProps & 
                         alignSelf: "flex-start",
                         // 2026-11-29: the graph gets the full height.
                         ...(graph
-                            ? { display: "flex", flexDirection: "column" as const, height: "100%", minHeight: "520px" }
+                            // 2026-12-22: grows with the graph instead of letting it hang out the bottom.
+                            ? { display: "flex", flexDirection: "column" as const, minHeight: "max(520px, 100%)" }
                             : null),
                     }}
                 >

@@ -1,10 +1,11 @@
 import type { Journey } from "../types";
 import type { NotebookFolder, Notebook, Page } from "../../notes/types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Road, PanelLeft } from "lucide-react"; 
 import { deletePageMessage } from "../../../Components/DeletePageButton";
 import { useConfirmDelete } from "../../../Components/ConfirmDialog";
-import SortControl from "../../../Components/SortControl";
+import SortControl, { BROWSER_SORT_DEFAULT, browserSortFields } from "../../../Components/SortControl";
+import { readOpenedTimes, stampOpened } from "../../notes/browser/recentPages";
 import type { SortDirection } from "../../../Components/SortControl";
 import Tooltip from "../../../Components/Tooltip";
 // 2026-11-10: reuse Notebook browser behavior instead of duplicating it
@@ -127,6 +128,12 @@ export default function JourneyBrowser(
                 journey.journeyId === selectedJourneyId
         )?.notebookId ?? null;
 
+    // 2026-12-22 (Shaq): opening a journey counts for "Last Opened".
+    useEffect(() =>
+    {
+        if (selectedNotebookId) stampOpened(selectedNotebookId);
+    }, [selectedNotebookId]);
+
     const
     {
         editingFolderId,
@@ -174,36 +181,15 @@ export default function JourneyBrowser(
         useConfirmDelete();
 
 
+    // 2026-12-22 (Shaq): the same sort choices as Notebooks, and "Last
+    // Opened" first by default there too (SortControl.tsx).
     const [sortField, setSortField] =
-        useState("created");
+        useState(BROWSER_SORT_DEFAULT.field);
 
     const [sortDirection, setSortDirection] =
-        useState<SortDirection>("desc");
+        useState<SortDirection>(BROWSER_SORT_DEFAULT.direction);
 
-
-
-    const sortFieldOptions =
-    [
-        {
-            value:"title",
-            label:"Title"
-        },
-
-        {
-            value:"created",
-            label:"Created"
-        },
-
-        {
-            value:"activity",
-            label:"Recent Activity"
-        },
-
-        {
-            value:"count",
-            label:"Session Count"
-        },
-    ];
+    const sortFieldOptions = browserSortFields("Session Count");
 
     // 2026-11-10: single lookup replacing 4 repeated notebooks.find(...) calls
     // A Journey is backed by exactly one Notebook.
@@ -228,6 +214,19 @@ const looseJourneys =
     {
         switch(sortField)
         {
+            case "opened":
+            {
+                // When each journey (its notebook) was last opened.
+                const opened = readOpenedTimes();
+                const at = (journey: Journey) =>
+                    opened[journey.notebookId] || "";
+                return [...journeys].sort((a, b) =>
+                {
+                    const order = at(a).localeCompare(at(b));
+                    return sortDirection === "asc" ? order : -order;
+                });
+            }
+
             case "title":
                 return sortJourneysByTitle(
                     journeys,
@@ -259,17 +258,30 @@ const looseJourneys =
     const sortedJourneys =
         getSortedJourneys();
 
+    // 2026-12-22 (Shaq): the journeys you opened last, newest first.
+    const openedTimes = readOpenedTimes();
+    const recentJourneys = [...journeys]
+        .filter((journey) => openedTimes[journey.notebookId])
+        .sort((a, b) => (openedTimes[b.notebookId] || "").localeCompare(openedTimes[a.notebookId] || ""))
+        .slice(0, 5);
+    const recentIds = new Set(recentJourneys.map((journey) => journey.journeyId));
+    const showRecent = recentJourneys.length > 0 && journeys.length > 1;
+
 
     // 2026-11-10: startEditingFolder/commitFolderRename, startEditingJourney/
     // commitJourneyRename, startEditingPage/commitPageRename, handleAddExistingJourney
     // and handleRenameButtonClick removed — provided by useNotebookBrowserState.
 
+    // 2026-12-22 (Shaq): showSessions false = only the row (it's open in
+    // "Recently opened" above), same as the notebook browser.
     function renderJourneyRow(
-        journey: Journey
+        journey: Journey,
+        showSessions: boolean | number = true
     )
     {
         const isSelected =
             selectedJourneyId === journey.journeyId;
+        const showList = showSessions !== false;
 
 
         // 2026-11-10: notebookOf(journey)
@@ -428,7 +440,7 @@ const looseJourneys =
 
 
                 {
-                    isSelected &&
+                    isSelected && showList &&
                     <>
 
                         <div
@@ -475,6 +487,9 @@ const looseJourneys =
                                             >
 
                                                 <button
+                                                    // 2026-12-22 (Shaq): the session you're on is marked, as in Notebooks.
+                                                    className={`browser-page${isSelectedPage ? " browser-page--current" : ""}`}
+                                                    aria-current={isSelectedPage ? "page" : undefined}
                                                     onClick={() =>
                                                         onSelectedPage(
                                                             page.id
@@ -652,6 +667,15 @@ const looseJourneys =
             </div>
 
 
+
+            {/* 2026-12-22 (Shaq): "Recently opened", as in Notebooks. */}
+            {showRecent && (
+                <div className="browser-recent">
+                    <div className="browser-section-label">Recently opened</div>
+                    {recentJourneys.map((journey) => renderJourneyRow(journey))}
+                    <div className="browser-section-label">All journeys</div>
+                </div>
+            )}
 
             {folders.map(
                 (folder) =>
@@ -862,8 +886,8 @@ const looseJourneys =
 
 
             {
-                folderJourneys.map(
-                    renderJourneyRow
+                folderJourneys.map((journey) =>
+                    renderJourneyRow(journey, !(showRecent && recentIds.has(journey.journeyId)))
                 )
             }
 
@@ -880,8 +904,8 @@ const looseJourneys =
 
 
 
-            {looseJourneys.map(
-                renderJourneyRow
+            {looseJourneys.map((journey) =>
+                renderJourneyRow(journey, !(showRecent && recentIds.has(journey.journeyId)))
             )}
 
 

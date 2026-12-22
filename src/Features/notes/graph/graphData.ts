@@ -52,6 +52,8 @@ export interface GraphNodeData {
     // How many lines touch it. Busier nodes are drawn larger.
     degree: number;
     path: string;
+    // 2026-12-22 (Shaq): one of BetterEveryDay's shared nodes.
+    official?: boolean;
 }
 
 export interface GraphLineData {
@@ -201,4 +203,39 @@ export function buildCommunityGraph(
     );
 
     return { nodes, links };
+}
+
+// 2026-12-22 (Shaq): My Nodes also shows BetterEveryDay's own nodes (the
+// guide's tree, shared with everyone and updated with the app). Where you
+// have a node with the same name, yours takes its place in the tree, so
+// it joins up with the rest; the others open their guide page.
+export function withOfficialNodes(
+    mine: { nodes: GraphNodeData[]; links: GraphLineData[] },
+    official: { nodes: GraphNodeData[]; links: GraphLineData[] },
+): { nodes: GraphNodeData[]; links: GraphLineData[] } {
+    const myByTitle = new Map(mine.nodes.filter(node => node.own).map(node => [node.title.toLowerCase(), node.id] as const));
+    const swap = new Map<string, string>();
+    for (const node of official.nodes) {
+        const twin = myByTitle.get(node.title.toLowerCase());
+        if (twin) swap.set(node.id, twin);
+    }
+    const idOf = (id: string) => swap.get(id) ?? id;
+    const nodes = [
+        ...mine.nodes,
+        ...official.nodes.filter(node => !swap.has(node.id)).map(node => ({ ...node, official: true })),
+    ];
+    const seen = new Set(mine.links.map(line => [line.source, line.target].sort().join(" ")));
+    const links = [...mine.links];
+    for (const line of official.links) {
+        if (line.kind === "backlink") continue;
+        const source = idOf(line.source), target = idOf(line.target);
+        const pair = [source, target].sort().join(" ");
+        if (source === target || seen.has(pair)) continue;
+        seen.add(pair);
+        links.push({ source, target, kind: line.kind });
+    }
+    // Lines changed, so recount how many each node has.
+    const degree = new Map<string, number>();
+    for (const id of links.flatMap(line => [line.source, line.target])) degree.set(id, (degree.get(id) ?? 0) + 1);
+    return { nodes: nodes.map(node => ({ ...node, degree: degree.get(node.id) ?? 0 })), links };
 }

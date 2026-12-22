@@ -98,7 +98,7 @@ export function isResearchHttpUrl(value: unknown): value is string {
 /* ------------------------------------------------------------------ */
 
 function defaultPreferences(): ResearchPreferences {
-  return { splitPercent: DEFAULT_SPLIT_PERCENT, rememberLastUrl: false, lastUrl: null };
+  return { splitPercent: DEFAULT_SPLIT_PERCENT, rememberLastUrl: false, lastUrl: null, paneSide: "right" };
 }
 
 function isValidSplit(value: unknown): value is number {
@@ -122,6 +122,7 @@ function readPreferences(): ResearchPreferences {
         : defaults.splitPercent,
       rememberLastUrl,
       lastUrl: rememberLastUrl && isResearchHttpUrl(stored.lastUrl) ? stored.lastUrl : null,
+      paneSide: stored.paneSide === "left" ? "left" : "right",
     };
   } catch {
     // Storage missing, blocked, or malformed JSON: fall back to defaults.
@@ -144,6 +145,8 @@ function writePreferences(prefs: ResearchPreferences): void {
 let state: ResearchState | null = null;
 let preferences: ResearchPreferences | null = null;
 const listeners = new Set<() => void>();
+// Matches the @container (max-width: 640px) rule in research-documents.css.
+const RESEARCH_COVER_WIDTH = 640;
 
 function getPreferences(): ResearchPreferences {
   if (!preferences) preferences = readPreferences();
@@ -173,6 +176,7 @@ export function initializeResearch(): ResearchState {
     focus: "app",
     url: remembered ?? RESEARCH_HOME_URL,
     splitPercent: preferences.splitPercent,
+    paneSide: preferences.paneSide,
   };
   return state;
 }
@@ -249,6 +253,25 @@ export function cycleResearchFocus(): void {
   const current = getResearchState();
   if (current.mode !== "split") return;
   setState({ ...current, focus: current.focus === "app" ? "research" : "app" });
+}
+
+/**
+ * 2026-12-22 (Shaq): the switch-sides button. On a phone it shows the other
+ * side (app <-> Research); on a bigger screen it moves Research to the
+ * other side of the split (and remembers it). Always there, any size.
+ */
+export function switchResearchSides(isMobile: boolean): void {
+  // A narrow window: Research covers the page, so switch like a phone.
+  const workspace = document.querySelector<HTMLElement>(".research-workspace");
+  const covered = workspace !== null && workspace.clientWidth <= RESEARCH_COVER_WIDTH;
+  if (isMobile || covered) {
+    cycleResearchFocus();
+    return;
+  }
+  const current = getResearchState();
+  const paneSide = current.paneSide === "right" ? "left" : "right";
+  setState({ ...current, paneSide });
+  savePreferences({ ...getPreferences(), paneSide });
 }
 
 /**

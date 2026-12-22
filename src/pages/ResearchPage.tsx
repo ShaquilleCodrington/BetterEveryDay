@@ -32,7 +32,8 @@ import {
   GraduationCap,
   Globe,
   Home,
-  Sigma,
+  // 2026-12-22: BetterEveryDay in the pane (Sigma went with WolframAlpha)
+  LayoutDashboard,
   // 2026-12-04: the Timer shortcut
   Timer,
 } from "lucide-react";
@@ -50,7 +51,7 @@ import {
 import type { ResearchShortcut, ResearchShortcutId } from "../Features/research/types";
 import {
   closeResearch,
-  cycleResearchFocus,
+  switchResearchSides,
   describeResolveError,
   goHomeResearch,
   navigateResearch,
@@ -90,24 +91,28 @@ const SHORTCUT_ICONS: Record<ResearchShortcutId, LucideIcon> = {
   // 2026-12-04: was github (code icon)
   timer: Timer,
   desmos: Calculator,
-  wolfram: Sigma,
+  // 2026-12-22 (Shaq): a second BetterEveryDay; WolframAlpha removed.
+  app: LayoutDashboard,
   khan: GraduationCap,
   // 2026-12-03
   archive: Archive,
 };
 
 /* ------------------------------------------------------------------ */
-/* Switch button (mobile only): moves the screen to the app side       */
+/* Switch button                                                       */
 /* ------------------------------------------------------------------ */
 
-function SwitchButton() {
+// 2026-12-22 (Shaq): always there, at any screen size. On a phone it shows
+// the app side; on a bigger screen it moves Research to the other side.
+function SwitchButton({ isMobile }: { isMobile: boolean }) {
+  const label = isMobile ? "Switch to BetterEveryDay" : "Switch sides";
   return (
     <button
       type="button"
       className="toolbar-icon-btn research-cycle-btn"
-      onClick={cycleResearchFocus}
-      title="Switch to BetterEveryDay"
-      aria-label="Switch to BetterEveryDay"
+      onClick={() => switchResearchSides(isMobile)}
+      title={label}
+      aria-label={label}
     >
       <ArrowLeftRight size={16} aria-hidden="true" />
     </button>
@@ -145,7 +150,7 @@ function ResearchHome({ isMobile, shortcutsHidden, onShowShortcuts }: {
   return (
     <div className="research-home" onPointerEnter={onShowShortcuts} onPointerDown={onShowShortcuts}>
       <div className="research-home__bar">
-        {isMobile && <SwitchButton />}
+        <SwitchButton isMobile={isMobile} />
         <form className="research-home__search" role="search" onSubmit={handleSubmit} data-invalid={error ? "true" : undefined}>
           <input
             className="research-home__input"
@@ -235,7 +240,7 @@ function ResearchToolbar({ url, isMobile }: { url: string; isMobile: boolean }) 
   return (
     <>
       <form className="research-toolbar" onSubmit={handleSubmit}>
-        {isMobile && <SwitchButton />}
+        <SwitchButton isMobile={isMobile} />
         <button
           type="button"
           className="toolbar-icon-btn"

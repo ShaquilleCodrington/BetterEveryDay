@@ -126,11 +126,15 @@ import { CLOSE_SIDEBAR_EVENT, reportPanel } from "./Components/panelState";
 import QuickFind from "./Components/QuickFind";
 // 2026-12-21 (Shaq): registers shared-notebook matching on every sync.
 import "./Features/business/sharedNotebookSync";
+// 2026-12-22 (Shaq): mood looks (the black Teams look follows the mood).
+import "./Data/moods";
 
 // Pages are loaded the first time they are opened (code splitting).
 const FocusPage = lazy(() => import("./pages/FocusPage"));
 const TaskListPage = lazy(() => import("./pages/TaskListPage"));
 const CongruencePage = lazy(() => import("./pages/CongruencePage"));
+// 2026-12-22 (Shaq): the Teams mood and moods you add.
+const MoodPage = lazy(() => import("./pages/MoodPage"));
 const PlanningPage = lazy(() => import("./pages/PlanningPage"));
 const RechargePage = lazy(() => import("./pages/RechargePage"));
 const SettingsPage = lazy(() => import("./pages/SettingsPage"));
@@ -328,6 +332,7 @@ function MainApplication({
         <Route path="/planning" element={<PlanningPage />} />
         <Route path="/recharge" element={<RechargePage />} />
         <Route path="/congruence" element={<CongruencePage />} />
+        <Route path="/congruence/:mood" element={<MoodPage />} />
         {/* 2026-12-08: invoices and the Business hub are Business features. */}
         <Route path="/invoice" element={<BusinessOnly><InvoicePage /></BusinessOnly>} />
         <Route path="/business/:section?/:itemId?" element={<BusinessOnly><BusinessPage /></BusinessOnly>} />
@@ -448,8 +453,10 @@ function MainLayout({
   // (Teams too), not only the pages that have a tab of their own.
   const onTabPage = !ownTabs && pagesForMode(workspaceMode).some((tab) => tab.path && layoutPath.startsWith(tab.path));
 
+  // 2026-12-22 (Shaq): the second BetterEveryDay inside Research starts
+  // with its sidebar closed, so its page has the room.
   const [sidebarState, setSidebarState] =
-    useState<SidebarState>("open");
+    useState<SidebarState>(() => (window.self !== window.top ? "closed" : "open"));
 
   // 2026-11-30: drag-to-resize for the open Sidebar (desktop only).
   // Until it is resized, the Sidebar keeps its existing 13% / 180px.

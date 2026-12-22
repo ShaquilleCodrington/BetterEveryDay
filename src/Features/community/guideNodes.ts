@@ -11,6 +11,7 @@
 import { SHOWCASE, SHOWCASE_LIST, showcasePagePath } from "./showcase";
 import { connectNodes, findNode, findOrCreateNode, loadLinks } from "../notes/storage/knowledgeStorage";
 import type { KnowledgeNode } from "../notes/types";
+import { nodeLook } from "../notes/utils/nodeColors";
 
 export interface GuideNode {
     slug: string;
@@ -40,6 +41,16 @@ export const GUIDE_NODES: GuideNode[] = (() => {
         path: showcasePagePath(page.slug),
     }));
 })();
+
+// 2026-12-22 (Shaq): each guide node's colours, worked out the same way
+// as everyone's nodes (generation colours), from the guide's own tree.
+export function guideNodeLooks(): { title: string; color: string; ringColor: string }[] {
+    const graph = { nodes: SHOWCASE.nodes, links: SHOWCASE.links };
+    return SHOWCASE.nodes.map((node) => {
+        const look = nodeLook(graph, node);
+        return { title: node.title, color: look.color, ringColor: look.ringColor };
+    });
+}
 
 // Your own node with this name, if you have one.
 export function myGuideNode(title: string, userId: string | null): KnowledgeNode | null {

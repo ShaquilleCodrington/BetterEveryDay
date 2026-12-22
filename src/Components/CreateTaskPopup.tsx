@@ -7,6 +7,7 @@ import type { Schedule } from "../Features/schedule/schedule";
 import { useAuthConnector } from "../Services/firebase/connector";
 import { TASK_STATUSES } from "../Data/tasks";
 import { DateField } from "./DateTimeFields";
+import { moodNames } from "../Data/moods";
 
 type CreateTaskPopupProps = {
   onClose: () => void;
@@ -15,13 +16,15 @@ type CreateTaskPopupProps = {
   initialDueDate?: string;
   // 2026-12-14 (Shaq): made from an hour of the calendar's hour view.
   initialSchedule?: Schedule;
+  // 2026-12-22: made from a mood's page.
+  initialMood?: string;
 };
 
-export default function CreateTaskPopup({ onClose, onCreate, initialDueDate, initialSchedule }: CreateTaskPopupProps)
+export default function CreateTaskPopup({ onClose, onCreate, initialDueDate, initialSchedule, initialMood }: CreateTaskPopupProps)
 { const  currentUser  = useAuthConnector();
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
-  const [mood, setMood] = useState("Focused");
+  const [mood, setMood] = useState(initialMood ?? "Focused");
   const [status, setStatus] = useState("Not Started");
   const [priority, setPriority] = useState("Medium");
   const [dueDate, setDueDate] = useState(initialDueDate ?? "");
@@ -76,9 +79,8 @@ export default function CreateTaskPopup({ onClose, onCreate, initialDueDate, ini
         <div className="form-field">
           <label>Mood</label>
           <select value={mood} onChange={(e) => setMood(e.target.value)}>
-            <option value="Focused">Focused</option>
-            <option value="Planning">Planning</option>
-            <option value="Recharge">Recharge</option>
+            {/* 2026-12-22 (Shaq): every mood, your own ones too. */}
+            {moodNames().map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
 

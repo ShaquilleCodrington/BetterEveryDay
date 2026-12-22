@@ -1133,3 +1133,15 @@ button.day-hours__item { cursor: pointer; width: auto; }
 @container (min-width: 560px) {
   .calendar-view { flex: 0 0 auto; }
 }
+
+/* 2026-12-22 (Shaq): Congruence moods: a Look for each, your own moods. */
+.congruence-hint { font-size: 11px; color: var(--text-faint); margin: -8px 0 16px; }
+.state-card__look { display: flex; align-items: center; gap: 8px; margin-bottom: var(--space-md); font-size: var(--font-size-sm); color: var(--text-muted); }
+.state-card__look select { flex: 1; min-width: 0; }
+.state-card__actions { margin-top: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.state-card__remove { width: auto; }
+.state-card--new { border-style: dashed; }
+.state-card--new input { width: 100%; margin-bottom: var(--space-sm); }
+.state-card__error { color: rgb(255, 140, 120) !important; }
+:root[data-theme="light"] .state-card__error { color: rgb(150, 40, 20) !important; }
+.mood-task__where { font-size: var(--font-size-xs); color: var(--text-muted); margin: var(--space-md) 0 -4px; letter-spacing: 0.04em; }

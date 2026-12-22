@@ -45,6 +45,8 @@ export default function BlockMenu({
     buttonClassName,
 }: BlockMenuProps) {
     const anchor = useRef<HTMLSpanElement>(null);
+    // 2026-12-22 (Shaq): the menu is drawn over the window (SlashMenu).
+    const menuRef = useRef<HTMLDivElement>(null);
     const [active, setActive] = useState(0);
     const [shownFor, setShownFor] = useState(query);
 
@@ -60,7 +62,8 @@ export default function BlockMenu({
         if (!open) return;
 
         function closeOutside(event: PointerEvent) {
-            if (!anchor.current?.contains(event.target as Node)) onOpenChange(false);
+            const target = event.target as Node;
+            if (!anchor.current?.contains(target) && !menuRef.current?.contains(target)) onOpenChange(false);
         }
 
         // Runs before the editor sees the key (capture), so Enter
@@ -115,6 +118,8 @@ export default function BlockMenu({
                     query={query}
                     active={active}
                     onSelect={onSelect}
+                    anchorRef={anchor}
+                    menuRef={menuRef}
                 />
             )}
         </span>

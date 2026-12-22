@@ -22,6 +22,7 @@ import { syncBusinessOnSignIn } from "../business/businessStorage";
 import { clockTime } from "../business/features";
 import { joinOpenGroup, linkKind, listOpenGroups, matchesSearch, readOpenGroup, safeUrl } from "../business/openGroups";
 import BrandIcon from "./BrandIcon";
+import SearchBox from "../../Components/SearchBox";
 import { AboutView } from "./AboutEditor";
 import type { OpenGroupCard } from "../business/openGroups";
 
@@ -84,13 +85,11 @@ function Directory() {
                 Groups anyone can join: people looking for work, learning a skill or building something together.
                 Hover a group to read its About page. Joining is instant, and you can leave any time.
             </p>
-            <input
-                className="open-search"
-                type="search"
+            <SearchBox
                 placeholder="Search groups by name, field or what they do"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                aria-label="Search open groups"
+                onChange={setSearch}
+                label="Search open groups"
             />
             {error && <p className="business-sync--error">{error}</p>}
             {groups === null && <p className="business-muted">Loading groups…</p>}

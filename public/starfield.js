@@ -131,17 +131,36 @@
     },
   };
 
+  // 2026-12-22 (Shaq): a black sky for the Teams mood (and any mood given
+  // the "Teams black" look).
+  MOOD_THEMES.Teams = {
+    bg:         [0, 0, 0],
+    stars:      ['#ffffff','#ffffff','#ffffff','#f0f0f0','#e0e0e0','#d0d0d0','#c0c0c0','#a8a8a8'],
+    mist:       [[40,40,40],[30,30,30],[50,50,50],[35,35,35],[45,45,45]],
+    twinkleMin: 0.2,
+    twinkleMax: 0.8,
+    alphaBoost: 0.8,
+  };
+
+  // 2026-12-22 (Shaq): each mood's look is picked on the Congruence page
+  // (src/Data/moods.ts writes "mood-visuals": mood name -> theme).
+  function themeFor(moodKey) {
+    let looks = {};
+    try { looks = JSON.parse(localStorage.getItem('mood-visuals') || '{}'); } catch (e) { looks = {}; }
+    return MOOD_THEMES[looks[moodKey]] || MOOD_THEMES[moodKey] || MOOD_THEMES.default;
+  }
+
   // ── Active theme state ───────────────────────────────────────────────────
   let activeMoodKey = localStorage.getItem('active-mood') || 'Focused';
-  let currentTheme  = MOOD_THEMES[activeMoodKey] || MOOD_THEMES.default;
+  let currentTheme  = themeFor(activeMoodKey);
   let targetTheme   = currentTheme;
   let themeT        = 1.0;
   const THEME_SPEED = 0.008;
 
   window.addEventListener('mood-change', () => {
     const newMoodKey = localStorage.getItem('active-mood') || 'Focused';
-    const newTheme   = MOOD_THEMES[newMoodKey] || MOOD_THEMES.default;
-    if (newMoodKey !== activeMoodKey) {
+    const newTheme   = themeFor(newMoodKey);
+    if (newMoodKey !== activeMoodKey || newTheme !== targetTheme) {
       activeMoodKey = newMoodKey;
       currentTheme  = targetTheme;
       targetTheme   = newTheme;

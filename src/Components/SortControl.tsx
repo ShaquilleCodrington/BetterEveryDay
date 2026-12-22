@@ -12,10 +12,26 @@
 // so they follow light and dark mode.
 // ======================================================
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useFloating } from "./useFloating";
 import { useSmoothScroll } from "../Data/useSmoothScroll";
 
 
 export type SortDirection = "asc" | "desc";
+
+// 2026-12-22 (Shaq): Notebooks and Journeys sort the same way, from this
+// one list. sizeLabel names what's counted ("Page Count", "Session Count").
+export function browserSortFields(sizeLabel: string): SortFieldOption[]
+{
+    return [
+        { value: "opened", label: "Last Opened" },
+        { value: "title", label: "Title" },
+        { value: "created", label: "Created" },
+        { value: "activity", label: "Recent Activity" },
+        { value: "count", label: sizeLabel },
+    ];
+}
+export const BROWSER_SORT_DEFAULT = { field: "opened", direction: "desc" as SortDirection };
 
 export interface SortFieldOption
 {
@@ -44,6 +60,11 @@ export default function SortControl(
     const [isOpen, setIsOpen] = useState(false);
     const smoothScroll = useSmoothScroll();
     const rootRef = useRef<HTMLDivElement>(null);
+    // 2026-12-22 (Shaq): the menu is drawn over everything and kept in
+    // view (it was hidden under the sidebar in the notebook browser).
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const menuRef = useRef<HTMLDivElement>(null);
+    const placed = useFloating(buttonRef, menuRef, isOpen);
 
     // Any click outside the control (or Escape) puts the menu away.
     useEffect(() =>
@@ -51,7 +72,8 @@ export default function SortControl(
         if (!isOpen) return;
         const onPointerDown = (event: PointerEvent) =>
         {
-            if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false);
+            const target = event.target as Node;
+            if (!rootRef.current?.contains(target) && !menuRef.current?.contains(target)) setIsOpen(false);
         };
         const onKeyDown = (event: KeyboardEvent) =>
         {
@@ -74,6 +96,7 @@ export default function SortControl(
     return (
         <div ref={rootRef} className="sort-control">
             <button
+                ref={buttonRef}
                 type="button"
                 className={`sort-control__button${isOpen ? " sort-control__button--open" : ""}`}
                 aria-expanded={isOpen}
@@ -82,10 +105,12 @@ export default function SortControl(
                 Sort
             </button>
 
+            {createPortal(
             <div
+                ref={menuRef}
                 aria-hidden={!isOpen}
                 className={`sort-control__menu${isOpen ? " sort-control__menu--open" : ""}`}
-                style={smoothScroll ? undefined : { transition: "none" }}
+                style={smoothScroll ? placed : { ...placed, transition: "none" }}
             >
                 <div className="sort-control__column">
                     {fields.map((field) => (
@@ -116,7 +141,8 @@ export default function SortControl(
                         </button>
                     ))}
                 </div>
-            </div>
+            </div>,
+            document.body)}
         </div>
     );
 }

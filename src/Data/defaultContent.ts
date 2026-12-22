@@ -70,25 +70,6 @@ import {
     setPlan,
 } from "../Features/journey/Plan/journeyPlan";
 import type { JourneyPlan } from "../Features/journey/Plan/journeyPlan";
-// 2026-12-10: starter nodes.
-import type {
-    KnowledgeLink,
-    KnowledgeMention,
-    KnowledgeNode,
-    KnowledgeNodePage,
-} from "../Features/notes/types";
-import {
-    bracketTitles,
-    loadLinks,
-    loadMentions,
-    loadNodePages,
-    loadNodes,
-    refreshNotebookNodes,
-    saveLinks,
-    saveMentions,
-    saveNodePages,
-    saveNodes,
-} from "../Features/notes/storage/knowledgeStorage";
 
 // ------------------------------------------------------
 // Values to confirm against the rest of the app.
@@ -633,7 +614,7 @@ function createPianoExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Play a short tune with your right hand by Sunday. Fifteen minutes a day is plenty. This page is on the [[Piano]] node, so every Piano page you write later shows up together in My Nodes."
+                    "Play a short tune with your right hand by Sunday. Fifteen minutes a day is plenty. Want every Piano page together? Give this page a Piano node and they all show up on it in My Nodes."
                 ),
             (id, page) =>
                 createDefaultHeadingBlock(id, page, "Today"),
@@ -738,7 +719,7 @@ function createFirstVideoExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Learn how to create and publish your first video using accessible, free tools.\n\nExplore content styles, research available software, and develop the skills necessary to produce your first piece of content.\n\nThis page is on the [[Content Creation]] node, together with the Learn Content Creation journey."
+                    "Learn how to create and publish your first video using accessible, free tools.\n\nExplore content styles, research available software, and develop the skills necessary to produce your first piece of content.\n\nGive it a Content Creation node and it sits with the Learn Content Creation journey in My Nodes."
                 ),
             // 3
             (id, page) =>
@@ -883,7 +864,7 @@ function createContentJourneyExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Work on this journey twice each week. Use one session to learn and one to create, and let each session build on the last. Add a page for each session in this journey's notebook and put [[Content Creation]] on it, so they all show on that node."
+                    "Work on this journey twice each week. Use one session to learn and one to create, and let each session build on the last. Add a page for each session in this journey's notebook and put the same node on each, so they all show together."
                 ),
             // 3
             (id, page) =>
@@ -1144,7 +1125,7 @@ function createStartHereExperience(
                 createDefaultTextBlock(
                     id,
                     page,
-                    "Type two square brackets and a name, like [[Piano]] or [[Content Creation]], and the page joins that topic. Both live under [[Learning]]. Open My Nodes and switch to the graph to see them connect."
+                    "Type two square brackets and a name, like [[Piano]], and the page joins that topic. My Nodes starts with BetterEveryDay's own nodes: one for every part of the app, linked the way they work together. Open My Nodes and switch to the graph to see them, then add your own."
                 ),
             (id, page) =>
                 createDefaultHeadingBlock(id, page, "Journeys are for long goals"),
@@ -1180,102 +1161,11 @@ export function initializeDefaultStartHere(
 
 // ======================================================
 // Default 5 — starter nodes   (2026-12-10)
-// ------------------------------------------------------
-// Learning > Piano and Learning > Content Creation, with the
-// default pages placed on them and the [[ ]] on those pages
-// recorded, so My Nodes and its graph have something to show
-// on day one. Private, like every node you make.
+// 2026-12-22 (Shaq): new accounts no longer get the sample nodes
+// (Learning, Piano, Content Creation). BetterEveryDay's own nodes
+// (Features/community/guideNodes.ts) take their place in My Nodes.
+// Accounts that already have them keep them.
 // ======================================================
-
-function getStarterNodeIds(userId: string | null) {
-    const user = getIdKey(userId);
-    return {
-        learning: `default-node-learning-${user}`,
-        piano: `default-node-piano-${user}`,
-        content: `default-node-content-${user}`,
-    };
-}
-
-function starterRecord(id: string, userId: string | null) {
-    return {
-        id,
-        userId,
-        visibility: "private" as const,
-        createdAt: new Date().toISOString(),
-        updatedAt: DEFAULT_UPDATED_AT,
-    };
-}
-
-export function initializeDefaultNodes(
-    userId: string | null
-): void {
-    const flagKey = getFlagKey(userId, "starter-nodes");
-
-    if (localStorage.getItem(flagKey) === "true") {
-        return;
-    }
-
-    try {
-        const ids = getStarterNodeIds(userId);
-        const user = getIdKey(userId);
-        const node = (id: string, title: string): KnowledgeNode =>
-            ({ ...starterRecord(id, userId), title, aliases: [] });
-
-        saveMissing(loadNodes, saveNodes, [
-            node(ids.learning, "Learning"),
-            node(ids.piano, "Piano"),
-            node(ids.content, "Content Creation"),
-        ]);
-
-        saveMissing(loadLinks, saveLinks, [
-            { ...starterRecord(`default-link-piano-${user}`, userId), kind: "child-of", fromNodeId: ids.piano, toNodeId: ids.learning },
-            { ...starterRecord(`default-link-content-${user}`, userId), kind: "child-of", fromNodeId: ids.content, toNodeId: ids.learning },
-        ] as KnowledgeLink[]);
-
-        // Only pages that are really there get placed on a node.
-        const pageIds = new Set(loadPages().map(page => page.id));
-        const placed: [string, string][] = [
-            [ids.piano, `default-hobby-piano-day-one-page-${user}`],
-            [ids.content, `default-focus-first-video-page-${user}`],
-            [ids.content, getContentJourneyIds(userId).pageId],
-        ];
-        saveMissing(loadNodePages, saveNodePages, placed
-            .filter(([, pageId]) => pageIds.has(pageId))
-            .map(([nodeId, pageId]): KnowledgeNodePage =>
-                ({ ...starterRecord(`default-np-${nodeId}-${pageId}`, userId), nodeId, pageId })));
-
-        // Every [[ ]] written on the default pages becomes a mention.
-        const byTitle = new Map([
-            ["learning", ids.learning],
-            ["piano", ids.piano],
-            ["content creation", ids.content],
-        ]);
-        const mentions: KnowledgeMention[] = loadBlocks()
-            .filter(block => block.id.startsWith("default-") && pageIds.has(block.pageId))
-            .flatMap(block => bracketTitles(block).flatMap(title => {
-                const nodeId = byTitle.get(title.toLowerCase());
-                return nodeId
-                    ? [{ ...starterRecord(`default-m-${block.id}-${nodeId}`, userId), nodeId, pageId: block.pageId, blockId: block.id }]
-                    : [];
-            }));
-        saveMissing(loadMentions, saveMentions, mentions);
-
-        // Notebooks list the nodes on their pages.
-        for (const [, pageId] of placed) refreshNotebookNodes(pageId);
-        refreshNotebookNodes(getStartHereIds(userId).pageId);
-
-        if (!loadNodes().some(item => item.id === ids.piano)) {
-            throw new Error("Starter nodes were not found after saving.");
-        }
-
-        localStorage.setItem(flagKey, "true");
-    } catch (error) {
-        console.error(
-            "[defaults] Starter nodes failed, will retry on the next load:",
-            error
-        );
-    }
-}
 
 // ======================================================
 // Run every default. Call once, before the app reads its data.
@@ -1290,5 +1180,4 @@ export function initializeDefaults(
     initializeDefaultContentJourney(userId);
     // 2026-12-10: after the pages above, because the nodes point at them.
     initializeDefaultStartHere(userId);
-    initializeDefaultNodes(userId);
 }

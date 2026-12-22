@@ -5,6 +5,7 @@ import CheckList, { checklistProgress } from "./Checklist";
 import type { ChecklistItem } from "./Checklist";
 import { TASK_STATUSES, taskStatusLabel } from "../Data/tasks";
 import { DateField } from "./DateTimeFields";
+import { moodNames } from "../Data/moods";
 
 // ── Field order (shared by every task card) ─────────────────────────────
 // One order for all cards, saved on this computer. Lives in this file so
@@ -168,7 +169,7 @@ export type TaskFieldPatch = Partial<{
 }>;
 
 // Same choices as the Edit Task popup.
-const MOOD_OPTIONS = ["Focused", "Planning", "Recharge"];
+// 2026-12-22 (Shaq): every mood, your own ones too (Data/moods.ts).
 const PRIORITY_OPTIONS = ["High", "Medium", "Low"];
 // 2026-12-12: the one shared status list (Data/tasks.ts).
 const STATUS_OPTIONS: string[] = [...TASK_STATUSES];
@@ -298,7 +299,7 @@ export default function TaskCard({
     mood: (
       <span key="mood" className="task-chip task-chip--edit">
         <strong>Mood</strong>
-        <SelectField label="Mood" value={mood} options={MOOD_OPTIONS} onSave={(next) => edit({ mood: next })} />
+        <SelectField label="Mood" value={mood} options={[...new Set([...moodNames(), mood])]} onSave={(next) => edit({ mood: next })} />
       </span>
     ),
     priority: (

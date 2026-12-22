@@ -27,7 +27,7 @@ import { ArrowLeftRight } from "lucide-react";
 import { RESEARCH_TRANSITION_MS } from "./types";
 import type { ResearchWorkspaceProps } from "./types";
 import {
-  cycleResearchFocus,
+  switchResearchSides,
   saveResearchSplitPercent,
   setResearchSplitPercent,
   useResearch,
@@ -37,8 +37,10 @@ import {
 const KEYBOARD_STEP = 2;
 
 export function ResearchWorkspace({ children, pane }: ResearchWorkspaceProps) {
-  const { mode, focus, splitPercent } = useResearch();
+  const { mode, focus, splitPercent, paneSide } = useResearch();
+  // 2026-12-22 (Shaq): Research can sit on the left; the app gets the rest.
   const isMobile = useResearchMobile();
+  const paneLeft = !isMobile && paneSide === "left";
   const open = mode === "split";
   // Closed always means the app side is in front.
   const visibleSide = open ? focus : "app";
@@ -78,7 +80,8 @@ export function ResearchWorkspace({ children, pane }: ResearchWorkspaceProps) {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const rect = containerRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return;
-    setResearchSplitPercent(((event.clientX - rect.left) / rect.width) * 100);
+    const appShare = paneLeft ? rect.right - event.clientX : event.clientX - rect.left;
+    setResearchSplitPercent((appShare / rect.width) * 100);
   }
 
   // Fires on pointer up, cancel, and any other loss of capture.
@@ -90,7 +93,8 @@ export function ResearchWorkspace({ children, pane }: ResearchWorkspaceProps) {
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    const delta = event.key === "ArrowLeft" ? -KEYBOARD_STEP : KEYBOARD_STEP;
+    const towardRight = event.key === "ArrowRight";
+    const delta = towardRight !== paneLeft ? KEYBOARD_STEP : -KEYBOARD_STEP;
     setResearchSplitPercent(splitPercent + delta);
     saveResearchSplitPercent();
   }
@@ -122,6 +126,7 @@ export function ResearchWorkspace({ children, pane }: ResearchWorkspaceProps) {
       style={style}
       data-layout={isMobile ? "mobile" : "desktop"}
       data-focus={visibleSide}
+      data-pane-side={paneLeft ? "left" : "right"}
     >
       <div className="research-main" style={mainStyle}>
         {children}
@@ -149,11 +154,13 @@ export function ResearchWorkspace({ children, pane }: ResearchWorkspaceProps) {
           </div>
         </>
       )}
-      {isMobile && open && focus === "app" && (
+      {/* 2026-12-22 (Shaq): also on a narrow window, where Research covers
+          the page (CSS shows it there only). */}
+      {open && focus === "app" && (
         <button
           type="button"
-          className="btn-primary research-switch"
-          onClick={cycleResearchFocus}
+          className={`btn-primary research-switch${isMobile ? "" : " research-switch--narrow"}`}
+          onClick={() => switchResearchSides(true)}
           title="Switch to Research"
           aria-label="Switch to Research"
         >

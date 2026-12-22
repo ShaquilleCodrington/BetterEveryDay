@@ -35,6 +35,7 @@ import {
     buildNodeGraph,
     // 2026-11-30
     buildCommunityGraph,
+    withOfficialNodes,
     type GraphLineData,
     type GraphNodeData,
 } from "./graphData";
@@ -141,7 +142,10 @@ export default function NodeGraph({ userId, version, community = false, showcase
         () => JSON.stringify(
             showcase
                 ? buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? ""))
-                : community ? buildCommunityGraph(userId) : buildNodeGraph(userId)),
+                : community ? buildCommunityGraph(userId)
+                    // 2026-12-22 (Shaq): BetterEveryDay's nodes are in My Nodes too.
+                    : withOfficialNodes(buildNodeGraph(userId),
+                        buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? "")))),
         [userId, version, community, showcase]);
 
     // Nodes keep their places when the data changes.
@@ -266,7 +270,7 @@ export default function NodeGraph({ userId, version, community = false, showcase
 
         context.save();
         // 2026-12-16 (Shaq): the guide's nodes are drawn at full colour.
-        context.globalAlpha = node.own || showcase ? 1 : 0.5;
+        context.globalAlpha = node.own || node.official || showcase ? 1 : 0.5;
 
         context.beginPath();
         context.arc(x, y, size, 0, 2 * Math.PI);

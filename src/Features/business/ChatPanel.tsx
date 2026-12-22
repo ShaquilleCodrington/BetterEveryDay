@@ -34,6 +34,7 @@ import { dmKey, watchComments, type CommentPlace, type TeamComment } from "./tea
 import { channelKey, makeChannel, watchMyChannels, type Channel } from "./channels";
 import { saveContact, watchContacts, type Contact, type ContactDetail } from "./contacts";
 import { findPerson } from "../../Data/personStorage";
+import SearchBox, { matchesText } from "../../Components/SearchBox";
 
 type Pick = { kind: "team"; biz: string; id: string } | { kind: "channel"; biz: string; id: string } | { kind: "person"; uid: string };
 
@@ -155,7 +156,11 @@ export default function ChatPanel({ business, user }: {
         try { localStorage.setItem(VIEW_KEY, next); } catch { /* storage off */ }
     };
     const teamsShown = shownView === "all" ? spaces : shownView === "direct" ? [] : spaces.filter((t) => t.id === shownView);
-    const peopleShown = shownView === "all" || shownView === "direct" ? people : people.filter((p) => p.teams.some((x) => x.biz === shownView));
+    // 2026-12-22 (Shaq): the same search box as the other lists; it narrows
+    // channels and people by name.
+    const [search, setSearch] = useState("");
+    const peopleShown = (shownView === "all" || shownView === "direct" ? people : people.filter((p) => p.teams.some((x) => x.biz === shownView)))
+        .filter((p) => matchesText(search, nameOf(p), p.username, ...p.teams.map((x) => x.bizName)));
 
     const [pick, setPick] = useState<Pick>({ kind: "team", biz: business.id, id: "" });
     const [making, setMaking] = useState<{ biz: string; name: string; members: string[] } | null>(null);
@@ -242,6 +247,7 @@ export default function ChatPanel({ business, user }: {
                         <span className="chat-view__name">{viewLabel}</span>
                     </button>
                 )}
+                <SearchBox value={search} onChange={setSearch} placeholder="Search chats" label="Search channels and people" className="chat-search" />
 
                 {teamsShown.map((t) => (
                     <div key={t.id} className="chat-space">
@@ -273,7 +279,7 @@ export default function ChatPanel({ business, user }: {
                                 </div>
                             </div>
                         )}
-                        {roomsIn(t).map((r) => (
+                        {roomsIn(t).filter((r) => matchesText(search, r.name, t.name)).map((r) => (
                             <button key={r.id || "everyone"} type="button"
                                 className={`chat-list__item${pick.kind === "team" && pick.biz === t.id && pick.id === r.id ? " chat-list__item--on" : ""}`}
                                 onClick={() => setPick({ kind: "team", biz: t.id, id: r.id })}>
@@ -281,7 +287,7 @@ export default function ChatPanel({ business, user }: {
                                 <span>{r.name || "Unnamed team"}</span>
                             </button>
                         ))}
-                        {(channelsBy[t.id] ?? []).map((c) => (
+                        {(channelsBy[t.id] ?? []).filter((c) => matchesText(search, c.name, t.name)).map((c) => (
                             <button key={c.id} type="button"
                                 className={`chat-list__item${pick.kind === "channel" && pick.biz === t.id && pick.id === c.id ? " chat-list__item--on" : ""}`}
                                 onClick={() => setPick({ kind: "channel", biz: t.id, id: c.id })}>
@@ -306,7 +312,10 @@ export default function ChatPanel({ business, user }: {
                         <span className="business-muted">Everyone in your teams is already here. Add anyone else by their username or email.</span>
                     </div>
                 )}
-                {peopleShown.length === 0 && !adding && (
+                {peopleShown.length === 0 && !adding && search.trim() !== "" && (
+                    <p className="business-muted chat-list__empty">No one matches that search.</p>
+                )}
+                {peopleShown.length === 0 && !adding && search.trim() === "" && (
                     <p className="business-muted chat-list__empty">Everyone in your teams shows up here, and anyone you add with +.</p>
                 )}
                 {peopleShown.map((p) => {

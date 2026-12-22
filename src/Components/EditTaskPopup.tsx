@@ -5,6 +5,7 @@ import ReminderLinks from "../Features/schedule/ReminderLinks";
 import type { Schedule } from "../Features/schedule/schedule";
 import { createPortal } from "react-dom";
 import { DateField } from "./DateTimeFields";
+import { moodNames } from "../Data/moods";
 
 type EditTaskPopupProps = {
   task: Task;
@@ -61,9 +62,9 @@ export default function EditTaskPopup({ task, onClose, onSave }: EditTaskPopupPr
         <div className="form-field">
           <label>Mood</label>
           <select value={mood} onChange={(e) => setMood(e.target.value)}>
-            <option value="Focused">Focused</option>
-            <option value="Planning">Planning</option>
-            <option value="Recharge">Recharge</option>
+            {/* 2026-12-22 (Shaq): every mood, your own ones too (and one
+                that was removed, so the task keeps it until changed). */}
+            {[...new Set([...moodNames(), mood])].map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </div>
 

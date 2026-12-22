@@ -17,7 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowUp, House, LibraryBig, Moon, PanelLeft, PanelTop, Search, SearchCode, Settings, Sun, Timer, X } from "lucide-react";
 import { QUICK_FIND_EVENT } from "./QuickFind";
 import { pagesForMode, useTheme, useWorkspaceMode, type ModePage } from "../Data/workspaceMode";
@@ -125,6 +125,53 @@ function scrollEverythingUp() {
         if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight + 20) scrolled.push(el);
     });
     scrolled.forEach((el) => el.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" }));
+}
+
+// 2026-12-22 (Shaq): at the top of a page the button turns around and
+// goes to the bottom instead.
+function scrollables(): Element[] {
+    const found: Element[] = [];
+    const root = document.scrollingElement;
+    if (root && root.scrollHeight > root.clientHeight + 20) found.push(root);
+    document.querySelectorAll(".main-content, .main-content *").forEach((el) => {
+        if (el.scrollHeight <= el.clientHeight + 20) return;
+        const overflow = getComputedStyle(el).overflowY;
+        if (overflow === "auto" || overflow === "scroll") found.push(el);
+    });
+    return found;
+}
+
+function isAtTop(): boolean {
+    return scrollables().every((el) => el.scrollTop <= 4);
+}
+
+function scrollEverythingDown() {
+    const smooth = localStorage.getItem(GENERAL_SETTINGS_KEYS.smoothScroll) !== "false";
+    scrollables().forEach((el) => el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
+}
+
+function useAtTop(): boolean {
+    const [atTop, setAtTop] = useState(false);
+    const location = useLocation();
+    useEffect(() => {
+        let frame = 0;
+        const check = () => {
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => setAtTop(isAtTop()));
+        };
+        check();
+        // Pages fill in after they open, so look again shortly after.
+        const later = window.setTimeout(check, 800);
+        document.addEventListener("scroll", check, true);
+        window.addEventListener("resize", check);
+        return () => {
+            cancelAnimationFrame(frame);
+            window.clearTimeout(later);
+            document.removeEventListener("scroll", check, true);
+            window.removeEventListener("resize", check);
+        };
+    }, [location.pathname, location.search]);
+    return atTop;
 }
 
 // ── Find on this page ────────────────────────────────────────────────────
@@ -267,6 +314,8 @@ export default function ThumbButton() {
     const [theme, setTheme] = useTheme();
     const typing = useTyping();
     const panels = usePanelState();
+    const atTop = useAtTop();
+    const goEnd = () => (isAtTop() ? scrollEverythingDown() : scrollEverythingUp());
     const touchOnly = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 
     // Where it sits (px from the right and bottom), kept on screen.
@@ -397,9 +446,9 @@ export default function ThumbButton() {
             {finding && <FindBar onClose={() => setFinding(false)} />}
             <button
                 type="button"
-                className={`thumb-button${typing ? " thumb-button--typing" : ""}${ring ? " thumb-button--open" : ""}${press.current?.dragging ? " thumb-button--dragging" : ""}`}
+                className={`thumb-button${atTop ? " thumb-button--down" : ""}${typing ? " thumb-button--typing" : ""}${ring ? " thumb-button--open" : ""}${press.current?.dragging ? " thumb-button--dragging" : ""}`}
                 style={{ right, bottom, display: hidden ? "none" : undefined }}
-                aria-label="Back to the top (hold, hover or right-click for shortcuts)"
+                aria-label={`${atTop ? "To the bottom" : "Back to the top"} (hold, hover or right-click for shortcuts)`}
                 aria-haspopup="menu"
                 aria-expanded={!!ring}
                 onContextMenu={(e) => { e.preventDefault(); setRing("hover"); }}
@@ -447,16 +496,16 @@ export default function ThumbButton() {
                     }
                     if (p.longDone) return; // the ring is open; pick from it
                     setRing(null);
-                    scrollEverythingUp();
+                    goEnd();
                 }}
                 onPointerCancel={() => { if (press.current) window.clearTimeout(press.current.timer); press.current = null; }}
                 onKeyDown={(e) => {
                     // Keyboard: Enter goes to the top, the menu key or Shift+F10 opens the ring.
                     if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) { e.preventDefault(); setRing("hover"); }
-                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); scrollEverythingUp(); }
+                    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goEnd(); }
                 }}
             >
-                <ArrowUp size={20} aria-hidden="true" />
+                <ArrowUp size={20} aria-hidden="true" className="thumb-button__arrow" />
             </button>
         </>
     );

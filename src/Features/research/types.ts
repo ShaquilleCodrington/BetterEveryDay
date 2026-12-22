@@ -111,7 +111,11 @@ export interface ResearchState {
   url: string;
   /** Percentage (0-100) of the workspace given to the main pane. Research gets the rest. */
   splitPercent: number;
+  /** 2026-12-22 (Shaq): which side the Research pane sits on (desktop). */
+  paneSide: ResearchPaneSide;
 }
+
+export type ResearchPaneSide = "left" | "right";
 
 /** The only things persisted to localStorage. */
 export interface ResearchPreferences {
@@ -119,6 +123,7 @@ export interface ResearchPreferences {
   rememberLastUrl: boolean;
   /** Only ever set while rememberLastUrl is true. */
   lastUrl: string | null;
+  paneSide: ResearchPaneSide;
 }
 
 /* ------------------------------------------------------------------ */
@@ -127,7 +132,9 @@ export interface ResearchPreferences {
 
 // 2026-12-03: "archive" (Internet Archive) added.
 // 2026-12-04: "github" replaced by "timer".
-export type ResearchShortcutId = "web" | "wiki" | "timer" | "desmos" | "wolfram" | "khan" | "archive";
+// 2026-12-22 (Shaq): "app" (a second BetterEveryDay) added, "wolfram" removed
+// (WolframAlpha wouldn't load in the pane).
+export type ResearchShortcutId = "app" | "web" | "wiki" | "timer" | "desmos" | "khan" | "archive";
 
 export interface ResearchShortcut {
   id: ResearchShortcutId;
@@ -144,13 +151,22 @@ export interface ResearchShortcut {
 // 2026-12-03: every shortcut is tried inside the pane first. A site that
 // refuses to load there can be popped out with the toolbar's "Open in a
 // new tab" button. (Web was DuckDuckGo; it is Google now.)
+// 2026-12-22 (Shaq): a second BetterEveryDay in the pane, opened on Home,
+// so you can look through your notes beside the page you're on.
+export function getAppUrl(): string {
+  return window.location.href.split("#")[0] + "#/dashboard";
+}
+
 export const RESEARCH_SHORTCUTS: readonly ResearchShortcut[] = [
+  // 2026-12-22 (Shaq): BetterEveryDay first; everything else moves right.
+  // 2026-12-22 (Shaq): Wiki first (where Research starts), BetterEveryDay
+  // right behind it.
   { id: "wiki", label: "Wiki", url: RESEARCH_HOME_URL, embeddable: true },
+  { id: "app", label: "BetterEveryDay", url: getAppUrl(), embeddable: true },
   // 2026-12-04: the app's own timer, in the panel (was GitHub).
   { id: "timer", label: "Timer", url: getTimerUrl(), embeddable: true },
   // Desmos publishes embedding for its calculator.
   { id: "desmos", label: "Desmos", url: "https://www.desmos.com/calculator", embeddable: true },
-  { id: "wolfram", label: "WolframAlpha", url: "https://www.wolframalpha.com", embeddable: true },
   { id: "khan", label: "Khan Academy", url: "https://www.khanacademy.org", embeddable: true },
   // 2026-12-03: Internet Archive.
   { id: "archive", label: "Internet Archive", url: "https://archive.org", embeddable: true },

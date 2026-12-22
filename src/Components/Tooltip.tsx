@@ -47,6 +47,9 @@ export default function Tooltip({ text, children, side = "bottom" }: TooltipProp
       // or moving to it with the keyboard, shows it.
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setVisible(true); }}
       onPointerLeave={() => setVisible(false)}
+      // 2026-12-22 (Shaq): a click puts the bubble away, so it never sits
+      // over the menu or pop-up the click just opened.
+      onPointerDown={() => setVisible(false)}
       onFocus={(e) => { if ((e.target as HTMLElement).matches?.(":focus-visible")) setVisible(true); }}
       onBlur={() => setVisible(false)}
     >

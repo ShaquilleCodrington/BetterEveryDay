@@ -182,6 +182,17 @@
     pointer-events: auto;
   }
 
+  /* 2026-12-22 (Shaq): Switch sides shows the page again; the round
+     button brings Research back. */
+  .research-workspace--expanded[data-focus="app"] .research-pane-wrap {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .research-workspace .research-switch--narrow {
+    display: grid !important;
+  }
+
   .research-divider {
     display: none;
   }
@@ -415,10 +426,15 @@
 }
 
 /* Floating button that brings the Research side back while the app side is in front. */
+.research-switch--narrow {
+  display: none !important;
+}
+
 .research-switch {
   position: fixed;
   right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  /* 2026-12-22: sits above the Back to the top button, not on it. */
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   z-index: 50;
   display: grid;
   place-items: center;
@@ -760,3 +776,8 @@
 /* ── 2026-12-09: pages under each node section on a node page ── */
 .node-section-pages { margin: 10px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--border-panel); }
 .node-section-pages__label { margin: 0 0 2px; font-size: var(--font-size-sm); color: var(--text-muted); }
+
+/* 2026-12-22 (Shaq): Research on the left; the switch-sides button moves it. */
+.research-workspace[data-layout="desktop"][data-pane-side="left"] {
+  flex-direction: row-reverse;
+}

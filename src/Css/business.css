@@ -17,7 +17,10 @@
 }
 
 /* ── Business look: black and white gradient ───────────────────────── */
-:root[data-mode="business"] {
+/* 2026-12-22 (Shaq): the Teams mood in Congruence (or any mood given the
+   "Teams black" look) turns the app into this look in dark mode too. */
+:root[data-mode="business"],
+:root[data-mood-look="teams"]:not([data-theme="light"]) {
   --bg-solid:         #0a0a0a;
   /* 2026-12-14 (Shaq): too much black; Business dark uses the same
      #0a002c at 60% as Personal. */
@@ -132,7 +135,8 @@
   pointer-events: none;
 }
 
-:root[data-mode="business"] .app-shell::before {
+:root[data-mode="business"] .app-shell::before,
+:root[data-mood-look="teams"]:not([data-theme="light"]) .app-shell::before {
   opacity: 1;
 }
 
@@ -1211,6 +1215,7 @@
    top cycles Everything / Direct messages / each team; people show which
    teams they're in. */
 .chat-view { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; margin-bottom: 4px; border-radius: 8px; text-align: left; }
+.chat-search { margin: 4px 0 8px; max-width: none; }
 .chat-view__what { font-size: var(--font-size-xs, 11px); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .chat-view__name { font-weight: 600; }
 .chat-space + .chat-space { border-top: 1px solid var(--border-hr); margin-top: 6px; }

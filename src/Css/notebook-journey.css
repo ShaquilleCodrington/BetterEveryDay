@@ -1038,3 +1038,46 @@
   white-space: pre-wrap;
   line-height: 1.5;
 }
+
+/* 2026-12-22 (Shaq): "Recently opened" at the top of the notebook browser,
+   the page you're on marked, and where you left off in other notebooks. */
+.browser-section-label {
+  margin: 14px 0 8px;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.browser-recent > .browser-section-label:first-child { margin-top: 4px; }
+.browser-recent > .browser-section-label:last-child {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-hr);
+}
+.browser-recent > .journey-browser-journey { margin-bottom: 8px; }
+.browser-row__main:has(.browser-row__last) { flex-direction: column; align-items: flex-start; gap: 2px; }
+.browser-row__last {
+  max-width: 100%;
+  font-size: var(--font-size-xs);
+  font-weight: normal;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browser-page--current {
+  background: var(--bg-btn-active) !important;
+  border-color: var(--border-btn-hover) !important;
+  box-shadow: inset 3px 0 0 var(--border-btn-hover);
+}
+
+/* 2026-12-22 (Shaq): the Add Node / Add Task lists stay on screen on
+   phones: they line up with their button's right edge there, so a list
+   wider than the button opens toward the middle, not off the edge. */
+@media (max-width: 600px) {
+  .page-actions__picker > .popover-panel {
+    align-self: flex-end;
+    min-width: min(240px, calc(100vw - 24px)) !important;
+    max-width: calc(100vw - 24px);
+  }
+}

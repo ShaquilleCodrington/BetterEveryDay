@@ -1366,7 +1366,11 @@
   border-radius: 8px;
 }
 .home-item__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-item__meta { flex: none; font-size: var(--font-size-xs); color: var(--text-muted); }
+/* 2026-12-22: in a narrow card (e.g. Research split) the details drop to
+   their own line instead of squeezing the name out or running past the edge. */
+.home-item { flex-wrap: wrap; row-gap: 2px; }
+.home-item__title { flex: 1 1 auto; }
+.home-item__meta { flex: 0 1 auto; margin-left: auto; min-width: 0; overflow-wrap: anywhere; text-align: right; font-size: var(--font-size-xs); color: var(--text-muted); }
 .home-item__meta--late { color: rgb(255, 130, 110); }
 :root[data-theme="light"] .home-item__meta--late { color: rgb(180, 50, 30); }
 .home-day { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-panel); }
@@ -1690,3 +1694,8 @@ html[data-toolbar-hidden="true"] .page-container > .dashboard-page > .focus-tabs
 .team-switcher--page .team-switcher__btn { width: auto; border-color: var(--border-btn); }
 .team-switcher--page .team-switcher__menu { right: auto; min-width: 240px; }
 .team-switcher__label { font-weight: 600; white-space: nowrap; }
+
+/* 2026-12-22 (Shaq): at the top of a page the button turns to face down
+   and takes you to the bottom. */
+.thumb-button__arrow { transition: transform 0.25s ease; }
+.thumb-button--down .thumb-button__arrow { transform: rotate(180deg); }

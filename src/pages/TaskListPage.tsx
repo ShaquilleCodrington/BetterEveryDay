@@ -4,6 +4,7 @@ import CreateTaskPopup from "../Components/CreateTaskPopup";
 import EditTaskPopup from "../Components/EditTaskPopup";
 import SortControl from "../Components/SortControl";
 import type { SortDirection } from "../Components/SortControl";
+import SearchBox, { matchesText } from "../Components/SearchBox";
 import { useOutletContext } from "react-router-dom";
 import { isTaskDone, patchTask, type Task, type TaskOutletContext } from "../Data/tasks";
 import
@@ -58,7 +59,10 @@ export default function TaskListPage() {
   }, [sortField, sortDirection, showDone]);
 
   const doneCount = tasks.filter(isTaskDone).length;
-  const shownTasks = showDone ? tasks : tasks.filter((task) => !isTaskDone(task));
+  // 2026-12-22 (Shaq): the same search box as Open groups, My Nodes and Chat.
+  const [search, setSearch] = useState("");
+  const shownTasks = (showDone ? tasks : tasks.filter((task) => !isTaskDone(task)))
+      .filter((task) => matchesText(search, task.title, task.notes, task.mood, ...(task.checklist ?? []).map((item) => item.text)));
 
   const sortFieldOptions =
   [
@@ -143,8 +147,13 @@ export default function TaskListPage() {
         />
       }
 
+      <SearchBox value={search} onChange={setSearch} placeholder="Search tasks" label="Search tasks" />
+
       <div className="section-heading">{showDone ? "All Tasks" : "To do"}</div>
-      {sortedTasks.length === 0 && (
+      {sortedTasks.length === 0 && search.trim() !== "" && (
+        <p className="business-muted">No task matches that search.</p>
+      )}
+      {sortedTasks.length === 0 && search.trim() === "" && (
         <p className="business-muted">{doneCount > 0 ? "Everything here is done. Press Show done to see it." : "No tasks yet."}</p>
       )}
       <div>
