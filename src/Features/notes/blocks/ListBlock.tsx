@@ -150,7 +150,9 @@ export default function ListBlock({ block, onUpdateBlock,
                     text={value}
                     spans={block.spans}
                     blockFormat={block.format}
-                    placeholder="List item..."
+                    // 2026-12-22 (Shaq): a new list's first line is its title.
+                    placeholder={block.titled ? "Title" : "List item..."}
+                    className={block.titled ? "rich-text-input--titled" : undefined}
                     lines
                     focused={focused}
                     onChange={handleChange}

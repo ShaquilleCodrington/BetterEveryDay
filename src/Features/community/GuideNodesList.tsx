@@ -10,6 +10,8 @@ import { Link } from "react-router-dom";
 import { ColorDot } from "../notes/editor/NodeMark";
 import { GUIDE_NODES, adoptGuideNode, guideNodeLooks, myGuideCopy, refreshGuideCopies, removeGuideNode } from "./guideNodes";
 import { autoSync } from "../../Services/Snapshot/syncManager";
+import { matchesText } from "../../Components/SearchBox";
+import { passesFilters, type NodeFilters } from "../notes/graph/nodeFilters";
 
 const muted = { opacity: 0.65 } as const;
 const linkStyle = { color: "rgba(160,190,255,0.9)" } as const;
@@ -17,7 +19,15 @@ const linkStyle = { color: "rgba(160,190,255,0.9)" } as const;
 // 2026-12-21 (Shaq): BetterEveryDay's own nodes, there for everyone.
 // "Add to my nodes" makes one yours (with its parent), to put on your
 // own pages and build on.
-export default function GuideNodesList({ userId, onChanged }: { userId: string | null; onChanged?: () => void }) {
+// 2026-12-22 (Shaq): Knowledge Nodes' filters and search apply here too
+// (these are all "Created by others"); Hide puts one away.
+export default function GuideNodesList({ userId, onChanged, filters, search = "", onHide }: {
+    userId: string | null;
+    onChanged?: () => void;
+    filters?: NodeFilters;
+    search?: string;
+    onHide?: (id: string) => void;
+}) {
     const [, setVersion] = useState(0);
     // The same colours the graph gives them (generation colours).
     const guideLooks = new Map(guideNodeLooks().map(look => [look.title, look] as const));
@@ -40,6 +50,9 @@ export default function GuideNodesList({ userId, onChanged }: { userId: string |
         removeGuideNode(title, userId);
         changed();
     }
+    const shown = GUIDE_NODES.filter(guide => (!filters || passesFilters(filters, false, guide.id))
+        && matchesText(search, guide.title, guide.blurb));
+    if (shown.length === 0 && (search.trim() || (filters && !filters.others))) return null;
     return (
         <section>
             <h3 style={{ marginBottom: "4px" }}>
@@ -53,7 +66,7 @@ export default function GuideNodesList({ userId, onChanged }: { userId: string |
                 tied to BetterEveryDay's, so our updates reach it. Remove it any time and it
                 stays here; your pages are kept.
             </p>
-            {GUIDE_NODES.map(guide => {
+            {shown.map(guide => {
                 const mine = myGuideCopy(guide.title, userId);
                 const look = guideLooks.get(guide.title);
                 return (
@@ -72,6 +85,12 @@ export default function GuideNodesList({ userId, onChanged }: { userId: string |
                             <button type="button" style={{ width: "auto", padding: "2px 10px", fontSize: "0.8rem" }} onClick={() => adopt(guide.title)}>
                                 + Add to my nodes
                             </button>
+                        )}
+                        {onHide && (
+                            <>
+                                {" "}<span style={muted}>·</span>{" "}
+                                <button type="button" className="node-hide" onClick={() => onHide(guide.id)}>Hide</button>
+                            </>
                         )}
                     </div>
                 );

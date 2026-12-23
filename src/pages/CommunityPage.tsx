@@ -31,6 +31,11 @@ import { nodeLook } from "../Features/notes/utils/nodeColors";
 // 2026-11-30
 import ListGraphHeader from "../Components/ListGraphHeader";
 import GuideNodesList from "../Features/community/GuideNodesList";
+import SortControl, { type SortDirection } from "../Components/SortControl";
+import SearchBox, { matchesText } from "../Components/SearchBox";
+import NodeFiltersMenu from "../Components/NodeFiltersMenu";
+import { passesFilters, useNodeFilters, type NodeFilters } from "../Features/notes/graph/nodeFilters";
+import { GUIDE_NODES } from "../Features/community/guideNodes";
 
 import {
     // 2026-11-30
@@ -145,8 +150,67 @@ function PageCard({ bundle, userId }: { bundle: PageBundle; userId: string }) {
     );
 }
 
+// 2026-12-22 (Shaq): Knowledge Nodes gets the same Sort, Filter and
+// search as My Nodes (Components/SortControl, NodeFiltersMenu, SearchBox).
+// Its filters are kept apart from My Nodes' (scope "community").
+// "Created by you" = nodes you published; BetterEveryDay's and everyone
+// else's are "Created by others".
+const COMMUNITY_SORT_KEY = "bettereveryday:communityNodesSort";
+const COMMUNITY_SORT_FIELDS = [
+    { value: "title", label: "Title" },
+    { value: "created", label: "Created" },
+    { value: "activity", label: "Recent Activity" },
+    { value: "pages", label: "Page Count" },
+];
+
+function readCommunitySort(): { field: string; direction: SortDirection } {
+    try {
+        const saved = JSON.parse(localStorage.getItem(COMMUNITY_SORT_KEY) || "null");
+        if (saved && COMMUNITY_SORT_FIELDS.some((f) => f.value === saved.field)) return saved;
+    } catch { /* fall through */ }
+    return { field: "title", direction: "asc" };
+}
+
+function CommunityFilterButton({ filters, setFilters }: { filters: NodeFilters; setFilters: (next: NodeFilters) => void }) {
+    const titles = new Map<string, string>([
+        ...loadCommunity().nodes.map(node => [node.id, node.title] as const),
+        ...GUIDE_NODES.map(guide => [guide.id, guide.title] as const),
+    ].filter(([id]) => filters.hidden.includes(id)));
+    return <NodeFiltersMenu filters={filters} onChange={setFilters} hiddenTitles={titles} />;
+}
+
+function CommunityGraph({ userId, version }: { userId: string; version: number }) {
+    const [filters, setFilters] = useNodeFilters("community");
+    return (
+        <>
+            <div style={{ marginBottom: "10px" }}>
+                <CommunityFilterButton filters={filters} setFilters={setFilters} />
+            </div>
+            <Suspense fallback={null}>
+                <NodeGraph userId={userId} version={version} community filters={filters} />
+            </Suspense>
+        </>
+    );
+}
+
 function NodeList({ userId }: { userId: string }) {
-    const nodes = listCommunityNodes();
+    const [filters, setFilters] = useNodeFilters("community");
+    const [sort, setSort] = useState(readCommunitySort);
+    const [search, setSearch] = useState("");
+    useEffect(() => { localStorage.setItem(COMMUNITY_SORT_KEY, JSON.stringify(sort)); }, [sort]);
+    const hide = (id: string) => setFilters({ ...filters, hidden: [...filters.hidden, id] });
+    const nodes = listCommunityNodes()
+        .filter(({ node }) => passesFilters(filters, node.userId === userId, node.id)
+            && matchesText(search, node.title, ...(node.aliases ?? [])))
+        .sort((a, b) => {
+            let result = 0;
+            if (sort.field === "created") result = a.node.createdAt.localeCompare(b.node.createdAt);
+            else if (sort.field === "activity") result = a.node.updatedAt.localeCompare(b.node.updatedAt);
+            else if (sort.field === "pages") result = a.pageCount - b.pageCount;
+            if (result === 0) result = a.node.title.localeCompare(b.node.title);
+            return sort.direction === "desc" ? -result : result;
+        });
+    const published = listCommunityNodes().length;
     // 2026-11-29
     const graph = publicGraph();
 
@@ -157,16 +221,28 @@ function NodeList({ userId }: { userId: string }) {
                 Only what people have made public appears here. Publish a node
                 from My Nodes, or a page from a notebook or journey.
             </p>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <SortControl
+                    fields={COMMUNITY_SORT_FIELDS}
+                    currentField={sort.field}
+                    currentDirection={sort.direction}
+                    onChange={(field, direction) => setSort({ field, direction })}
+                />
+                <CommunityFilterButton filters={filters} setFilters={setFilters} />
+            </div>
             <hr style={{ margin: "24px 0" }} />
+            <SearchBox value={search} onChange={setSearch} placeholder="Search Knowledge Nodes" label="Search Knowledge Nodes" />
 
             {/* 2026-12-22 (Shaq): BetterEveryDay's own nodes are here, with
                 everything shared, not in My Nodes. */}
-            <GuideNodesList userId={userId} />
+            <GuideNodesList userId={userId} filters={filters} search={search} onHide={hide} />
 
             <hr style={{ margin: "24px 0" }} />
 
-            {nodes.length === 0 ? (
+            {published === 0 ? (
                 <p style={muted}>Nothing has been published yet.</p>
+            ) : nodes.length === 0 ? (
+                <p style={muted}>No published node matches.</p>
             ) : (
                 // 2026-11-29
                 nodes.map(({ node, pageCount }) => {
@@ -182,7 +258,9 @@ function NodeList({ userId }: { userId: string }) {
                             <span style={muted}>
                                 {" "}· Topic: {topic.title} · Generation {generation}
                                 {" "}· {pageCount} {pageCount === 1 ? "page" : "pages"}
+                                {node.userId === userId ? " · Yours" : ""} ·{" "}
                             </span>
+                            <button type="button" className="node-hide" onClick={() => hide(node.id)}>Hide</button>
                         </div>
                     );
                 })
@@ -385,9 +463,7 @@ function NodeSection({ section, trail, userId }: {
                         : graph
                             ? (
                                 // 2026-11-30: public nodes only.
-                                <Suspense fallback={null}>
-                                    <NodeGraph userId={userId} version={version} community />
-                                </Suspense>
+                                <CommunityGraph userId={userId} version={version} />
                             )
                         : trail.length === 0
                             ? <NodeList userId={userId} />

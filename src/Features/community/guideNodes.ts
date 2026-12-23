@@ -18,6 +18,7 @@ import type { KnowledgeNode } from "../notes/types";
 import { nodeLook } from "../notes/utils/nodeColors";
 
 export interface GuideNode {
+    id: string;   // 2026-12-22 (Shaq): the showcase node's id (the graph uses it too)
     slug: string;
     title: string;
     blurb: string;
@@ -36,7 +37,9 @@ export const GUIDE_NODES: GuideNode[] = (() => {
         const parent = parentOf.get(title);
         return parent && seen < 8 ? 1 + depth(parent, seen + 1) : 0;
     };
+    const idOf = new Map(SHOWCASE.nodes.map((node) => [node.title, node.id] as const));
     return SHOWCASE_LIST.map((page) => ({
+        id: idOf.get(page.title) ?? page.slug,
         slug: page.slug,
         title: page.title,
         blurb: page.blurb,

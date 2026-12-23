@@ -7,7 +7,8 @@
 // ======================================================
 
 import { useEffect, useRef, useState } from "react";
-import { Heart, MessageCircle, Trash2 } from "lucide-react";
+import { MessageCircle, Trash2 } from "lucide-react";
+import LikeButton from "../../../Components/LikeButton";
 import type { Comment } from "../types";
 import {
     createComment,
@@ -213,22 +214,8 @@ export default function CommentBlock({
             >
                 {!isDraft && (
                     <>
-                        <Tooltip text={liked ? "Remove your like" : "Like"}>
-                            <button
-                                onClick={handleLike}
-                                aria-label="Like"
-                                style={{
-                                    ...iconButtonStyle,
-                                    color: liked ? "#e0245e" : "inherit",
-                                }}
-                            >
-                                <Heart
-                                    size={16}
-                                    fill={liked ? "currentColor" : "none"}
-                                />
-                                <span>{likeCount}</span>
-                            </button>
-                        </Tooltip>
+                        {/* 2026-12-22 (Shaq): the same purple heart as Chat. */}
+                        <LikeButton liked={liked} count={likeCount} onToggle={handleLike} />
 
                         <Tooltip text="Reply">
                             <button

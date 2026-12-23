@@ -1241,7 +1241,7 @@ export function useNotesPageFunctions({
         block: Block,
         type: BlockType,
         fallback: any
-    ): { content: any; spans: FormatSpan[] | undefined }
+    ): { content: any; spans: FormatSpan[] | undefined; titled?: boolean }
     {
         if (type === "divider" || type === "task")
         {
@@ -1257,16 +1257,33 @@ export function useNotesPageFunctions({
 
         if (type === "checklist")
         {
-            const items = splitLinesWithSpans(text, spans)
-                .filter((line) => line.text.trim() !== "")
-                .map((line) => ({
+            // 2026-12-22 (Shaq): a list's title line stays the checklist's title.
+            const lines = splitLinesWithSpans(text, spans);
+            const titleFirst = block.type === "list" && Boolean(block.titled) && (lines[0]?.text.trim() ?? "") !== "";
+            const items = lines
+                .map((line, index) => ({ line, index }))
+                .filter(({ line }) => line.text.trim() !== "")
+                .map(({ line, index }) => ({
                     id: crypto.randomUUID(),
                     text: line.text,
                     checked: false,
                     ...(line.spans ? { spans: line.spans } : {}),
+                    ...(titleFirst && index === 0 ? { heading: true } : {}),
                 }));
 
             return { content: items.length > 0 ? items : fallback, spans: undefined };
+        }
+
+        // 2026-12-22 (Shaq): a new list has a title line first. A list
+        // keeps what it had; a checklist's title stays the title.
+        if (type === "list")
+        {
+            const titled = block.type === "list"
+                ? Boolean(block.titled)
+                : block.type === "checklist"
+                    ? Boolean(Array.isArray(block.content) && block.content.find((item: { text: string }) => item.text.trim() !== "")?.heading)
+                    : true;
+            return { content: text, spans, titled };
         }
 
         return { content: text, spans };
@@ -1349,6 +1366,7 @@ export function useNotesPageFunctions({
                     type,
                     content: carried.content,
                     spans: carried.spans,
+                    titled: type === "list" ? carried.titled : undefined,
                     ...(type === "comment" ? { by: commentAuthor(), createdAt: updatedAt } : {}),
                     updatedAt,
                 };

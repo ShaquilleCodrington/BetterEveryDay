@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { readFileSync } from "node:fs";
-import { serverTimestamp, doc, setDoc, getDoc, getDocs, collection, collectionGroup, query, where, writeBatch, runTransaction, updateDoc, deleteDoc } from "firebase/firestore";
+import { arrayUnion, arrayRemove, serverTimestamp, doc, setDoc, getDoc, getDocs, collection, collectionGroup, query, where, writeBatch, runTransaction, updateDoc, deleteDoc } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-bettereveryday",
@@ -280,6 +280,14 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("can't change someone else's words", updateDoc(C(mgr, "k1"), { text: "changed", editedAt: serverTimestamp() }), false);
   await check("can't move your comment to another team", updateDoc(C(staff, "k1"), { teamId: "tA" }), false);
   await check("can't rename the author", updateDoc(C(staff, "k1"), { authorName: "Boss", editedAt: serverTimestamp() }), false);
+  // 2026-12-22: likes. Anyone who sees it adds or removes only their own uid.
+  await check("mgr likes staff's comment", updateDoc(C(mgr, "k1"), { likes: arrayUnion("mgr") }), true);
+  await check("staff likes their own comment too", updateDoc(C(staff, "k1"), { likes: arrayUnion("staff") }), true);
+  await check("can't like for someone else", updateDoc(C(mgr, "k1"), { likes: arrayUnion("owner") }), false);
+  await check("can't take away someone else's like", updateDoc(C(mgr, "k1"), { likes: arrayRemove("staff") }), false);
+  await check("a like can't change the words", updateDoc(C(mgr, "k1"), { likes: arrayRemove("mgr"), text: "changed" }), false);
+  await check("mgr takes their like back", updateDoc(C(mgr, "k1"), { likes: arrayRemove("mgr") }), true);
+  await check("a stranger can't like it", updateDoc(C(stranger, "k1"), { likes: arrayUnion("stranger") }), false);
   // staff (no team edit) can't remove mgr's comment; mgr (team edit) can remove staff's.
   await check("staff can't remove someone else's comment", deleteDoc(C(staff, "k13")), false);
   await check("you remove your own comment", deleteDoc(C(mgr, "k13")), true);
@@ -317,6 +325,9 @@ await check("you can't remove someone's like", deleteDoc(doc(staff, "feedbackLik
   await check("a channel can't pose as a team space", setDoc(C(staff, "h3"), c({ on: "team", teamId: chKey })), false);
   // 2026-12-19: every comment is a notebook block.
   await check("a checklist block", setDoc(C(staff, "h4"), c({ on: "channel", teamId: chKey, text: "☐ Call back", block: { type: "checklist", items: [{ id: "i1", text: "Call back", checked: false }] } })), true);
+  // 2026-12-22: a list with a title line.
+  await check("a list with a title line", setDoc(C(staff, "h4t"), c({ on: "channel", teamId: chKey, text: "Snacks\nChips", block: { type: "list", titled: true } })), true);
+  await check("titled must be true or false", setDoc(C(staff, "h4u"), c({ on: "channel", teamId: chKey, text: "Snacks", block: { type: "list", titled: "yes" } })), false);
   await check("a block of an unknown type refused", setDoc(C(staff, "h5"), c({ on: "channel", teamId: chKey, block: { type: "script" } })), false);
   await check("change your block's type", updateDoc(C(staff, "h4"), { text: "Call back", block: { type: "heading" }, editedAt: serverTimestamp() }), true);
   await check("the maker deletes the channel", deleteDoc(CH(staff, "c1")), true);

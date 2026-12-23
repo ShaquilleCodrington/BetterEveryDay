@@ -6,10 +6,14 @@
 //   Hidden: single nodes you put away, until you show them again.
 //   Generations / Children: how much of the graph shows at once.
 // And the graph's step-down view: it opens on the top two
-// generations, at most three children under each node ("+ N more"
+// generations, at most three children under each node ("Name + N more",
+// 2026-12-23 (Shaq): named after the node whose children it opens;
 // shows the rest). Clicking a node steps down to it: the generations
 // above its parent drop away, and you see its parent, the nodes
 // beside it and its own children. The path above the graph steps back.
+// 2026-12-22 (Shaq): Community > Knowledge Nodes gets the same filters,
+// kept apart from My Nodes' (scope "community"), so hiding a node in one
+// doesn't hide it in the other.
 // ======================================================
 
 import { useEffect, useState } from "react";
@@ -24,31 +28,35 @@ export interface NodeFilters {
     children: number;
 }
 
-const KEY = "bettereveryday:nodesFilters";
+export type NodeFilterScope = "mine" | "community";
+const KEYS: Record<NodeFilterScope, string> = {
+    mine: "bettereveryday:nodesFilters",
+    community: "bettereveryday:communityNodesFilters",
+};
 const CHANGED = "bettereveryday:nodesFiltersChanged";
 export const DEFAULT_NODE_FILTERS: NodeFilters = { mine: true, others: true, hidden: [], generations: 2, children: 3 };
 
-export function readNodeFilters(): NodeFilters {
+export function readNodeFilters(scope: NodeFilterScope = "mine"): NodeFilters {
     try {
-        const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+        const saved = JSON.parse(localStorage.getItem(KEYS[scope]) || "null");
         if (saved && typeof saved === "object") return { ...DEFAULT_NODE_FILTERS, ...saved };
     } catch { /* fall through */ }
     return DEFAULT_NODE_FILTERS;
 }
 
-export function saveNodeFilters(next: NodeFilters): void {
-    localStorage.setItem(KEY, JSON.stringify(next));
+export function saveNodeFilters(next: NodeFilters, scope: NodeFilterScope = "mine"): void {
+    localStorage.setItem(KEYS[scope], JSON.stringify(next));
     window.dispatchEvent(new Event(CHANGED));
 }
 
-export function useNodeFilters(): [NodeFilters, (next: NodeFilters) => void] {
-    const [filters, setFilters] = useState(readNodeFilters);
+export function useNodeFilters(scope: NodeFilterScope = "mine"): [NodeFilters, (next: NodeFilters) => void] {
+    const [filters, setFilters] = useState(() => readNodeFilters(scope));
     useEffect(() => {
-        const sync = () => setFilters(readNodeFilters());
+        const sync = () => setFilters(readNodeFilters(scope));
         window.addEventListener(CHANGED, sync);
         return () => window.removeEventListener(CHANGED, sync);
-    }, []);
-    return [filters, saveNodeFilters];
+    }, [scope]);
+    return [filters, (next: NodeFilters) => saveNodeFilters(next, scope)];
 }
 
 // Created by you = a node you made yourself. Created by others = anything
@@ -107,7 +115,7 @@ export function stepDownView(
         const rest = all.length - first.length;
         if (rest > 0) {
             const parent = byId.get(id)!;
-            more.push({ ...parent, id: MORE_PREFIX + id, title: `+ ${rest} more`, degree: 0, own: true, path: "" });
+            more.push({ ...parent, id: MORE_PREFIX + id, title: `${parent.title} + ${rest} more`, degree: 0, own: true, path: "" });
             moreLines.push({ source: id, target: MORE_PREFIX + id, kind: "child" });
         }
     };

@@ -19,6 +19,8 @@
 // ======================================================
 
 import {
+    arrayRemove,
+    arrayUnion,
     collection,
     deleteDoc,
     doc,
@@ -55,6 +57,8 @@ export interface CommentBlockData {
     type: "comment" | "text" | "heading" | "list" | "checklist" | "divider";
     spans?: { start: number; end: number; format: Record<string, unknown> }[];
     items?: { id: string; text: string; checked: boolean }[];
+    // 2026-12-22 (Shaq): a list whose first line is its title.
+    titled?: boolean;
 }
 
 export interface TeamComment {
@@ -69,6 +73,8 @@ export interface TeamComment {
     createdAt: Date | null; // null only for a moment, until the server stamps it
     editedAt: Date | null;
     block?: CommentBlockData;
+    // 2026-12-22 (Shaq): who liked it (their uids).
+    likes: string[];
 }
 
 export const COMMENT_MAX = 4000;
@@ -122,6 +128,7 @@ export function watchComments(
                 createdAt: toDate(data.createdAt),
                 editedAt: toDate(data.editedAt),
                 ...(data.block ? { block: data.block as CommentBlockData } : {}),
+                likes: Array.isArray(data.likes) ? data.likes : [],
             } as TeamComment;
         })));
     }, (e) => onError?.(e));
@@ -152,6 +159,14 @@ export function editComment(businessId: string, id: string, text: string, block?
         editedAt: serverTimestamp(),
         ...(block ? { block } : {}),
     });
+}
+
+// 2026-12-22 (Shaq): like a comment, or take your like back. Anyone who
+// can see the comment can do it; only your own uid changes.
+export function likeComment(businessId: string, id: string, like: boolean): Promise<void> {
+    const uid = auth.currentUser?.uid;
+    if (!uid) return Promise.reject(new Error("Sign in to like this."));
+    return updateDoc(doc(commentsCol(businessId), id), { likes: like ? arrayUnion(uid) : arrayRemove(uid) });
 }
 
 export function removeComment(businessId: string, id: string): Promise<void> {

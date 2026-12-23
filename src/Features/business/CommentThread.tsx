@@ -12,16 +12,23 @@
 // editors can remove anyone's block (not in a chat between two people).
 // Storage: teamComments.ts (one comment = one block). Rules:
 // firestore.rules, match /comments.
+// 2026-12-22 (Shaq): a small line under each comment with a heart (it
+// fills, pops and stays purple; Components/LikeButton.tsx) and a reply
+// bubble. A reply opens a box right under the comment and sits indented
+// under it. Replies stay one step in, like the Feedback Board: replying
+// to a reply answers the same comment.
 // ======================================================
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageCircle, SendHorizontal, X } from "lucide-react";
+import LikeButton from "../../Components/LikeButton";
 import type { Block, BlockType, FormatSpan } from "../notes/types";
 import type { ChecklistItem } from "../../Components/Checklist";
 import BlockRenderer from "../notes/editor/BlockRenderer";
 import {
     commentTime,
     editComment,
+    likeComment,
     postComment,
     removeComment,
     watchComments,
@@ -59,6 +66,7 @@ function toBlock(c: TeamComment): Block {
         type,
         content,
         ...(c.block?.spans?.length ? { spans: c.block.spans } : {}),
+        ...(type === "list" && c.block?.titled ? { titled: true } : {}),
         ...(type === "comment" ? { by: { uid: c.authorUid, name: c.authorName || "Someone" } } : {}),
         createdAt: iso(c.createdAt),
         updatedAt: iso(c.editedAt ?? c.createdAt),
@@ -75,7 +83,8 @@ function fromBlock(block: Block): { text: string; data: CommentBlockData } {
     }
     if (type === "divider") return { text: "—", data: { type } };
     const text = typeof block.content === "string" ? block.content : "";
-    return { text, data: { type, ...(block.spans?.length ? { spans: block.spans as CommentBlockData["spans"] } : {}) } };
+    return { text, data: { type, ...(block.spans?.length ? { spans: block.spans as CommentBlockData["spans"] } : {}),
+        ...(block.type === "list" && block.titled ? { titled: true } : {}) } };
 }
 
 // What a block holds when it changes type, the way the notebook carries it.
@@ -116,6 +125,8 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
         if (redraw) setDraftState(next);
     };
     const [sending, setSending] = useState(false);
+    // The comment you're answering (always a top-level one), or null.
+    const [replyTo, setReplyTo] = useState<string | null>(null);
     // A new editor for each new message, so the box starts empty.
     const [draftNo, setDraftNo] = useState(0);
     // Your unsaved edits, so the live list doesn't undo what you're typing.
@@ -173,6 +184,8 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
             ...block, type, content: convertContent(block, type),
             ...(type === "comment" ? { by: { uid: myUid, name: myName } } : {}),
             ...(type === "divider" || type === "checklist" ? { spans: undefined } : {}),
+            // 2026-12-22 (Shaq): a new list's first line is its title.
+            titled: type === "list" ? true : undefined,
         } as Block;
         if (id === "draft") setDraft(next); else saveSoon(next);
     }
@@ -186,13 +199,21 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
         if (sending || !hasWords(draft)) return;
         setSending(true);
         setError("");
+        // 2026-12-22 (Shaq): the box empties right away, so what you type
+        // next isn't wiped when a slow send finishes. If it fails, your
+        // words come back.
+        const parent = replyTo && byId.has(replyTo) ? replyTo : null;
+        setDraft(freshDraft(myUid, myName));
+        setDraftNo((n) => n + 1);
+        setReplyTo(null);
         try {
             const { text, data } = fromBlock(draft);
-            await postComment(businessId, place, text, myName, null, data);
-            setDraft(freshDraft(myUid, myName));
-            setDraftNo((n) => n + 1);
+            await postComment(businessId, place, text, myName, parent, data);
         } catch (e) {
             setError(e instanceof Error ? e.message : "Couldn't post that.");
+            setDraft(draft);
+            setDraftNo((n) => n + 1);
+            setReplyTo(parent);
         } finally {
             setSending(false);
         }
@@ -212,6 +233,33 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
         />
     );
 
+    function startReply(c: TeamComment) {
+        const top = c.parentId && byId.has(c.parentId) ? c.parentId : c.id;
+        setDraft(freshDraft(myUid, myName));
+        setDraftNo((n) => n + 1);
+        setReplyTo(top);
+    }
+    function cancelReply() {
+        setDraft(freshDraft(myUid, myName));
+        setDraftNo((n) => n + 1);
+        setReplyTo(null);
+    }
+    const replyCount = (id: string) => comments.filter((c) => c.parentId === id).length;
+    // The reply box goes after the last reply of the comment you're answering.
+    const replyBoxAfter = (index: number) => {
+        if (!replyTo) return false;
+        const c = byId.get(blocks[index].id);
+        if (!c || (c.id !== replyTo && c.parentId !== replyTo)) return false;
+        const next = blocks[index + 1] ? byId.get(blocks[index + 1].id) : undefined;
+        return !next || next.parentId !== replyTo;
+    };
+    const sendButton = (
+        <button type="button" className="btn-primary comment-thread__send" disabled={sending || !canSend} onClick={() => void send()}
+            title="Send (Shift + Enter)" aria-label="Send">
+            <SendHorizontal size={15} aria-hidden="true" />
+        </button>
+    );
+
     return (
         <div className={`comment-thread comment-thread--blocks${variant === "chat" ? " comment-thread--chat" : ""}`}>
             {error && <p className="business-error" role="alert">{error}</p>}
@@ -219,11 +267,15 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
                 {blocks.length === 0 && (
                     <p className="comment-thread__empty"><MessageCircle size={14} aria-hidden="true" /> {variant === "chat" ? "No messages yet. Say hello." : "No comments yet."}</p>
                 )}
-                {blocks.map((block) => {
+                {blocks.map((block, index) => {
                     const c = byId.get(block.id);
                     const mine = c?.authorUid === myUid;
+                    const isReply = Boolean(c?.parentId && byId.has(c.parentId));
+                    const liked = Boolean(c?.likes.includes(myUid));
+                    const replies = c && !isReply ? replyCount(c.id) : 0;
                     return (
-                        <div key={block.id} className={`comment-thread__block${mine ? " comment-thread__block--mine" : ""}`}>
+                        <div key={block.id} className="comment-thread__item">
+                        <div className={`comment-thread__block${mine ? " comment-thread__block--mine" : ""}${isReply ? " comment-thread__block--reply" : ""}`}>
                             {/* Only comment blocks carry the name themselves. */}
                             {block.type !== "comment" && c && (
                                 <div className="comment-block__head"><strong>{c.authorName || "Someone"}</strong><span>{commentTime(c.createdAt)}</span></div>
@@ -233,18 +285,41 @@ export default function CommentThread({ businessId, place, myUid, myName, canMod
                                 <button type="button" className="comment-thread__remove" title="Remove" aria-label="Remove this"
                                     onClick={() => onDeleteBlock(block.id)}><X size={12} aria-hidden="true" /></button>
                             )}
+                            {c && (
+                                <div className="comment-actions">
+                                    <LikeButton liked={liked} count={c.likes.length}
+                                        onToggle={() => likeComment(businessId, c.id, !liked).catch((e) => setError(e instanceof Error ? e.message : "Couldn't save your like."))} />
+                                    <button type="button" onClick={() => startReply(c)} title="Reply" aria-label={`Reply to ${c.authorName || "this"}`}>
+                                        <MessageCircle size={15} aria-hidden="true" />
+                                        <span>{replies > 0 ? `${replies} ${replies === 1 ? "reply" : "replies"}` : "Reply"}</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                        {replyBoxAfter(index) && (
+                            <>
+                                <div className="comment-thread__reply-label">
+                                    Replying to {byId.get(replyTo!)?.authorName || "this comment"}
+                                    <button type="button" onClick={cancelReply}>Cancel</button>
+                                </div>
+                                <div className="comment-thread__reply-box" aria-label="Write a reply">
+                                    <div key={draftNo} className="comment-thread__draft-block">{renderer(draft)}</div>
+                                    {sendButton}
+                                </div>
+                            </>
+                        )}
                         </div>
                     );
                 })}
                 <div ref={endRef} />
             </div>
-            <div className="comment-thread__draft" aria-label={placeholder}>
-                <div key={draftNo} className="comment-thread__draft-block">{renderer(draft)}</div>
-                <button type="button" className="btn-primary comment-thread__send" disabled={sending || !canSend} onClick={() => void send()}
-                    title="Send (Shift + Enter)" aria-label="Send">
-                    <SendHorizontal size={15} aria-hidden="true" />
-                </button>
-            </div>
+            {/* While you reply, the box sits under that comment instead. */}
+            {!(replyTo && byId.has(replyTo)) && (
+                <div className="comment-thread__draft" aria-label={placeholder}>
+                    <div key={draftNo} className="comment-thread__draft-block">{renderer(draft)}</div>
+                    {sendButton}
+                </div>
+            )}
         </div>
     );
 }

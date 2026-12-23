@@ -1279,3 +1279,24 @@
 .public-card__actions { display: flex; align-items: center; gap: 8px; margin-top: auto; }
 .public-card__actions button { width: auto; }
 @media (max-width: 600px) { .public-cards { grid-template-columns: 1fr; } }
+
+/* 2026-12-22 (Shaq): the line under a comment: a heart and a reply bubble.
+   The heart fills up, pops and stays purple (the app purple #795CFF in light, a lighter one in dark). */
+.comment-actions { display: flex; align-items: center; gap: 10px; padding: 0 0 2px 16px; font-size: 0.8rem; color: var(--text-muted); }
+.comment-actions button, .like-button { width: auto; display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px; border: 0; background: none; box-shadow: none; color: inherit; font-size: 0.8rem; cursor: pointer; }
+.comment-actions button:hover, .like-button:hover { color: var(--text-base); background: none; box-shadow: none; }
+.like-button.like-button--on, .comment-actions .like-button.like-button--on { color: #9C86FF; }
+:root[data-theme="light"] .like-button.like-button--on, :root[data-theme="light"] .comment-actions .like-button.like-button--on { color: #795CFF; }
+.like-button svg { transition: transform 0.15s ease; }
+.like-button--pop svg { animation: like-pop 0.45s ease; }
+@keyframes like-pop {
+  0% { transform: scale(1); fill-opacity: 0.2; }
+  35% { transform: scale(0.75); fill-opacity: 0.6; }
+  70% { transform: scale(1.35); fill-opacity: 1; }
+  100% { transform: scale(1); fill-opacity: 1; }
+}
+.comment-thread__block--reply { margin-left: 28px; padding-left: 10px; border-left: 2px solid var(--border-btn); border-radius: 0; }
+.comment-thread__reply-box { margin-left: 28px; display: flex; align-items: flex-start; gap: 6px; padding: 4px 0 6px 10px; border-left: 2px solid var(--border-btn); }
+.comment-thread__reply-box .comment-thread__draft-block { flex: 1; min-width: 0; }
+.comment-thread__reply-label { font-size: 0.78rem; color: var(--text-muted); margin-left: 28px; padding: 4px 0 0 12px; display: flex; gap: 8px; align-items: center; }
+.comment-thread__reply-label button { width: auto; padding: 0 6px; font-size: 0.78rem; }

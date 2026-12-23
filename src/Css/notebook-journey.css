@@ -772,6 +772,20 @@
   padding-left: 1.25em;
 }
 
+/* 2026-12-22 (Shaq): a new list's first line is its title: no dot and
+   bold, like a checklist's title. The lines under it (made with Enter)
+   get the dots. */
+.rich-text-input--titled p:first-child {
+  padding-left: 0;
+  font-weight: 700;
+}
+.rich-text-input--titled p:first-child::before {
+  content: none;
+}
+.rich-text--empty .rich-text-input--lines.rich-text-input--titled::before {
+  padding-left: 0;
+}
+
 /* ── Checklist items ──────────────────────────────────────────────────── */
 /* A checked item is struck through and faded, as before. */
 .rich-text--checked .rich-text-input {

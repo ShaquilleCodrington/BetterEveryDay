@@ -165,14 +165,15 @@ export default function NodeGraph({ userId, version, community = false, showcase
                 ? buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? ""))
                 // 2026-12-22 (Shaq): BetterEveryDay's own nodes show with
                 // everything shared in Knowledge Nodes; My Nodes is only yours.
-                : community ? withOfficialNodes(buildCommunityGraph(userId),
-                        buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? "")))
+                // 2026-12-22 (Shaq): Community gets the same filters.
+                : community ? filtered(withOfficialNodes(buildCommunityGraph(userId),
+                        buildCommunityGraph(userId, SHOWCASE, id => showcasePagePath(showcaseSlug(id) ?? ""))), filters, userId)
                     : filtered(buildNodeGraph(userId), filters, userId)),
         [userId, version, community, showcase, filters]);
 
     // 2026-12-22 (Shaq): where you've stepped down to, and which "+ more"
     // you opened. Only in My Nodes.
-    const stepping = Boolean(filters) && !community && !showcase;
+    const stepping = Boolean(filters) && !showcase;
     const [focusId, setFocusId] = useState<string | null>(null);
     const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
     const view = useMemo(() => {
@@ -363,7 +364,7 @@ export default function NodeGraph({ userId, version, community = false, showcase
                 }}>
                     <span style={{ opacity: 0.65, fontSize: "13px" }}>
                         {stepping
-                            ? "Click a node to step down to it, and click it again to open its page. \"+ more\" shows the rest. Drag to move or pan, and scroll to zoom."
+                            ? "Click a node to step down to it, and click it again to open its page. A name with \"+ more\" shows the rest of that node's children. Drag to move or pan, and scroll to zoom."
                             : "Click a node to open its page. Drag to move or pan, and scroll to zoom."}
                     </span>
                     {data.nodes.length > 0 && (
@@ -372,7 +373,7 @@ export default function NodeGraph({ userId, version, community = false, showcase
                 </div>
                 {/* 2026-12-22 (Shaq): where you are, and the way back up. */}
                 {stepping && (
-                    <nav className="node-path" aria-label="Where you are in your nodes">
+                    <nav className="node-path" aria-label="Where you are in the graph">
                         <button type="button" className={focusId ? undefined : "btn-primary"} onClick={() => stepTo(null)}>Top</button>
                         {view.path.map((node) => (
                             <span key={node.id} className="node-path__step">

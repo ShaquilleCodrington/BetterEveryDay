@@ -169,6 +169,10 @@ export interface ListBlock extends BaseBlock {
     type: "list";
 
     content: string;
+    // 2026-12-22 (Shaq): the first line is the list's title (no dot);
+    // the items below it get the dots. New lists only; older lists
+    // (missing) keep a dot on every line.
+    titled?: boolean;
 }
 
 export interface DividerBlock extends BaseBlock {
