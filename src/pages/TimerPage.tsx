@@ -1,7 +1,8 @@
 // ======================================================
 // TimerPage.tsx
 // ------------------------------------------------------
-// Floating timer window.
+// The timer in its own tab (2026-12-24: next to your other tabs,
+// not a pop-up window).
 // Owns timer state and connects the display and controls.
 //
 // Also broadcasts countdown progress so the background
@@ -13,48 +14,13 @@
 //   - localStorage keys, so the effect also syncs if the
 //     timer is opened in its own Electron window
 // ======================================================
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback } from "react";
 import TimerControls from "../Components/Timer/TimerControls";
-import { formatTime } from "../Components/Timer/FormatTime";
-import { playNotificationSound } from "../Data/notificationSound";
-import { getNotificationBehaviorSettings } from "../Data/notificationSettings";
-
-const DEFAULT_MINUTES = 60;
-
-// Fires the "timer finished" notification. Goes through the Electron
-// bridge when it's available (real desktop popup, no sound yet — see
-// preload.cjs / main.js). Falls back to the browser Notification API
-// so this still does something sensible when the timer page is opened
-// in a plain browser tab during development.
-function notifyTimerFinished(originalDuration: number)
-{
-    const body = originalDuration > 0
-        ? `Your ${formatTime(originalDuration)} timer is up.`
-        : "Time's up.";
-
-    console.log("[renderer] notifyTimerFinished fired. window.electron present:", !!window.electron);
-
-    if (window.electron?.notifyTimerComplete)
-    {
-        window.electron.notifyTimerComplete({ title: "Timer finished", body });
-        return;
-    }
-
-    console.log("[renderer] falling back to browser Notification API. permission:", typeof Notification !== "undefined" ? Notification.permission : "Notification unavailable");
-
-    if (typeof Notification === "undefined") return;
-
-    if (Notification.permission === "granted")
-    {
-        new Notification("Timer finished", { body });
-    }
-    else if (Notification.permission !== "denied")
-    {
-        Notification.requestPermission().then(permission => {
-            if (permission === "granted") new Notification("Timer finished", { body });
-        });
-    }
-}
+// 2026-12-24 (Shaq): the time lives in one shared clock (timerClock.ts),
+// so this tab and the floating timer on your page show the same
+// countdown, and a tab the browser puts to sleep doesn't lose time.
+import { pauseClock, resetClock, setDuration, startClock, useTimerClock } from "../Components/Timer/timerClock";
+import { useTimerFinish } from "../Components/Timer/timerFinish";
 
 function broadcastTimerProgress(running: boolean, progress: number) {
     localStorage.setItem("timer-running", String(running));
@@ -87,68 +53,18 @@ function useTimerBlackHoleSetting(key: string, defaultValue: string) {
 }
 
 export default function TimerPage() {
-    const [remainingSeconds, setRemainingSeconds] = useState(DEFAULT_MINUTES * 60);
-    const [originalDuration, setOriginalDuration] = useState(DEFAULT_MINUTES * 60);
-
-    const [isRunning, setIsRunning] = useState(false);
+    const { clock, left: remainingSeconds, running: isRunning } = useTimerClock();
+    const originalDuration = clock.duration;
 
     // Brief "just finished" visual state -- drives a few seconds of
-    // flash/glow on the display, then settles back down on its own
-    // (see .timer-complete in App.css). Not a persistent banner; the
-    // OS notification is what sticks around.
+    // flash/glow, then settles back down on its own (.timer-complete).
     const [justCompleted, setJustCompleted] = useState(false);
-
-    // Guards against notifying more than once for the same run --
-    // without this, the completion effect below could double-fire
-    // (e.g. under React StrictMode double-invoke in dev).
-    const hasNotifiedRef = useRef(false);
-
-    // Tracks whether the countdown has actually been started at least
-    // once for the current duration. Without this, simply dialing the
-    // timer to 00:00 (or landing on 0 via a reset) makes remainingSeconds
-    // hit 0 with nothing having run, which would otherwise fire a
-    // "timer finished" notification for a timer that never started.
-    const hasStartedRef = useRef(false);
+    useTimerFinish(setJustCompleted);
 
     // Timer background & effects settings
     const [timerBg, setTimerBg] = useTimerBg();
     const [timerBlackHole, setTimerBlackHole] = useTimerBlackHoleSetting("timer-blackhole", "true");
     const [timerBlackHoleParticles, setTimerBlackHoleParticles] = useTimerBlackHoleSetting("timer-blackhole-particles", "true");
-
-    // Countdown tick
-    useEffect(() => {
-        if (!isRunning) return;
-
-        const interval = setInterval(() => {
-            setRemainingSeconds(prev => {
-                if (prev <= 1) {
-                    setIsRunning(false);
-                    return 0;
-                }
-                return prev - 1;
-            });
-        }, 1000);
-
-        return () => clearInterval(interval);
-    }, [isRunning]);
-
-    // Fire the completion notification + visual flash the moment the
-    // countdown reaches zero. Separate from the tick effect above so it
-    // only ever runs once per completion, however remainingSeconds got
-    // to 0.
-    useEffect(() => {
-        if (remainingSeconds === 0) {
-            if (hasStartedRef.current && !hasNotifiedRef.current) {
-                hasNotifiedRef.current = true;
-                const { flashEnabled, osNotificationEnabled } = getNotificationBehaviorSettings();
-                setJustCompleted(flashEnabled);
-                if (osNotificationEnabled) notifyTimerFinished(originalDuration);
-                playNotificationSound();
-            }
-        } else {
-            hasNotifiedRef.current = false;
-        }
-    }, [remainingSeconds, originalDuration]);
 
     // Broadcast progress whenever running state or remaining time changes
     useEffect(() => {
@@ -163,27 +79,10 @@ export default function TimerPage() {
         return () => broadcastTimerProgress(false, 0);
     }, []);
 
-    // =========================
-    // SYNC HELPERS
-    // =========================
-    function handleTimeChange(newTotalSeconds: number) {
-        setJustCompleted(false);
-        setRemainingSeconds(newTotalSeconds);
-        setOriginalDuration(newTotalSeconds);
-        // Picking a new duration (including 00:00) means nothing has
-        // run yet for it -- don't let a stale "started" flag from a
-        // previous run trigger a notification.
-        hasStartedRef.current = false;
-    }
-
-    function handleStart() { setJustCompleted(false); setIsRunning(true); hasStartedRef.current = true; }
-    function handlePause() { setIsRunning(false); }
-    function handleReset() {
-        setJustCompleted(false);
-        setRemainingSeconds(originalDuration);
-        setIsRunning(false);
-        hasStartedRef.current = false;
-    }
+    function handleTimeChange(newTotalSeconds: number) { setJustCompleted(false); setDuration(newTotalSeconds); }
+    function handleStart() { setJustCompleted(false); startClock(); }
+    function handlePause() { pauseClock(); }
+    function handleReset() { setJustCompleted(false); resetClock(); }
 
     const bgOptions = [
         { value: "starfield", label: "Starfield" },
@@ -245,7 +144,7 @@ export default function TimerPage() {
 
                 {/* Window controls — outside the starfield conditional,
                     so these always render regardless of background */}
-                <div className="timer-settings-group timer-window-controls">
+                {window.electron && <div className="timer-settings-group timer-window-controls">
                     <button
                         className="timer-pill"
                         onClick={() => window.electron?.minimizeWindow()}
@@ -258,7 +157,7 @@ export default function TimerPage() {
                     >
                         ▢
                     </button>
-                </div>
+                </div>}
             </div>
 
             <TimerControls

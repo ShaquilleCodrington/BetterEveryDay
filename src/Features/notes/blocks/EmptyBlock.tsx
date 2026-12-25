@@ -52,9 +52,14 @@ export default function EmptyBlock({
     }, [block.content]);
 
     function change(newValue: string) {
-        if (newValue.startsWith("/")) {
+        // 2026-12-23 (Shaq): "/" on a later line opens the menu too, the
+        // same as in a text block (the words above stay; the new block
+        // goes after them).
+        const lastLine = newValue.split("\n").pop() ?? "";
+        const command = newValue.startsWith("/") && !newValue.includes("\n") ? newValue : lastLine;
+        if (command.startsWith("/") && !/\s/.test(command)) {
             setShowSlashMenu(true);
-            setSlashQuery(newValue.substring(1).toLowerCase());
+            setSlashQuery(command.substring(1).toLowerCase());
         } else if (showSlashMenu && slashQuery !== "") {
             setShowSlashMenu(false);
             setSlashQuery("");
@@ -70,6 +75,13 @@ export default function EmptyBlock({
         setShowSlashMenu(false);
         setSlashQuery("");
         
+        const lines = value.split("\n");
+        if (lines.length > 1 && (lines[lines.length - 1] ?? "").startsWith("/"))
+        {
+            const keep = lines.slice(0, -1).join("\n").replace(/\n+$/, "");
+            onConvertBlock(block.id, command as BlockType, { splitKeep: keep });
+            return;
+        }
         switch (command) {
             case "divider":
                 onConvertBlock(block.id, "divider", null);

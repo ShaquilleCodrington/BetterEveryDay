@@ -1,3 +1,4 @@
+import TaskPicker from "../Components/TaskPicker";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 
 import type { Journey } from "../Features/journey/types";
@@ -1117,91 +1118,10 @@ useEffect(() => {
                                     </button>
                                 </Tooltip>
 
+                                {/* 2026-12-23 (Shaq): one picker, with search, Show completed and due dates. */}
                                 {showTaskPicker && (
-                                <div
-                                    className={`popover-panel${smoothScroll ? "" : " no-motion"}`}
-                                    style={{
-                                        width: "100%",
-                                        boxSizing: "border-box",
-                                        marginTop: "8px",
-                                        background: "#1a1a2e",
-                                        borderRadius: 8,
-                                        boxShadow:
-                                            "0 8px 24px rgba(0,0,0,.35)",
-                                        maxHeight: "320px",
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        overflow: "hidden",
-                                    }}
-                                >
-                                    <h4
-                                        style={{
-                                            margin: 0,
-                                            padding: "12px 12px 8px 12px",
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        Select Task
-                                    </h4>
-
-                                    {/* Only this inner list scrolls; header and
-                                        footer stay pinned. `minHeight: 0` is
-                                        required here — without it a flex child
-                                        won't shrink below its content size, and
-                                        overflow/scroll silently stops working. */}
-                                    <div
-                                        style={{
-                                            overflowY: "auto",
-                                            overflowX: "hidden",
-                                            padding: "0 12px",
-                                            flex: "1 1 auto",
-                                            minHeight: 0,
-                                        }}
-                                    >
-                                        {tasks.length === 0 ? (
-                                            <div
-                                                style={{
-                                                    padding: "10px 0",
-                                                    opacity: 0.7,
-                                                }}
-                                            >
-                                                No tasks available.
-                                            </div>
-                                        ) : (
-                                            tasks.map((task) => (
-                                                <div
-                                                    key={task.id}
-                                                    onClick={() =>
-                                                        handleInsertTaskBlock(task.id)
-                                                    }
-                                                    style={{
-                                                        padding: "10px",
-                                                        cursor: "pointer",
-                                                        overflowWrap: "anywhere",
-                                                        borderBottom:
-                                                            "1px solid rgba(255,255,255,.15)",
-                                                    }}
-                                                >
-                                                    {task.title}
-                                                </div>
-                                            ))
-                                        )}
-                                    </div>
-
-                                    <div
-                                        style={{
-                                            padding: "8px 12px 12px 12px",
-                                            flexShrink: 0,
-                                        }}
-                                    >
-                                        <button
-                                            onClick={() => setShowTaskPicker(false)}
-                                        >
-                                            Close
-                                        </button>
-                                    </div>
-                                </div>
-                            )}
+                                    <TaskPicker tasks={tasks} onPick={handleInsertTaskBlock} onClose={() => setShowTaskPicker(false)} smoothScroll={smoothScroll} />
+                                )}
                         </div>
 
                         </div>

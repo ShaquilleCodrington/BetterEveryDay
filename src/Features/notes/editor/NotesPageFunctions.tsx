@@ -1469,6 +1469,8 @@ export function useNotesPageFunctions({
             type,
             content,
             ...(type === "comment" ? { by: commentAuthor() } : {}),
+            // 2026-12-23 (Shaq): a list made here starts with its title line too.
+            ...(type === "list" ? { titled: true } : {}),
             createdAt: now,
             updatedAt: now,
         } as Block;

@@ -499,6 +499,261 @@
     color: var(--text-primary);
 }
 
+/* ==========================================================
+   FLOATING TIMER (2026-12-24 (Shaq))
+   The same timer, floating on your page (FloatingTimer.tsx),
+   shaped like a stopwatch: a round face in a 3D metal bezel,
+   a knob on top (options) and a side button (hide). It keeps
+   its shape when resized; the numbers grow with it
+   (container units). Faces: TimerFace.tsx.
+========================================================== */
+.floating-timer {
+    position: fixed;
+    z-index: 890;              /* over the page, under reminders and the round button */
+    user-select: none;
+    --metal: linear-gradient(145deg, #ffffff 0%, #dcdce6 20%, #a3a3b6 46%, #74748a 52%, #c4c4d2 78%, #f6f6fa 100%);
+    --metal-edge: rgba(70, 70, 90, 0.55);
+}
+:root:not([data-theme="light"]) .floating-timer {
+    --metal: linear-gradient(145deg, #a7a3c6 0%, #5a5678 22%, #2c2a44 48%, #1a1930 52%, #48456a 78%, #9490b8 100%);
+    --metal-edge: rgba(0, 0, 0, 0.6);
+}
+/* The 3D ring around the face. */
+.floating-timer-bezel {
+    position: absolute;
+    inset: 0;
+    padding: 3.4%;             /* of the width, so it grows with the timer */
+    border-radius: 50%;
+    background: var(--metal);
+    box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.35),
+        0 2px 5px rgba(0, 0, 0, 0.30),
+        inset 0 2px 1px rgba(255, 255, 255, 0.75),
+        inset 0 -3px 3px rgba(0, 0, 0, 0.35),
+        0 0 0 1px var(--metal-edge);
+    cursor: grab;
+    touch-action: none;
+}
+.floating-timer-bezel:active { cursor: grabbing; }
+.floating-timer-face {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--bg-menu);
+    /* Set into the ring: a soft shadow along the inside edge. */
+    box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.40), inset 0 0 0 1px rgba(0, 0, 0, 0.30);
+    container-type: size;
+}
+.timer-face-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.timer-face-art--stars,
+.timer-face-swatch.timer-face-art--stars {
+    background:
+        radial-gradient(1.2px 1.2px at 18% 30%, #fff, transparent),
+        radial-gradient(1px 1px at 32% 70%, #fffc, transparent),
+        radial-gradient(1.5px 1.5px at 48% 22%, #fff, transparent),
+        radial-gradient(1px 1px at 62% 58%, #fffb, transparent),
+        radial-gradient(1.2px 1.2px at 76% 34%, #fff, transparent),
+        radial-gradient(1px 1px at 86% 72%, #fffa, transparent),
+        radial-gradient(1px 1px at 26% 48%, #cce0ff, transparent),
+        radial-gradient(1px 1px at 70% 84%, #cce0ff, transparent),
+        radial-gradient(ellipse at 30% 25%, rgba(70, 25, 180, 0.55), transparent 60%),
+        radial-gradient(ellipse at 75% 80%, rgba(30, 50, 170, 0.45), transparent 55%),
+        #04041a;
+}
+.timer-face-art--city,
+.timer-face-swatch.timer-face-art--city {
+    background:
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'><g fill='%230a0818'><rect x='0' y='30' width='18' height='30'/><rect x='16' y='18' width='16' height='42'/><rect x='34' y='34' width='14' height='26'/><rect x='48' y='12' width='20' height='48'/><rect x='70' y='26' width='16' height='34'/><rect x='86' y='6' width='18' height='54'/><rect x='106' y='28' width='14' height='32'/><rect x='120' y='16' width='22' height='44'/><rect x='144' y='32' width='14' height='28'/><rect x='158' y='20' width='18' height='40'/><rect x='176' y='36' width='24' height='24'/></g><g fill='%23ffd98a' opacity='.8'><rect x='20' y='24' width='2' height='2'/><rect x='26' y='32' width='2' height='2'/><rect x='52' y='18' width='2' height='2'/><rect x='60' y='30' width='2' height='2'/><rect x='90' y='14' width='2' height='2'/><rect x='96' y='26' width='2' height='2'/><rect x='92' y='40' width='2' height='2'/><rect x='124' y='22' width='2' height='2'/><rect x='132' y='34' width='2' height='2'/><rect x='162' y='26' width='2' height='2'/><rect x='168' y='38' width='2' height='2'/><rect x='74' y='34' width='2' height='2'/></g></svg>") bottom / 100% 42% no-repeat,
+        radial-gradient(1px 1px at 22% 20%, #fff, transparent),
+        radial-gradient(1px 1px at 58% 14%, #fffc, transparent),
+        radial-gradient(1px 1px at 80% 28%, #fffb, transparent),
+        linear-gradient(#0b0a2a, #2a1446 70%, #45205a);
+}
+.timer-face-swatch.timer-face-art--paper { background: var(--bg-menu); }
+.timer-face-swatch.timer-face-art--yours { background: linear-gradient(135deg, #04041a 0 48%, #fcfcfc 52%); }
+/* Words on a dark face, or on a light one. */
+.floating-timer-face[data-tone="light"] {
+    color: rgba(255, 255, 255, 0.95);
+    --text-base: rgba(255, 255, 255, 0.92);
+    --text-muted: rgba(255, 255, 255, 0.82);
+    --text-faint: rgba(255, 255, 255, 0.58);
+    --bg-panel: rgba(0, 0, 0, 0.35);
+    --bg-panel-hover: rgba(255, 255, 255, 0.14);
+    --border-panel: rgba(255, 255, 255, 0.28);
+    --border-panel-hover: rgba(255, 255, 255, 0.55);
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+.floating-timer-face[data-tone="dark"] {
+    color: hsl(25 20% 11%);
+    --text-base: hsl(25 20% 11% / 0.92);
+    --text-muted: hsl(25 20% 11% / 0.78);
+    --text-faint: hsl(25 20% 11% / 0.55);
+    --bg-panel: rgba(255, 255, 255, 0.55);
+    --bg-panel-hover: rgba(0, 0, 0, 0.06);
+    --border-panel: rgba(0, 0, 0, 0.28);
+    --border-panel-hover: rgba(0, 0, 0, 0.50);
+}
+.floating-timer .floating-timer-face .timer-unit-label { color: var(--text-faint) !important; }
+.floating-timer .floating-timer-face .timer-btn:hover { color: var(--text-base); }
+.floating-timer-numbers {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 4cqh 9cqw 0;
+    box-sizing: border-box;
+}
+.floating-timer.timer-complete .floating-timer-face { animation: timer-complete-bg 1.4s ease-in-out 3; }
+/* The knob on top (the stopwatch's crown): opens the options. */
+.floating-timer-knob {
+    position: absolute;
+    top: -20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max(34px, 13%);
+    height: 26px;
+    padding: 0;
+    border: none;
+    border-radius: 9px 9px 3px 3px;
+    background: var(--metal);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
+    cursor: pointer;
+    z-index: -1;               /* tucked behind the ring, like a real crown */
+}
+.floating-timer-knob::before {          /* grip lines */
+    content: "";
+    position: absolute;
+    left: 22%; right: 22%; top: 5px; height: 8px;
+    background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 5px);
+    border-radius: 2px;
+}
+.floating-timer-knob:hover,
+.floating-timer-knob[aria-expanded="true"] { filter: brightness(1.12); }
+/* The side button (top right, like a stopwatch's pusher): hides it. */
+.floating-timer-pusher {
+    position: absolute;
+    left: 85.4%;
+    top: 14.6%;
+    transform: translate(-15%, -85%) rotate(45deg);
+    width: 26px;
+    height: 20px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 6px 6px 3px 3px;
+    background: var(--metal);
+    color: rgba(30, 30, 45, 0.85);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
+    cursor: pointer;
+    z-index: -1;
+}
+.floating-timer-pusher svg { transform: rotate(-45deg); }
+:root:not([data-theme="light"]) .floating-timer-pusher { color: rgba(235, 235, 255, 0.9); }
+.floating-timer-pusher:hover { filter: brightness(1.12); }
+.floating-timer-menu {
+    position: absolute;
+    bottom: calc(100% + 26px);
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    width: min(320px, calc(100vw - 16px));
+    padding: 10px;
+    box-sizing: border-box;
+    background: var(--bg-menu);
+    border: 1px solid var(--border-panel-hover);
+    border-radius: 14px;
+    box-shadow: var(--shadow-panel);
+    z-index: 2;
+    cursor: default;
+}
+.floating-timer-menu.is-below { bottom: auto; top: calc(100% + 8px); }
+.floating-timer-menu.is-right { left: auto; right: 0; transform: none; }
+.floating-timer-menu.is-left { left: 0; transform: none; }
+.floating-timer-menu-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.floating-timer-menu .timer-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 10px; }
+.floating-timer-menu-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-faint); text-align: center; }
+/* The looping face picker. */
+.timer-face-picker { display: flex; align-items: center; gap: 4px; position: relative; }
+.timer-face-nudge {
+    flex: none; width: 26px; height: 26px; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 50%; border: 1px solid var(--border-btn); background: var(--bg-btn); color: var(--text-muted); cursor: pointer;
+}
+.timer-face-row {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    padding: 2px;
+}
+.timer-face-row::-webkit-scrollbar { display: none; }
+.timer-face-option {
+    flex: none;
+    width: 76px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 5px 4px;
+    font-size: 11px; line-height: 1.2; text-align: center;
+    color: var(--text-muted);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+}
+.timer-face-option:hover { background: var(--bg-btn-hover); }
+.timer-face-option.is-chosen { border-color: var(--border-btn-hover); color: var(--text-base); font-weight: 600; }
+.timer-face-swatch {
+    width: 48px; height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--border-panel-hover);
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.35);
+    display: block;
+}
+.timer-face-colour-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; bottom: 0; right: 40px; }
+/* The quick times live in the knob's options. */
+.floating-timer .timer-presets { display: none; }
+.floating-timer .timer-controls { gap: clamp(2px, 3cqh, 10px); }
+.floating-timer .timer-unit-value,
+.floating-timer .timer-unit-input {
+    /* Fits inside the round face (2 or 3 number groups). */
+    font-size: clamp(20px, min(19cqw, calc(100cqh - 125px)), 170px);
+}
+.floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-value,
+.floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-input {
+    font-size: clamp(18px, min(10.5cqw, calc(100cqh - 125px)), 120px);
+}
+.floating-timer .arrow-group { gap: clamp(1px, 1.5cqh, 6px); }
+.floating-timer .timer-btn { padding: 4px 12px; font-size: 13px; }
+.floating-timer .timer-btn--arrow { padding: 2px 12px; font-size: 11px; }
+/* The arrows and buttons show while the pointer is over it (always on
+   touch screens, which have no hover). */
+.floating-timer:hover .timer-chrome,
+.floating-timer:focus-within .timer-chrome { opacity: 1; pointer-events: auto; }
+@media (hover: none) { .floating-timer .timer-chrome { opacity: 1; pointer-events: auto; } }
+.floating-timer-size {
+    position: absolute; left: 85.4%; top: 85.4%;
+    width: 18px; height: 18px;
+    transform: translate(-30%, -30%);
+    cursor: nwse-resize;
+    border-radius: 50%;
+    background: var(--metal);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--metal-edge);
+    touch-action: none;
+}
+.floating-timer-size::after {
+    content: ""; position: absolute; inset: 5px;
+    background: linear-gradient(135deg, transparent 40%, rgba(0,0,0,.45) 40% 55%, transparent 55%);
+}
+
 /* ════ Note page (was NotePage.css) ════ */
 
 /* =========================================================

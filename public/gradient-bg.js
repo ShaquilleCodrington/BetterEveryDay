@@ -64,13 +64,18 @@
     if (isLight()) {
       const p = 'gradient-light-';
       return {
-        h1: parseFloat(localStorage.getItem(`${p}h1`) ?? '218'),   // #E4E7EC
-        s1: parseFloat(localStorage.getItem(`${p}s1`) ?? '17'),
-        l1: parseFloat(localStorage.getItem(`${p}l1`) ?? '91'),
-        h2: parseFloat(localStorage.getItem(`${p}h2`) ?? '240'),   // #FCFCFD
-        s2: parseFloat(localStorage.getItem(`${p}s2`) ?? '20'),
-        l2: parseFloat(localStorage.getItem(`${p}l2`) ?? '99'),
-        angle: parseFloat(localStorage.getItem(`${p}angle`) ?? '158'),
+        // 2026-12-24 (Shaq): a slightly metallic version of the page
+        // colour for about 75% of the screen, fading smoothly into a deep
+        // metallic black in the bottom-right corner
+        // (was #E4E7EC -> #FCFCFD at 158deg).
+        h1: parseFloat(localStorage.getItem(`${p}h1`) ?? '42'),    // #F1EDE4
+        s1: parseFloat(localStorage.getItem(`${p}s1`) ?? '30'),
+        l1: parseFloat(localStorage.getItem(`${p}l1`) ?? '92'),
+        h2: parseFloat(localStorage.getItem(`${p}h2`) ?? '240'),   // #0D0D12
+        s2: parseFloat(localStorage.getItem(`${p}s2`) ?? '16'),
+        l2: parseFloat(localStorage.getItem(`${p}l2`) ?? '6'),
+        angle: parseFloat(localStorage.getItem(`${p}angle`) ?? '135'),
+        stop: parseFloat(localStorage.getItem(`${p}stop`) ?? '75'),   // % that stays white
       };
     }
     const mood = localStorage.getItem('active-mood') || 'Focused';
@@ -110,7 +115,10 @@
   }
 
   function paint(grad) {
-    el.style.background = `linear-gradient(${grad.angle}deg, ${hslStr(grad.h1, grad.s1, grad.l1)}, ${hslStr(grad.h2, grad.s2, grad.l2)})`;
+    // 2026-12-24 (Shaq): `stop` keeps the first colour solid for that
+    // share of the screen before it starts fading (light mode).
+    const hold = grad.stop ? ` ${grad.stop}%` : '';
+    el.style.background = `linear-gradient(${grad.angle}deg, ${hslStr(grad.h1, grad.s1, grad.l1)}${hold}, ${hslStr(grad.h2, grad.s2, grad.l2)})`;
   }
 
   function stopAnimation() {
@@ -137,6 +145,7 @@
         s2: lerp(start.s2, target.s2, eased),
         l2: lerp(start.l2, target.l2, eased),
         angle: lerp(start.angle, target.angle, eased),
+        stop: lerp(start.stop ?? 0, target.stop ?? 0, eased),
       });
 
       if (t < 1) {

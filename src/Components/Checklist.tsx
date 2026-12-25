@@ -175,15 +175,24 @@ export default function CheckList(
             return;
         }
 
-        if (rich)
+        // 2026-12-23 (Shaq): a new checklist gets its first lines a moment
+        // after it opens, so this waits for them (and runs again when they
+        // arrive); you can type the title straight away.
+        const timer = window.setTimeout(() =>
         {
-            editorRefs.current[firstItem.id]?.commands.focus("start");
-            return;
-        }
+            if (rich)
+            {
+                editorRefs.current[firstItem.id]?.commands.focus("start");
+                return;
+            }
 
-        inputRefs.current[firstItem.id]?.focus();
+            inputRefs.current[firstItem.id]?.focus();
+        }, 0);
 
-    }, [focused]);
+        return () => window.clearTimeout(timer);
+
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [focused, items[0]?.id]);
 
     // ==================================================
     // Auto Resize

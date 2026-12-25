@@ -1,12 +1,17 @@
 // ======================================================
 // openTimer.ts                 (added 2026-12-04)
 // ------------------------------------------------------
-// Opens the countdown timer (the /timer page).
+// Opens the countdown timer.
 //
-// In the desktop app, Electron opens its floating timer
-// window, as before. On the web and on phones there is no
-// Electron, so the timer opens in its own browser window
-// (a new tab on phones). The timer itself is unchanged.
+// 2026-12-24 (Shaq): the Timer button now shows the
+// floating timer on your page (FloatingTimer.tsx); press
+// it again to tuck the timer away. It keeps counting
+// either way.
+//
+// The timer can still open on its own (the /timer page),
+// now as the next tab over in the same browser window,
+// not a separate pop-up window. Both show the same
+// countdown (timerClock.ts).
 // ======================================================
 
 // The timer page's address in this app (works on the web and in the
@@ -16,7 +21,15 @@ export function getTimerUrl()
     return window.location.href.split("#")[0] + "#/timer";
 }
 
+// The floating timer listens for this (detail: "toggle" | "show" | "hide").
+export const FLOATING_TIMER_EVENT = "bettereveryday:floating-timer";
+
 export function openTimer()
+{
+    window.dispatchEvent(new CustomEvent(FLOATING_TIMER_EVENT, { detail: "toggle" }));
+}
+
+export function openTimerTab()
 {
     if (window.electron?.openTimer)
     {
@@ -24,11 +37,8 @@ export function openTimer()
         return;
     }
 
-    // Same size as the desktop timer window. Browsers that don't do
-    // pop-up windows (phones) open it in a new tab instead.
-    window.open(
-        getTimerUrl(),
-        "bettereveryday-timer",
-        "popup,width=300,height=330"
-    );
+    // No window size given, so the browser opens a normal tab next to
+    // this one (not a pop-up window). The name means pressing it again
+    // goes back to the same timer tab instead of opening another.
+    window.open(getTimerUrl(), "bettereveryday-timer");
 }

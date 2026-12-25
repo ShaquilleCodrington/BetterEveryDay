@@ -349,6 +349,10 @@
   -webkit-backdrop-filter: blur(var(--blur-panel));
 
   border-right: 1px solid var(--border-panel);
+  /* 2026-12-24 (Shaq): a drawn line on the top and left too, so the
+     panel stands as its own box when the tabs above it are gone. */
+  border-top: 1px solid var(--border-panel);
+  border-left: 1px solid var(--border-panel);
 
   min-height: 0;
   overflow: hidden;
@@ -1145,3 +1149,21 @@ button.day-hours__item { cursor: pointer; width: auto; }
 .state-card__error { color: rgb(255, 140, 120) !important; }
 :root[data-theme="light"] .state-card__error { color: rgb(150, 40, 20) !important; }
 .mood-task__where { font-size: var(--font-size-xs); color: var(--text-muted); margin: var(--space-md) 0 -4px; letter-spacing: 0.04em; }
+
+/* 2026-12-23 (Shaq): the "+ Add Task" picker on notebook and journey pages
+   (Components/TaskPicker.tsx): search, Show completed, due dates. */
+.task-picker { width: 100%; box-sizing: border-box; margin-top: 8px; background: #1a1a2e; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.35); max-height: 380px; display: flex; flex-direction: column; overflow: hidden; z-index: 1000; position: relative; }
+.task-picker__head { padding: 12px 12px 8px; display: grid; gap: 8px; flex-shrink: 0; }
+.task-picker__head h4 { margin: 0; }
+.task-picker__toggle { display: inline-flex; align-items: center; gap: 8px; width: auto; margin: 0; font-size: 0.85rem; text-transform: none; letter-spacing: normal; cursor: pointer; }
+.task-picker__toggle input { width: auto; margin: 0; }
+.task-picker__list { overflow-y: auto; overflow-x: hidden; padding: 0 12px; flex: 1 1 auto; min-height: 0; }
+.task-picker__row { display: flex; flex-direction: column; width: 100%; align-items: flex-start; gap: 2px; padding: 10px; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border-btn); border-radius: 0; box-shadow: none; color: inherit; cursor: pointer; }
+.task-picker__row:hover { background: hsl(0 0% 50% / 0.08); box-shadow: none; }
+.task-picker__title { overflow-wrap: anywhere; }
+.task-picker__due { font-size: 0.8rem; color: var(--text-muted); }
+.task-picker__due--late { font-weight: 600; }
+:root[data-theme="light"] .task-picker { background: var(--bg-solid); border: 1px solid var(--border-panel); }
+.task-picker__row--done .task-picker__title { text-decoration: line-through; opacity: 0.6; }
+.task-picker__empty { padding: 10px 0; opacity: 0.7; }
+.task-picker__foot { padding: 8px 12px 12px; flex-shrink: 0; }

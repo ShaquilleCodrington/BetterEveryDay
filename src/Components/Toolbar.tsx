@@ -6,6 +6,8 @@ import ContextHelpButton from "./ContextHelpButton";
 import Tooltip from "./Tooltip";
 // 2026-12-04: the timer opens on the web too (not only in Electron).
 import { openTimer } from "./Timer/openTimer";
+// 2026-12-24 (Shaq): the button shows the time left while it counts down.
+import { TimerButtonLabel } from "./Timer/FloatingTimer";
 import { SHOW_TOOLBAR_EVENT } from "./ThumbButton";
 import { getHideToolbarOnScroll, TOOLBAR_SETTING_EVENT } from "../Data/generalSettings";
 import { sync } from "../Services/Snapshot/syncManager";
@@ -252,11 +254,11 @@ async function handleSync() {
       </Tooltip>
 
       {/* Timer button — now sits next to Dashboard */}
-      <Tooltip text="Open the floating countdown timer">
+      <Tooltip text="Show or hide the countdown timer">
         {/* 2026-12-04: was window.electron.openTimer(), which only
             exists in the desktop app; on the web the button did nothing. */}
-        <button onClick={openTimer}>
-          Timer
+        <button onClick={openTimer} className="toolbar-timer-btn">
+          <TimerButtonLabel />
         </button>
       </Tooltip>
 

@@ -122,6 +122,8 @@ import { useScheduleEffects } from "./Features/schedule/useScheduleEffects";
 import { useReminderGoogleSync, useReminders } from "./Features/schedule/useReminders";
 import { useSharedTaskSync } from "./Features/business/useSharedTaskSync";
 import ThumbButton, { OPEN_SIDEBAR_EVENT } from "./Components/ThumbButton";
+// 2026-12-24 (Shaq): the countdown timer floating on your page.
+import FloatingTimer from "./Components/Timer/FloatingTimer";
 import { CLOSE_SIDEBAR_EVENT, reportPanel } from "./Components/panelState";
 import QuickFind from "./Components/QuickFind";
 // 2026-12-21 (Shaq): registers shared-notebook matching on every sync.
@@ -672,6 +674,7 @@ function MainLayout({
           <Walkthrough />
           {/* 2026-12-16 (Shaq): the thumb button (back to the top, plus shortcuts). */}
           <ThumbButton />
+          <FloatingTimer />
           {/* 2026-12-16 (Shaq): Ctrl+K finds anything you've made. */}
           <QuickFind />
           {/* 2026-12-12: task reminders while the app is open, and missed ones. */}

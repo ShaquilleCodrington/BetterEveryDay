@@ -1,3 +1,4 @@
+import TaskPicker from "../Components/TaskPicker";
 import { useNotesPageFunctions } from "../Features/notes/editor/NotesPageFunctions";
 // 2026-11-29
 import { lazy, Suspense, useEffect, useRef, useState} from "react";
@@ -461,91 +462,9 @@ useEffect(() => {
                                 </Tooltip>
 
 
+                                {/* 2026-12-23 (Shaq): one picker, with search, Show completed and due dates. */}
                                 {showTaskPicker && (
-                                    <div
-                                        className={`popover-panel${smoothScroll ? "" : " no-motion"}`}
-                                        style={{
-                                            width: "100%",
-                                            boxSizing: "border-box",
-
-                                            marginTop: "8px",
-
-                                            background: "#1a1a2e",
-
-                                            borderRadius: 8,
-
-                                            padding: 12,
-
-                                            zIndex: 1000,
-
-                                            /*
-                                             * The dropdown is now part of
-                                             * the page layout instead of
-                                             * floating over the screen.
-                                             *
-                                             * Few tasks = natural height.
-                                             * Many tasks = internal scroll.
-                                             */
-                                            maxHeight: "320px",
-                                            overflowY: "auto",
-                                            overflowX: "hidden",
-
-                                            boxShadow:
-                                                "0 8px 24px rgba(0,0,0,.35)",
-                                        }}
-                                    >
-                                        <h4
-                                            style={{
-                                                marginTop: 0,
-                                                marginBottom: 8,
-                                            }}
-                                        >
-                                            Select Task
-                                        </h4>
-
-                                        {tasks.length === 0 ? (
-                                            <div
-                                                style={{
-                                                    padding: "10px 0",
-                                                    opacity: 0.7,
-                                                }}
-                                            >
-                                                No tasks available.
-                                            </div>
-                                        ) : (
-                                            tasks.map((task) => (
-                                                <div
-                                                    key={task.id}
-                                                    onClick={() =>
-                                                        handleInsertTaskBlock(
-                                                            task.id
-                                                        )
-                                                    }
-                                                    style={{
-                                                        padding: "10px",
-                                                        cursor: "pointer",
-                                                        overflowWrap:
-                                                            "anywhere",
-                                                        borderBottom:
-                                                            "1px solid rgba(255,255,255,.15)",
-                                                    }}
-                                                >
-                                                    {task.title}
-                                                </div>
-                                            ))
-                                        )}
-
-                                        <button
-                                            onClick={() =>
-                                                setShowTaskPicker(false)
-                                            }
-                                            style={{
-                                                marginTop: 12,
-                                            }}
-                                        >
-                                            Close
-                                        </button>
-                                    </div>
+                                    <TaskPicker tasks={tasks} onPick={handleInsertTaskBlock} onClose={() => setShowTaskPicker(false)} smoothScroll={smoothScroll} />
                                 )}
                             </div>
 

@@ -1,0 +1,253 @@
+// ======================================================
+// FloatingTimer.tsx            (added 2026-12-24 (Shaq))
+// ------------------------------------------------------
+// The countdown timer floating on top of your page.
+//
+// - Shaped like a stopwatch: a round face in a 3D metal
+//   bezel, a knob on top and a small button on the side.
+//   Drag it to move it; drag the corner grip to make it
+//   bigger or smaller. It keeps its shape (everything
+//   grows in proportion).
+// - The knob opens all the options: quick times, the face
+//   (TimerFace.tsx: paper, your background, star field,
+//   city, gradient or your colour, in a looping picker),
+//   "Open in a tab" and "Hide". The side button (–) hides
+//   it too. Clicking a number lets you type it; the
+//   arrows, Play and Reset show while the pointer is over.
+// - Hidden, it keeps counting; the Timer button shows the
+//   time left and brings it back.
+// - Uses the same clock, numbers and buttons as the timer
+//   tab (timerClock.ts, TimerControls.tsx), so both show
+//   the same countdown.
+// - Where it sits, its size and whether it shows are kept
+//   on this device (bettereveryday:floatingTimer). It is
+//   always kept fully inside the window.
+// ======================================================
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink, Minus } from "lucide-react";
+import { useClickAway } from "../useClickAway";
+import TimerControls from "./TimerControls";
+import { pauseClock, resetClock, setDuration, startClock, useTimerClock } from "./timerClock";
+import { useTimerFinish } from "./timerFinish";
+import { FaceBackdrop, FacePicker, faceTone, useTimerFace } from "./TimerFace";
+import { formatTime } from "./FormatTime";
+import { FLOATING_TIMER_EVENT, openTimerTab } from "./openTimer";
+
+type Box = { open: boolean; x: number; y: number; w: number; h: number };
+
+const KEY = "bettereveryday:floatingTimer";
+// 2026-12-24 (Shaq): a rounder stopwatch that keeps its shape:
+// always this much wider than tall.
+const RATIO = 1.1;
+const MIN_W = 230;
+// 2026-12-24 (Shaq): the quick times live in the knob's options now.
+const PRESETS = [
+    { label: "5m", seconds: 5 * 60 }, { label: "10m", seconds: 10 * 60 },
+    { label: "20m", seconds: 20 * 60 }, { label: "30m", seconds: 30 * 60 },
+    { label: "1h", seconds: 60 * 60 },
+];
+const EDGE = 8;
+const KNOB = 22;   // the knob sticks out this far above the face
+
+function defaultBox(): Box
+{
+    const w = Math.min(300, window.innerWidth - EDGE * 2);
+    return { open: false, x: window.innerWidth - w - 24, y: 96, w, h: w / RATIO };
+}
+
+// Keep the whole timer inside the window, at its own shape.
+function fit(b: Box): Box
+{
+    const maxW = Math.max(MIN_W, Math.min(window.innerWidth - EDGE * 2, (window.innerHeight - EDGE * 2 - KNOB) * RATIO));
+    const w = Math.min(Math.max(b.w, Math.min(MIN_W, maxW)), maxW);
+    const h = w / RATIO;
+    const x = Math.min(Math.max(b.x, EDGE), Math.max(EDGE, window.innerWidth - w - EDGE));
+    const top = EDGE + KNOB;
+    const y = Math.min(Math.max(b.y, top), Math.max(top, window.innerHeight - h - EDGE));
+    return { ...b, x, y, w, h };
+}
+
+function loadBox(): Box
+{
+    try
+    {
+        const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+        if (saved && typeof saved.x === "number") return fit({ ...defaultBox(), ...saved });
+    }
+    catch { /* start fresh */ }
+    return fit(defaultBox());
+}
+
+// The words on the Timer button: the time left while it counts down.
+// Its own small piece, so only the button redraws each second.
+export function TimerButtonLabel()
+{
+    const { left, running } = useTimerClock();
+    return <>{running ? `Timer ${formatTime(left)}` : "Timer"}</>;
+}
+
+export default function FloatingTimer()
+{
+    const [box, setBox] = useState<Box>(loadBox);
+    const { left, running } = useTimerClock();
+    const [flash, setFlash] = useState(false);
+    const [face, setFace] = useTimerFace();
+    const faceRef = useRef<HTMLDivElement>(null);
+    // The knob's options (closes on a click anywhere else, or Escape).
+    const [menu, setMenu] = useState(false);
+    const wrapRef = useRef<HTMLDivElement>(null);
+    const closeMenu = useCallback(() => setMenu(false), []);
+    useClickAway(wrapRef, menu, closeMenu);
+
+    // Rings once when the time is up, even while the timer is hidden.
+    const onFlash = useCallback((on: boolean) => {
+        setFlash(on);
+        // Show it when it finishes, so you see what rang.
+        if (on) setBox((b) => ({ ...b, open: true }));
+    }, []);
+    useTimerFinish(onFlash);
+    useEffect(() => {
+        if (!flash) return;
+        const t = window.setTimeout(() => setFlash(false), 4500);
+        return () => window.clearTimeout(t);
+    }, [flash]);
+
+    useEffect(() => {
+        try { localStorage.setItem(KEY, JSON.stringify(box)); } catch { /* full */ }
+    }, [box]);
+
+    // The Timer button (toolbar, round button) shows and hides it.
+    useEffect(() => {
+        const onEvent = (e: Event) => {
+            const how = (e as CustomEvent).detail;
+            setBox((b) => fit({ ...b, open: how === "show" ? true : how === "hide" ? false : !b.open }));
+        };
+        const onResize = () => setBox((b) => fit(b));
+        window.addEventListener(FLOATING_TIMER_EVENT, onEvent);
+        window.addEventListener("resize", onResize);
+        return () => {
+            window.removeEventListener(FLOATING_TIMER_EVENT, onEvent);
+            window.removeEventListener("resize", onResize);
+        };
+    }, []);
+
+    // Moving and resizing (mouse, pen or finger).
+    const drag = useRef<{ kind: "move" | "size"; px: number; py: number; start: Box } | null>(null);
+    function begin(kind: "move" | "size", e: React.PointerEvent)
+    {
+        if (e.button !== 0) return;
+        // Numbers, arrows and buttons keep their own clicks.
+        if (kind === "move" && (e.target as HTMLElement).closest("button, input, .timer-unit-value")) return;
+        e.preventDefault();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        drag.current = { kind, px: e.clientX, py: e.clientY, start: box };
+    }
+    function move(e: React.PointerEvent)
+    {
+        const d = drag.current;
+        if (!d) return;
+        const dx = e.clientX - d.px, dy = e.clientY - d.py;
+        setBox(fit(d.kind === "move"
+            ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy }
+            // Resizing keeps the shape: whichever way you pull further wins.
+            : { ...d.start, w: d.start.w + Math.max(dx, dy * RATIO) }));
+    }
+    function end() { drag.current = null; }
+
+    if (!box.open) return null;
+
+    // The options open above the knob, or below the face when there is
+    // no room above (so they are always fully on screen).
+    const menuBelow = box.y < 210;
+    // Kept inside the window sideways too: lined up with the face's
+    // right or left edge when centring it would run off the screen.
+    const centre = box.x + box.w / 2;
+    const menuSide = centre + 165 > window.innerWidth ? " is-right" : centre - 165 < 0 ? " is-left" : "";
+    const hide = () => { setMenu(false); setBox((b) => ({ ...b, open: false })); };
+
+    return (
+        <div
+            ref={wrapRef}
+            className={`floating-timer${flash ? " timer-complete" : ""}${running ? " is-running" : ""}`}
+            style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+            role="dialog"
+            aria-label="Timer"
+        >
+            <button
+                className="floating-timer-knob"
+                onClick={() => setMenu((m) => !m)}
+                aria-expanded={menu}
+                aria-label="Timer options"
+                title="Options"
+            />
+
+            <button
+                className="floating-timer-pusher"
+                onClick={hide}
+                aria-label="Hide the timer (it keeps counting)"
+                title="Hide (it keeps counting)"
+            >
+                <Minus size={12} aria-hidden="true" />
+            </button>
+
+            {menu && (
+                <div className={`floating-timer-menu${menuBelow ? " is-below" : ""}${menuSide}`} role="menu">
+                    <div className="floating-timer-menu-row">
+                        {PRESETS.map((p) => (
+                            <button
+                                key={p.label}
+                                className="timer-pill"
+                                role="menuitem"
+                                onClick={() => { setFlash(false); setDuration(p.seconds); setMenu(false); }}
+                            >
+                                {p.label}
+                            </button>
+                        ))}
+                    </div>
+                    <div className="floating-timer-menu-label">Face</div>
+                    <FacePicker face={face} onPick={setFace} />
+                    <div className="floating-timer-menu-row">
+                        <button className="timer-pill" role="menuitem" onClick={() => { setMenu(false); openTimerTab(); }}>
+                            <ExternalLink size={12} aria-hidden="true" /> Open in a tab
+                        </button>
+                        <button className="timer-pill" role="menuitem" onClick={hide} title="It keeps counting">
+                            <Minus size={12} aria-hidden="true" /> Hide
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            <div
+                className="floating-timer-bezel"
+                onPointerDown={(e) => begin("move", e)}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerCancel={end}
+            >
+              <div className="floating-timer-face" ref={faceRef} data-tone={faceTone(face)} data-face={face.kind}>
+                <FaceBackdrop face={face} faceRef={faceRef} />
+                <div className="floating-timer-numbers">
+                <TimerControls
+                    totalSeconds={left}
+                    isRunning={running}
+                    onTimeChange={(s) => { setFlash(false); setDuration(s); }}
+                    onStart={() => { setFlash(false); startClock(); }}
+                    onPause={pauseClock}
+                    onReset={() => { setFlash(false); resetClock(); }}
+                />
+                </div>
+              </div>
+            </div>
+
+            <div
+                className="floating-timer-size"
+                onPointerDown={(e) => begin("size", e)}
+                onPointerMove={move}
+                onPointerUp={end}
+                onPointerCancel={end}
+                aria-hidden="true"
+                title="Drag to resize"
+            />
+        </div>
+    );
+}

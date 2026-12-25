@@ -242,29 +242,40 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
    border styling, same layout. Only these colours change. Change a hex
    code, save, and the dev server updates the page.
      --light-pages   : the paper the work sits on: calendar, notebook page,
-                       task list, cards and panels                  #FFFFF6
-     --light-grad-1/2: 2026-12-14 (Shaq): the silver-to-white background.
-                       These are the two colours of the SAME gradient as
-                       Appearance > Gradient (public/gradient-bg.js), so
-                       light mode paints them there. Between them the
-                       gradient passes through #F2F4F7 and #F9FAFB.
-                                                  #E4E7EC -> #FCFCFD, 158deg
-     --light-around  : the white behind everything (page edge)      #FCFCFD
-     --light-purple  : 2026-12-14 (Shaq): the sidebar and toolbar, the
-                       app purple with black words, 40% opaque      #795CFF
+                       task list, cards and panels                  #FDF6E6
+     --light-grad-1/2: the background. These are the two colours of the
+                       SAME gradient as Appearance > Gradient
+                       (public/gradient-bg.js), so light mode paints them
+                       there. 2026-12-24 (Shaq): metallic page tint held
+                       for 75%, then into deep metallic black.
+                                       #F1EDE4 -> #0D0D12, 135deg, 75%
+     --light-around  : behind everything (page edge)                #F1EDE4
+     --light-purple  : the sidebar, toolbar and page browser, with
+                       black words. 2026-12-24 (Shaq): blue violet,
+                       40% opaque (was #795CFF)                     #3F55E0
      --light-ink     : the text colour (H S% L%) */
 :root {
-  --light-pages:  #FFFFF6;
-  --light-grad-1: #E4E7EC;
-  --light-grad-2: #FCFCFD;
-  --light-angle:  158deg;
-  --light-around: #FCFCFD;
+  /* 2026-12-24 (Shaq): pages are #FDF6E6, a warm white-yellow between
+     the old #FFFFF6 and the Kindle sepia page (he picked this one). The
+     background is a slightly metallic version of the page colour (#F1EDE4) for about three
+     quarters of the screen, then fades smoothly into a deep metallic
+     black (#0D0D12) in the bottom-right corner (--light-white-stop,
+     gradient-bg.js). */
+  --light-pages:  #FDF6E6;
+  --light-grad-1: #F1EDE4;
+  --light-grad-2: #0D0D12;
+  --light-angle:  135deg;
+  --light-white-stop: 75%;
+  --light-around: #F1EDE4;
   /* 2026-12-14 (Shaq): #795CFF at 40%, so the background shows through
      the sidebar and toolbar. The tabs stay solid: #C2B7FA is what #795CFF
      at 40% looks like over the silver, so they match the toolbar. */
-  --light-purple-solid:   #C2B7FA;
-  --light-purple:         rgba(121, 92, 255, 0.40);    /* sidebar */
-  --light-purple-toolbar: rgba(121, 92, 255, 0.40);    /* toolbar */
+  /* 2026-12-24 (Shaq): blue violet #3F55E0 at 40% ("a beautiful
+     purpley blue"), less bright than the old #795CFF at 40% but vivid.
+     #AFB8EE is how that looks over the background, for the solid tabs. */
+  --light-purple-solid:   #AFB8EE;
+  --light-purple:         rgba(63, 85, 224, 0.40);     /* sidebar */
+  --light-purple-toolbar: rgba(63, 85, 224, 0.40);     /* toolbar */
   --light-ink: 25 20% 11%;
 
   /* What the rest of the CSS reads (no need to touch). */
@@ -275,7 +286,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
   --light-toolbar: var(--light-purple-toolbar);
   /* The gradient itself is painted by public/gradient-bg.js behind the
      app; this is only the fallback before it runs. */
-  --light-gradient: linear-gradient(var(--light-angle), var(--light-grad-1), var(--light-grad-2));
+  --light-gradient: linear-gradient(var(--light-angle), var(--light-grad-1) var(--light-white-stop), var(--light-grad-2));
 }
 
 /* ════ Light theme (2026-12-08) ════ */
