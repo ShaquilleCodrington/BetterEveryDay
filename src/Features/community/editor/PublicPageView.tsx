@@ -130,12 +130,14 @@ function ReadOnlyBlock({ block, tasks, linkFor, tickable }: {
         case "list":
             return (
                 <ul style={{ margin: 0 }}>
+                    {/* 2026-12-25 (Shaq): an empty line between lines is a gap,
+                        with no dot; empty lines at the ends are left out. */}
                     {String(block.content ?? "")
+                        .replace(/^(\s*\n)+|(\n\s*)+$/g, "")
                         .split("\n")
-                        .filter(line => line.trim() !== "")
-                        .map((line, index) => (
-                            <li key={index} style={wrap}>{linked(line)}</li>
-                        ))}
+                        .map((line, index) => line.trim() === ""
+                            ? <li key={index} aria-hidden="true" style={{ listStyle: "none", height: "1em" }} />
+                            : <li key={index} style={wrap}>{linked(line)}</li>)}
                 </ul>
             );
 

@@ -242,7 +242,7 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
    border styling, same layout. Only these colours change. Change a hex
    code, save, and the dev server updates the page.
      --light-pages   : the paper the work sits on: calendar, notebook page,
-                       task list, cards and panels                  #FDF6E6
+                       task list, cards and panels                  #F0EADA
      --light-grad-1/2: the background. These are the two colours of the
                        SAME gradient as Appearance > Gradient
                        (public/gradient-bg.js), so light mode paints them
@@ -255,13 +255,14 @@ p { color: var(--text-muted); font-size: var(--font-size-sm); line-height: 1.6; 
                        40% opaque (was #795CFF)                     #3F55E0
      --light-ink     : the text colour (H S% L%) */
 :root {
-  /* 2026-12-24 (Shaq): pages are #FDF6E6, a warm white-yellow between
+  /* 2026-12-25 (Shaq): pages 5% less bright, #FDF6E6 -> #F0EADA.
+     2026-12-24 (Shaq): pages were #FDF6E6, a warm white-yellow between
      the old #FFFFF6 and the Kindle sepia page (he picked this one). The
      background is a slightly metallic version of the page colour (#F1EDE4) for about three
      quarters of the screen, then fades smoothly into a deep metallic
      black (#0D0D12) in the bottom-right corner (--light-white-stop,
      gradient-bg.js). */
-  --light-pages:  #FDF6E6;
+  --light-pages:  #F0EADA;
   --light-grad-1: #F1EDE4;
   --light-grad-2: #0D0D12;
   --light-angle:  135deg;

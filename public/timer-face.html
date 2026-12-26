@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!--
+  timer-face.html             (added 2026-12-24 (Shaq))
+  The floating timer's Star field, City and Gradient faces: the app's
+  real backgrounds (the same starfield.js, cityscape.js and
+  gradient-bg.js, with your saved settings), running on their own
+  inside the timer. ?mode=starfield | city | gradient picks which one;
+  it only changes what this small page shows, never your saved
+  background.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Timer face</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04041a; }
+  #star-canvas, #city-canvas, #gradient-bg, #screen-tint { position: fixed; inset: 0; display: none; pointer-events: none; }
+  #star-canvas { display: block; }
+  #screen-tint { display: block; opacity: 0; }
+</style>
+<script>
+  // Show the background asked for, whatever the app's saved choice is.
+  (function () {
+    var mode = new URLSearchParams(location.search).get('mode') || 'starfield';
+    var read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (key) {
+      if (key === 'background-mode') return mode;
+      return read.call(this, key);
+    };
+    // Always the scene as it looks in dark mode (light mode hides the
+    // star field and city behind its own background), so it matches
+    // your settings for that background in Appearance.
+  })();
+</script>
+</head>
+<body>
+  <canvas id="star-canvas"></canvas>
+  <canvas id="city-canvas"></canvas>
+  <div id="gradient-bg"></div>
+  <div id="screen-tint"></div>
+  <script src="/starfield.js"></script>
+  <script src="/cityscape.js"></script>
+  <script src="/gradient-bg.js"></script>
+</body>
+</html>

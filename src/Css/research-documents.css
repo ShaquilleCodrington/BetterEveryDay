@@ -628,6 +628,8 @@
     margin: 0 0 6px;
     padding-left: 22px;
 }
+/* 2026-12-25 (Shaq): an empty list line is a gap, with no dot. */
+.doc-list-gap { list-style: none; height: 1em; }
 
 .doc-checklist {
     margin: 0 0 6px;

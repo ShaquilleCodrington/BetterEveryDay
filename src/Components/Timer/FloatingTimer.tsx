@@ -24,6 +24,7 @@
 //   always kept fully inside the window.
 // ======================================================
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ExternalLink, Minus } from "lucide-react";
 import { useClickAway } from "../useClickAway";
 import TimerControls from "./TimerControls";
@@ -39,7 +40,12 @@ const KEY = "bettereveryday:floatingTimer";
 // 2026-12-24 (Shaq): a rounder stopwatch that keeps its shape:
 // always this much wider than tall.
 const RATIO = 1.1;
-const MIN_W = 230;
+// 2026-12-25 (Shaq): shrinks as small as you like. Below SMALL it folds
+// down to the time and a Play button; below TINY, the time alone (Play
+// and Reset move into the knob's options).
+const MIN_W = 56;
+const SMALL = 200;
+const TINY = 130;
 // 2026-12-24 (Shaq): the quick times live in the knob's options now.
 const PRESETS = [
     { label: "5m", seconds: 5 * 60 }, { label: "10m", seconds: 10 * 60 },
@@ -164,12 +170,17 @@ export default function FloatingTimer()
     const centre = box.x + box.w / 2;
     const menuSide = centre + 165 > window.innerWidth ? " is-right" : centre - 165 < 0 ? " is-left" : "";
     const hide = () => { setMenu(false); setBox((b) => ({ ...b, open: false })); };
+    const size = box.w < TINY ? " is-small is-tiny" : box.w < SMALL ? " is-small" : "";
+    // The knob, side button and size grip shrink with it (never past half).
+    const parts = { "--timer-parts": Math.min(1, Math.max(0.5, box.w / 230)) } as React.CSSProperties;
 
-    return (
+    // 2026-12-25 (Shaq): drawn at the top level of the app (not inside the
+    // page area), so it can sit over the sidebar and the page browser too.
+    return createPortal(
         <div
             ref={wrapRef}
-            className={`floating-timer${flash ? " timer-complete" : ""}${running ? " is-running" : ""}`}
-            style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+            className={`floating-timer${flash ? " timer-complete" : ""}${running ? " is-running" : ""}${size}`}
+            style={{ left: box.x, top: box.y, width: box.w, height: box.h, ...parts }}
             role="dialog"
             aria-label="Timer"
         >
@@ -204,6 +215,20 @@ export default function FloatingTimer()
                             </button>
                         ))}
                     </div>
+                    {size && (
+                        <div className="floating-timer-menu-row">
+                            <button
+                                className="timer-pill"
+                                role="menuitem"
+                                onClick={() => { setFlash(false); if (running) pauseClock(); else startClock(); }}
+                            >
+                                {running ? "Pause" : "Play"}
+                            </button>
+                            <button className="timer-pill" role="menuitem" onClick={() => { setFlash(false); resetClock(); }}>
+                                Reset
+                            </button>
+                        </div>
+                    )}
                     <div className="floating-timer-menu-label">Face</div>
                     <FacePicker face={face} onPick={setFace} />
                     <div className="floating-timer-menu-row">
@@ -248,6 +273,7 @@ export default function FloatingTimer()
                 aria-hidden="true"
                 title="Drag to resize"
             />
-        </div>
+        </div>,
+        document.getElementById("root") ?? document.body,
     );
 }

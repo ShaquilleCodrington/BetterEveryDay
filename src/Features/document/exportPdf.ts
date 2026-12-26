@@ -88,7 +88,10 @@ function itemContent(item: DocItem): unknown {
 
         case "list":
             // 2026-12-04: each line with its formatted parts, if any.
-            return { ul: item.items.map(line => ({ text: textOf(line) })), ...textStyle(item.style), margin: [0, 0, 0, 4] };
+            // 2026-12-25 (Shaq): an empty line is a gap, with no dot.
+            return { ul: item.items.map(line => line.text.trim() === ""
+                ? { text: " ", listType: "none" }
+                : { text: textOf(line) }), ...textStyle(item.style), margin: [0, 0, 0, 4] };
 
         case "checklist":
             return {

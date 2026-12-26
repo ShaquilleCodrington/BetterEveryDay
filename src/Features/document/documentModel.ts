@@ -171,6 +171,17 @@ function withRuns(block: Block, text: string, style: DocStyle) {
         : { style };
 }
 
+
+// 2026-12-25 (Shaq): list lines with the empty ones at the start and end
+// dropped. Empty lines in between stay, as gaps with no dot.
+function trimEmptyEnds<T extends { text: string }>(lines: T[]): T[]
+{
+    let a = 0, b = lines.length;
+    while (a < b && lines[a].text.trim() === "") a++;
+    while (b > a && lines[b - 1].text.trim() === "") b--;
+    return lines.slice(a, b);
+}
+
 function toItem(block: Block, tasks: Task[]): DocItem | null {
     const text = (value: unknown) => plainText(String(value ?? ""));
 
@@ -199,8 +210,9 @@ function toItem(block: Block, tasks: Task[]): DocItem | null {
         case "list": {
             const style = resolveStyle(BLOCK_DEFAULTS.list, block.format);
             return { kind: "list", blockId: block.id,
-                items: splitLinesWithSpans(String(block.content ?? ""), block.spans)
-                    .filter(line => line.text.trim() !== "")
+                // 2026-12-25 (Shaq): an empty line between lines is kept as a
+                // gap (drawn with no dot); empty lines at the ends are dropped.
+                items: trimEmptyEnds(splitLinesWithSpans(String(block.content ?? ""), block.spans))
                     .map(line => ({
                         text: text(line.text),
                         ...(line.spans?.length ? { runs: textRuns(line.text, line.spans, style) } : {}),

@@ -56,7 +56,10 @@ function Item({ item }: { item: DocItem }) {
             return (
                 <ul className="doc-list" style={cssFor(item.style)}>
                     {/* 2026-12-04: textOf draws formatted parts. */}
-                    {item.items.map((line, index) => <li key={index}>{textOf(line)}</li>)}
+                    {/* 2026-12-25 (Shaq): an empty line is a gap, with no dot. */}
+                    {item.items.map((line, index) => line.text.trim() === ""
+                        ? <li key={index} className="doc-list-gap" aria-hidden="true" />
+                        : <li key={index}>{textOf(line)}</li>)}
                 </ul>
             );
 

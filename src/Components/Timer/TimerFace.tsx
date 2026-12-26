@@ -5,13 +5,14 @@
 // looping side-to-side picker for it.
 //
 // Faces:
-// - Paper: the plain page colour (the first look).
+// - Paper: the colour of the page you write on (the light
+//   page in light mode, black in dark mode).
 // - Your background: a window onto whatever background
 //   the app shows right now (star field, city, gradient,
 //   or light mode's), lined up with what's behind it.
-// - Star field, City, Gradient: the app's own backgrounds,
-//   drawn small for the face (Gradient uses your gradient
-//   colours from Appearance).
+// - Star field, City, Gradient: the app's real backgrounds
+//   with your settings (public/timer-face.html runs the
+//   same scripts), playing on their own inside the timer.
 // - Your colour: any colour you pick.
 //
 // The picker loops: keep swiping or pressing the arrows
@@ -52,14 +53,6 @@ export function useTimerFace()
         try { localStorage.setItem(KEY, JSON.stringify(face)); } catch { /* full */ }
     }, [face]);
     return [face, setFace] as const;
-}
-
-// The dark-mode gradient colours from Appearance (same keys and
-// defaults as public/gradient-bg.js).
-function gradientCss(): string
-{
-    const n = (k: string, d: number) => parseFloat(localStorage.getItem(`gradient-${k}`) ?? String(d));
-    return `linear-gradient(${n("angle", 160)}deg, hsl(${n("h1", 220)}, ${n("s1", 70)}%, ${n("l1", 18)}%), hsl(${n("h2", 280)}, ${n("s2", 60)}%, ${n("l2", 8)}%))`;
 }
 
 function isDarkColour(hex: string): boolean
@@ -136,13 +129,32 @@ function LiveWindow({ faceRef }: { faceRef: RefObject<HTMLDivElement | null> })
 }
 
 // The art behind the numbers.
+const SCENE_MODE: Partial<Record<FaceKind, string>> = { stars: "starfield", city: "city", gradient: "gradient" };
+
 export function FaceBackdrop({ face, faceRef }: { face: TimerFace; faceRef: RefObject<HTMLDivElement | null> })
 {
     if (face.kind === "yours") return <LiveWindow faceRef={faceRef} />;
-    if (face.kind === "paper") return null;
-    const style: CSSProperties = face.kind === "colour" ? { background: face.colour }
-        : face.kind === "gradient" ? { background: gradientCss() } : {};
-    return <div className={`timer-face-art timer-face-art--${face.kind}`} style={style} aria-hidden="true" />;
+    if (face.kind === "paper") return null;   // the face's own colour (CSS)
+    if (face.kind === "colour") return <div className="timer-face-art" style={{ background: face.colour }} aria-hidden="true" />;
+    // The real background, running in a small page of its own.
+    return (
+        <iframe
+            key={face.kind}
+            className="timer-face-art timer-face-scene"
+            src={`/timer-face.html?mode=${SCENE_MODE[face.kind]}`}
+            title=""
+            aria-hidden="true"
+            tabIndex={-1}
+        />
+    );
+}
+
+// The dark-mode gradient colours from Appearance (same keys and
+// defaults as public/gradient-bg.js), for the picker swatch.
+function gradientCss(): string
+{
+    const n = (k: string, d: number) => parseFloat(localStorage.getItem(`gradient-${k}`) ?? String(d));
+    return `linear-gradient(${n("angle", 160)}deg, hsl(${n("h1", 220)}, ${n("s1", 70)}%, ${n("l1", 18)}%), hsl(${n("h2", 280)}, ${n("s2", 60)}%, ${n("l2", 8)}%))`;
 }
 
 // A small swatch of each face for the picker.

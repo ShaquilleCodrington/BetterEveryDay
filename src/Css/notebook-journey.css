@@ -541,13 +541,15 @@
     height: 100%;
     border-radius: 50%;
     overflow: hidden;
-    background: var(--bg-menu);
+    /* Paper: the page you write on, black in dark mode. */
+    background: #0a0910;
     /* Set into the ring: a soft shadow along the inside edge. */
     box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.40), inset 0 0 0 1px rgba(0, 0, 0, 0.30);
     container-type: size;
 }
+:root[data-theme="light"] .floating-timer-face { background: var(--light-pages); }
 .timer-face-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.timer-face-art--stars,
+.timer-face-scene { border: 0; pointer-events: none; }
 .timer-face-swatch.timer-face-art--stars {
     background:
         radial-gradient(1.2px 1.2px at 18% 30%, #fff, transparent),
@@ -562,7 +564,6 @@
         radial-gradient(ellipse at 75% 80%, rgba(30, 50, 170, 0.45), transparent 55%),
         #04041a;
 }
-.timer-face-art--city,
 .timer-face-swatch.timer-face-art--city {
     background:
         url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'><g fill='%230a0818'><rect x='0' y='30' width='18' height='30'/><rect x='16' y='18' width='16' height='42'/><rect x='34' y='34' width='14' height='26'/><rect x='48' y='12' width='20' height='48'/><rect x='70' y='26' width='16' height='34'/><rect x='86' y='6' width='18' height='54'/><rect x='106' y='28' width='14' height='32'/><rect x='120' y='16' width='22' height='44'/><rect x='144' y='32' width='14' height='28'/><rect x='158' y='20' width='18' height='40'/><rect x='176' y='36' width='24' height='24'/></g><g fill='%23ffd98a' opacity='.8'><rect x='20' y='24' width='2' height='2'/><rect x='26' y='32' width='2' height='2'/><rect x='52' y='18' width='2' height='2'/><rect x='60' y='30' width='2' height='2'/><rect x='90' y='14' width='2' height='2'/><rect x='96' y='26' width='2' height='2'/><rect x='92' y='40' width='2' height='2'/><rect x='124' y='22' width='2' height='2'/><rect x='132' y='34' width='2' height='2'/><rect x='162' y='26' width='2' height='2'/><rect x='168' y='38' width='2' height='2'/><rect x='74' y='34' width='2' height='2'/></g></svg>") bottom / 100% 42% no-repeat,
@@ -571,7 +572,8 @@
         radial-gradient(1px 1px at 80% 28%, #fffb, transparent),
         linear-gradient(#0b0a2a, #2a1446 70%, #45205a);
 }
-.timer-face-swatch.timer-face-art--paper { background: var(--bg-menu); }
+.timer-face-swatch.timer-face-art--paper { background: #0a0910; }
+:root[data-theme="light"] .timer-face-swatch.timer-face-art--paper { background: var(--light-pages); }
 .timer-face-swatch.timer-face-art--yours { background: linear-gradient(135deg, #04041a 0 48%, #fcfcfc 52%); }
 /* Words on a dark face, or on a light one. */
 .floating-timer-face[data-tone="light"] {
@@ -621,7 +623,10 @@
     background: var(--metal);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
     cursor: pointer;
-    z-index: -1;               /* tucked behind the ring, like a real crown */
+    /* 2026-12-24 (Shaq): above the ring. It used to sit behind it, so a
+       click on most of it landed on the ring (which starts a drag)
+       instead of the button. */
+    z-index: 3;
 }
 .floating-timer-knob::before {          /* grip lines */
     content: "";
@@ -650,8 +655,10 @@
     color: rgba(30, 30, 45, 0.85);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
     cursor: pointer;
-    z-index: -1;
+    z-index: 3;                /* above the ring, so every click lands */
 }
+/* A bigger invisible target around it, easy to hit on a phone too. */
+.floating-timer-pusher::after { content: ""; position: absolute; inset: -9px; }
 .floating-timer-pusher svg { transform: rotate(-45deg); }
 :root:not([data-theme="light"]) .floating-timer-pusher { color: rgba(235, 235, 255, 0.9); }
 .floating-timer-pusher:hover { filter: brightness(1.12); }
@@ -749,6 +756,28 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--metal-edge);
     touch-action: none;
 }
+/* 2026-12-25 (Shaq): as small as you like. Small = the time and Play;
+   tiny = the time alone (Play and Reset are in the knob's options). */
+.floating-timer-knob,
+.floating-timer-pusher,
+.floating-timer-size { scale: var(--timer-parts, 1); }
+.floating-timer-knob { transform-origin: 50% 100%; }
+.floating-timer.is-small .timer-chrome:not(.button-row),
+.floating-timer.is-small .timer-ghost,
+.floating-timer.is-small .timer-unit-label,
+.floating-timer.is-small .button-row .timer-btn + .timer-btn,
+.floating-timer.is-tiny .button-row { display: none; }
+.floating-timer.is-small .floating-timer-numbers { padding: 0 9cqw; }
+.floating-timer.is-small .timer-controls,
+.floating-timer.is-small .arrow-group { gap: 2px; }
+.floating-timer.is-small .timer-btn { padding: 2px 8px; font-size: 11px; }
+.floating-timer.is-small .arrow-row { gap: 0; }
+.floating-timer.is-small .timer-unit-value { padding-left: 0; padding-right: 0; min-width: 0; }
+.floating-timer.is-small .timer-colon { padding: 0 0.1em; }
+.floating-timer.is-small .timer-unit-value,
+.floating-timer.is-small .timer-unit-input { font-size: clamp(8px, 20cqw, 60px); }
+.floating-timer.is-small .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-value,
+.floating-timer.is-small .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-input { font-size: clamp(6px, 12cqw, 40px); }
 .floating-timer-size::after {
     content: ""; position: absolute; inset: 5px;
     background: linear-gradient(135deg, transparent 40%, rgba(0,0,0,.45) 40% 55%, transparent 55%);
@@ -1019,7 +1048,11 @@
   user-select: none;
 }
 
-.rich-text-input--lines:not(.ProseMirror-focused) p:has(> br.ProseMirror-trailingBreak:only-child)::before {
+/* 2026-12-25 (Shaq): an empty line has no dot, even while you type in
+   the list; it reads as a gap, and the lines with words after it keep
+   their dots. (It used to hide only when the list wasn't being edited.) */
+.rich-text-input--lines p:has(> br.ProseMirror-trailingBreak:only-child)::before,
+.rich-text-input--lines p:empty::before {
   visibility: hidden;
 }
 
