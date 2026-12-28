@@ -270,12 +270,19 @@
   color: var(--text-label);
   margin-bottom: var(--space-md);
 }
+/* 2026-12-28 (Shaq, option B): labels that sit straight on the moving
+   background (outside any panel, like "To do") get a soft dark halo so
+   they stay readable over lit windows and stars. */
+:root:not([data-theme="light"]) .section-heading {
+  color: rgba(200, 218, 255, 0.85);
+  text-shadow: 0 0 6px rgba(4, 2, 16, 0.95), 0 0 2px rgba(4, 2, 16, 0.95);
+}
 
 /* ── Glass Panel (base class) ───────────────────────────────────────────── */
 .glass-panel {
   background: var(--bg-panel);
-  backdrop-filter: blur(var(--blur-panel));
   -webkit-backdrop-filter: blur(var(--blur-panel));
+  backdrop-filter: blur(var(--blur-panel));
   border: 1px solid var(--border-panel);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-panel), inset 0 1px 0 rgba(255,255,255,0.30), inset 0 0 0 1px rgba(255,255,255,0.23);
@@ -553,8 +560,8 @@
     overflow-x: hidden;
 
     background: var(--bg-panel);
-    backdrop-filter: blur(var(--blur-panel));
     -webkit-backdrop-filter: blur(var(--blur-panel));
+    backdrop-filter: blur(var(--blur-panel));
     border-left: 1px solid var(--border-panel);
 }
 
@@ -1412,6 +1419,9 @@
    Community > Open groups, a group's public page, and the Public page
    panel on the Business Hub. Existing colours only. */
 .open-search { width: 100%; max-width: 520px; box-sizing: border-box; margin-bottom: 16px; }
+/* 2026-12-28 (Shaq, option B): the search box sits on the moving
+   background, so in dark mode it gets the panels' solid surface. */
+:root:not([data-theme="light"]) .open-search { background: var(--bg-panel); border-radius: var(--radius-input); }
 .open-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .open-card {
   position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; gap: 6px;

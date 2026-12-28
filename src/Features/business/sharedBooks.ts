@@ -64,11 +64,11 @@ export function reminderSnapshot(reminder: Reminder): SharedReminder {
 export function makeNotebook(title: string, userId: string | null, folderId?: string): { notebook: Notebook; page: Page } {
     const notebook = createNotebook(title || "Untitled notebook", userId);
     if (folderId) notebook.folderId = folderId;
-    const { page, block } = createPage(notebook.id, userId, "Untitled page");
+    const { page, blocks } = createPage(notebook.id, userId, "Untitled page");
     notebook.pageIds = [page.id];
     saveNotebooks([...loadNotebooks(), notebook]);
     savePages([...loadPages(), page]);
-    saveBlocks([...loadBlocks(), block as Block]);
+    saveBlocks([...loadBlocks(), ...(blocks as Block[])]);
     return { notebook, page };
 }
 
@@ -82,9 +82,9 @@ export function makePageIn(spaceName: string, title: string, userId: string | nu
         notebook = createNotebook(name, userId);
         saveNotebooks([...loadNotebooks(), notebook]);
     }
-    const { page, block } = createPage(notebook.id, userId, title || "Untitled page");
+    const { page, blocks } = createPage(notebook.id, userId, title || "Untitled page");
     savePages([...loadPages(), page]);
-    saveBlocks([...loadBlocks(), block as Block]);
+    saveBlocks([...loadBlocks(), ...(blocks as Block[])]);
     saveNotebooks(loadNotebooks().map((n) => (n.id === notebook!.id ? { ...n, pageIds: [...n.pageIds, page.id], updatedAt: new Date().toISOString() } : n)));
     return page;
 }

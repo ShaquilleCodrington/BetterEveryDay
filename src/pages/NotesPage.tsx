@@ -493,12 +493,14 @@ useEffect(() => {
 
                         {/* BLOCK EDITOR */}
                         <div
+                            className="block-canvas"
                             onClick={handleCanvasClick}
                             style={{
                                 flex: 1,
                                 width: "100%",
                                 minHeight: "clamp(320px, 60vh, 600px)",
-                                paddingBottom: "clamp(48px, 8vh, 120px)",
+                                // 2026-12-26 (Shaq): more room under the blocks to click and add one.
+                                paddingBottom: "clamp(140px, 24vh, 280px)",
                                 cursor: "text",
                             }}
                         >
@@ -570,4 +572,4 @@ useEffect(() => {
             )}
         </div>
     );
-}
+}

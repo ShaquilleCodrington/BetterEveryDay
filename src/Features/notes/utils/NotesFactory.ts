@@ -54,12 +54,14 @@ import type { Notebook, Page, EmptyBlock } from "../types";
                     visibility: "private",
                 };
 
-                const emptyBlock = createEmptyBlock(pageId);
+                // 2026-12-26 (Shaq): a new page starts with 2 empty
+                // blocks (it used to be 1). `block` is the first one.
+                const blocks = [createEmptyBlock(pageId), createEmptyBlock(pageId)];
 
-                page.blockIds.push(emptyBlock.id);
+                page.blockIds.push(...blocks.map((b) => b.id));
 
                 return{
-                    page, block: emptyBlock,
+                    page, block: blocks[0], blocks,
                 };
             }
 

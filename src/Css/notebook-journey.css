@@ -217,8 +217,8 @@
     padding: 7px 12px;
 
     background: rgba(8, 5, 22, 0.65);
-    backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
     border-bottom: 1px solid rgba(255,255,255,0.07);
 
     /* hidden by default — appears on hover */
@@ -805,8 +805,69 @@
 /* Backlinks: clear space between the page's content and the
    divider. The divider brings its own 28px above and below. */
 .page-backlinks {
-    margin-top: var(--space-xl);
+    /* 2026-12-26 (Shaq): more room above the divider (was --space-xl).
+       2026-12-28: the ghost block above it holds a block's height too. */
+    margin-top: clamp(32px, 6vh, 64px);
     cursor: default;
+}
+
+/* 2026-12-26 (Shaq): every block sits in a roomy box with a faint
+   squircle outline in the panel border colour, about 3% visible, so
+   blocks are easy to tell apart and to click. */
+.block-shell {
+    /* 2026-12-28 (Shaq): dark 3% couldn't be seen; now 10% (option B). Light 4%. */
+    --block-outline: rgba(180, 200, 255, 0.10);
+    border: 1px solid var(--block-outline);
+    border-radius: 16px;
+    corner-shape: squircle;      /* browsers that know it; others stay rounded */
+    padding: 6px 12px;
+    margin: 0 -12px;             /* the box grows outward; the words stay put */
+    cursor: text;
+}
+:root[data-theme="light"] .block-shell,
+:root[data-theme="light"] .block-ghost { --block-outline: hsl(var(--light-ink) / 0.04); }
+
+/* 2026-12-28 (Shaq): the first line of words lines up with the middle
+   of the + button (it used to sit higher, at the box's top). */
+.block-shell .block-menu-anchor + * {
+    padding-top: max(0px, calc((clamp(28px, 4vw, 36px) - 1lh) / 2));
+}
+
+/* 2026-12-28 (Shaq): the ghost block (BlockList). Hidden until the
+   mouse is over the empty space under the blocks; then a faint outline
+   of the next block shows where a click will put it. Same size and
+   shape as a one-line block. Never on phones (no hover). */
+.block-ghost {
+    --block-outline: rgba(180, 200, 255, 0.10);
+    display: flex;
+    align-items: center;
+    gap: clamp(var(--space-xs), 1.2vw, var(--space-sm));
+    min-height: 72px;
+    box-sizing: border-box;
+    margin: 0 -12px;
+    padding: 6px 12px;
+    border: 1px dashed transparent;
+    border-radius: 16px;
+    corner-shape: squircle;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    cursor: text;
+    pointer-events: none;      /* the click lands on the page, which adds the block */
+}
+.block-ghost-plus {
+    width: clamp(28px, 4vw, 36px);
+    height: clamp(28px, 4vw, 36px);
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px dashed var(--border-panel);
+    border-radius: 8px;
+    color: var(--text-faint);
+}
+.block-ghost-words { color: var(--text-faint); font-size: var(--font-size-sm, 0.875rem); }
+@media (hover: hover) {
+    .block-canvas:hover:not(:has(.block-shell:hover, .page-backlinks:hover, .block-list > :first-child:hover)) .block-ghost {
+        opacity: 0.55;
+        border-color: color-mix(in srgb, var(--border-panel) 70%, transparent);
+    }
 }
 
 .page-backlinks-title {

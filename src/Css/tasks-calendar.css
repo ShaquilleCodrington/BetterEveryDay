@@ -345,8 +345,8 @@
   padding: 12px;
 
  background: var(--bg-panel);
-  backdrop-filter: blur(var(--blur-panel));
   -webkit-backdrop-filter: blur(var(--blur-panel));
+  backdrop-filter: blur(var(--blur-panel));
 
   border-right: 1px solid var(--border-panel);
   /* 2026-12-24 (Shaq): a drawn line on the top and left too, so the

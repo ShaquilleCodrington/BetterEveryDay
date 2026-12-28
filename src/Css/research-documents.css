@@ -45,8 +45,8 @@
 .research-pane-wrap {
   overflow: hidden;
   background: var(--bg-sidebar);
-  backdrop-filter: blur(var(--blur-panel));
   -webkit-backdrop-filter: blur(var(--blur-panel));
+  backdrop-filter: blur(var(--blur-panel));
 }
 
 /* Dragging is direct: no easing, no text selection, and the iframe can't steal the pointer. */

@@ -306,7 +306,8 @@ export default function BlockList({
             style={{
                 display: "flex",
                 flexDirection: "column",
-                gap: "12px",
+                // 2026-12-26 (Shaq): more room between blocks (was 12px).
+                gap: "18px",
             }}
             // 2026-11-28: fires when focus leaves any block.
             onBlur={onEditEnd}
@@ -330,6 +331,17 @@ export default function BlockList({
                 return (
                     <div
                         key={block.id}
+                        // 2026-12-26 (Shaq): each block sits in a roomy box with
+                        // a faint squircle outline. A click anywhere in the box
+                        // (not just on the words) goes into that block.
+                        className="block-shell"
+                        data-block
+                        onClick={(event) => {
+                            if (event.target !== event.currentTarget) return;
+                            const field = event.currentTarget.querySelector<HTMLElement>(
+                                "[contenteditable=true], textarea, input");
+                            field?.focus();
+                        }}
                         // 2026-12-11: lets a new block be scrolled into view.
                         data-block-id={block.id}
                         {...(formattable ? formatAttributes(block.format) : {})}
@@ -415,8 +427,21 @@ export default function BlockList({
                 );
             })()}
 
+            {/* 2026-12-28 (Shaq): the ghost block. While the mouse is over
+                the empty space under the blocks, a faint outline shows
+                where the next block will go; a click there adds it (the
+                page's own click handler). It also keeps at least one
+                block's height of space above Backlinks. Phones (no hover)
+                never show it. */}
+            {showNodeBar && (
+                <div className="block-ghost" aria-hidden="true">
+                    <span className="block-ghost-plus">+</span>
+                    <span className="block-ghost-words">Click to add a block</span>
+                </div>
+            )}
+
             {/* 2026-11-29 */}
             <PageBacklinks page={page} />
         </div>
     );
-}
+}

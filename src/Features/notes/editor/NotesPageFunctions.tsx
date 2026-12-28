@@ -233,7 +233,7 @@ export function useNotesPageFunctions({
 
             const updatedBlocks = [
                 ...blocks,
-                start.block,
+                ...start.blocks,
             ];
 
             setNotebooks(updatedNotebooks);
@@ -443,7 +443,7 @@ export function useNotesPageFunctions({
 
         const updatedBlocks = [
             ...blocks,
-            start.block,
+            ...start.blocks,
         ];
 
         setNotebooks(updatedNotebooks);
@@ -597,7 +597,7 @@ export function useNotesPageFunctions({
     )
     {
         // 2026-11-28: the page takes its notebook's owner.
-        const { page, block } =
+        const { page, blocks: newBlocks } =
             createPage(
                 notebookId,
                 notebooks.find((item) => item.id === notebookId)?.userId ?? null
@@ -613,7 +613,7 @@ export function useNotesPageFunctions({
 
         const updatedBlocks = [
             ...blocks,
-            block,
+            ...newBlocks,
         ];
 
         setBlocks(updatedBlocks);
@@ -2074,4 +2074,4 @@ export function useNotesPageFunctions({
         handleAssignNotebookToFolder,
         handleRemoveNotebookFromFolder,
     };
-}
+}
