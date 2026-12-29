@@ -4,24 +4,39 @@
 // What happens when the countdown reaches zero: the sound
 // and the "Timer finished" notice. Moved out of TimerPage
 // so the timer tab and the floating timer share it.
+//
+// 2026-12-29 (Shaq): it now rings like an alarm. The sound
+// repeats until you press Stop (on the alarm card or on the
+// timer), and the tab's title flashes while it rings, so you
+// notice it from another tab. The end time is watched with
+// wakeAt (Data/wakeAt.ts), so it rings on time even in a tab
+// you aren't looking at.
 // ======================================================
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { formatTime } from "./FormatTime";
-import { claimFinish, readClock, useTimerClock } from "./timerClock";
+import { claimFinish, readClock, useTimerClock, TAB_ID, limitOf, stopAlarm } from "./timerClock";
+import { wakeAt } from "../../Data/wakeAt";
 import { playNotificationSound } from "../../Data/notificationSound";
 import { getNotificationBehaviorSettings } from "../../Data/notificationSettings";
 
 // Fires the "timer finished" notification. Goes through the Electron
 // bridge when it's available, otherwise the browser Notification API.
-function notifyTimerFinished(originalDuration: number)
+// What the alarm says: "Timer finished" or "Stopwatch reached 25:00".
+export function alarmWords(): { title: string; body: string }
 {
-    const body = originalDuration > 0
-        ? `Your ${formatTime(originalDuration)} timer is up.`
-        : "Time's up.";
+    const c = readClock();
+    if (c.mode === "stopwatch")
+        return { title: "Stopwatch", body: `It reached ${formatTime(limitOf(c))}.` };
+    return { title: "Timer finished", body: c.duration > 0 ? `Your ${formatTime(c.duration)} timer is up.` : "Time's up." };
+}
+
+function notifyTimerFinished()
+{
+    const { title, body } = alarmWords();
 
     if (window.electron?.notifyTimerComplete)
     {
-        window.electron.notifyTimerComplete({ title: "Timer finished", body });
+        window.electron.notifyTimerComplete({ title, body });
         return;
     }
 
@@ -29,32 +44,71 @@ function notifyTimerFinished(originalDuration: number)
 
     if (Notification.permission === "granted")
     {
-        new Notification("Timer finished", { body });
+        new Notification(title, { body, tag: "bettereveryday-timer", requireInteraction: true });
     }
     else if (Notification.permission !== "denied")
     {
         Notification.requestPermission().then(permission => {
-            if (permission === "granted") new Notification("Timer finished", { body });
+            if (permission === "granted") new Notification(title, { body, tag: "bettereveryday-timer", requireInteraction: true });
         });
     }
 }
 
 // Watches the shared clock and rings once when it runs out. onFlash
 // is told when the short "just finished" glow should show.
+const RING_EVERY_MS = 4000;
+
 export function useTimerFinish(onFlash?: (on: boolean) => void)
 {
     const { left, running, clock } = useTimerClock();
+    const flashRef = useRef(onFlash);
+    useEffect(() => { flashRef.current = onFlash; });
 
-    useEffect(() => {
-        if (!running || left > 0) return;
-        const endedAt = clock.endsAt ?? Date.now();
-        if (!claimFinish()) return;
+    const finish = () => {
+        const c = readClock();
+        if (c.endsAt === null || c.endsAt > Date.now()) return;
+        const endedAt = c.endsAt;
         // The app wasn't open when it ended (more than a minute ago):
-        // just stop it, don't ring late.
-        if (Date.now() - endedAt > 60_000) return;
+        // just stop it quietly, don't ring late.
+        const late = Date.now() - endedAt > 60_000;
+        if (!claimFinish()) return;
+        if (late) { stopAlarm(); return; }
         const { flashEnabled, osNotificationEnabled } = getNotificationBehaviorSettings();
-        onFlash?.(flashEnabled);
-        if (osNotificationEnabled) notifyTimerFinished(readClock().duration);
+        flashRef.current?.(flashEnabled);
+        if (osNotificationEnabled) notifyTimerFinished();
+    };
+
+    // On screen: the 4-times-a-second tick notices zero.
+    useEffect(() => {
+        if (running && left <= 0) finish();
+    }, [left, running]);
+
+    // In a background tab: one sleeping timer wakes right at the end.
+    useEffect(() => {
+        if (clock.endsAt === null) return;
+        return wakeAt(clock.endsAt + 50, finish);
+    }, [clock.endsAt]);
+
+    // While it rings: the sound repeats (in one tab only) and the
+    // tab's title flashes, until Stop.
+    const ringingHere = clock.ringing && clock.ringTab === TAB_ID;
+    useEffect(() => {
+        if (!ringingHere) return;
+        const title = document.title;
+        const { title: words } = alarmWords();
+        let flip = false;
         playNotificationSound();
-    }, [left, running, clock.endsAt, onFlash]);
+        const cancel: (() => void)[] = [];
+        // Each ring sets up the next one with wakeAt, so it keeps its
+        // pace in a background tab.
+        const ring = () => {
+            playNotificationSound();
+            flip = !flip;
+            document.title = flip ? `⏰ ${words}` : title;
+            cancel.push(wakeAt(Date.now() + RING_EVERY_MS, ring));
+        };
+        document.title = `⏰ ${words}`;
+        cancel.push(wakeAt(Date.now() + RING_EVERY_MS, ring));
+        return () => { cancel.forEach((c) => c()); document.title = title; };
+    }, [ringingHere]);
 }

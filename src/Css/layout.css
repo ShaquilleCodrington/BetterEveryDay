@@ -885,7 +885,10 @@
 .sidebar .sidebar-logo-row,
 .sidebar.sidebar--collapsed .sidebar-logo-row {
     box-sizing: border-box;
-    height: var(--toolbar-height, auto);
+    /* 2026-12-29 (Shaq): never taller than one toolbar row. With Research
+       open on a smaller screen the toolbar wraps to 2 or 3 rows, and this
+       row (logo + sidebar button) grew with it until it was huge. */
+    height: min(var(--toolbar-height, 58px), 64px);
     /* The sidebar's top padding (first value of --sidebar-padding). */
     margin-top: calc(-1 * clamp(12px, 1.5vw, 20px));
     padding-top: 0;

@@ -48,6 +48,12 @@ type TimerControlProps =
     onStart: () => void;
     onPause: () => void;
     onReset: () => void;
+
+    // 2026-12-29 (Shaq): the stopwatch and the alarm.
+    ringing?: boolean;          // the alarm is going off: Play becomes Stop
+    onStopAlarm?: () => void;
+    caption?: string;           // a small line above the numbers ("Stopwatch", "Ring at")
+    locked?: boolean;           // a running stopwatch: the numbers can't be changed
 };
 
 const PRESETS: { label: string; seconds: number }[] = [
@@ -95,6 +101,10 @@ export default function TimerControls(
         onStart,
         onPause,
         onReset,
+        ringing = false,
+        onStopAlarm,
+        caption,
+        locked = false,
     }: TimerControlProps)
     {
         const { hours, minutes, seconds } = splitTime(totalSeconds);
@@ -106,11 +116,13 @@ export default function TimerControls(
 
         function step(amountSeconds: number)
         {
+            if (locked) return;
             onTimeChange(clampTotal(totalSeconds + amountSeconds));
         }
 
         function beginEdit(unit: Unit, currentValue: number)
         {
+            if (locked) return;
             setEditingUnit(unit);
             setDraftValue(String(currentValue));
         }
@@ -147,7 +159,7 @@ export default function TimerControls(
             return (
                 <div className="arrow-group" key={unit}>
                     <button
-                        className="timer-btn timer-btn--arrow timer-chrome"
+                        className={`timer-btn timer-btn--arrow timer-chrome${locked ? " timer-ghost" : ""}`}
                         onClick={() => step(stepAmount)}
                         aria-label={`Increase ${label}`}
                     >
@@ -173,14 +185,14 @@ export default function TimerControls(
                         <span
                             className="timer-unit-value"
                             onClick={() => beginEdit(unit, value)}
-                            title="Click to type a value"
+                            title={locked ? undefined : "Click to type a value"}
                         >
                             {value.toString().padStart(2, "0")}
                         </span>
                     )}
 
                     <button
-                        className="timer-btn timer-btn--arrow timer-chrome"
+                        className={`timer-btn timer-btn--arrow timer-chrome${locked ? " timer-ghost" : ""}`}
                         onClick={() => step(-stepAmount)}
                         aria-label={`Decrease ${label}`}
                     >
@@ -207,6 +219,8 @@ export default function TimerControls(
         return  (
         <div className="timer-controls">
 
+            {caption && <div className="timer-caption">{caption}</div>}
+
             <div className="timer-presets timer-chrome">
                 {PRESETS.map(preset => (
                     <button
@@ -229,12 +243,18 @@ export default function TimerControls(
 
             <div className="button-row timer-chrome">
 
+                {ringing ? (
+                    <button className="timer-btn timer-btn--stop" onClick={onStopAlarm}>
+                        Stop
+                    </button>
+                ) : (
                 <button
                     className="timer-btn"
                     onClick={isRunning ? onPause : onStart}
                 >
                     {isRunning ? "Pause" : "Play"}
                 </button>
+                )}
 
                 <button
                     className="timer-btn"

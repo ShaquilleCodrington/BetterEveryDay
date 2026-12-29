@@ -25,10 +25,11 @@
 // ======================================================
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, Minus } from "lucide-react";
+import { ExternalLink, Minus, Watch } from "lucide-react";
+import TimerCase from "./TimerCase";
 import { useClickAway } from "../useClickAway";
 import TimerControls from "./TimerControls";
-import { pauseClock, resetClock, setDuration, startClock, useTimerClock } from "./timerClock";
+import { pauseClock, resetClock, setDuration, setMode, shownSeconds, startClock, stopAlarm, useTimerClock } from "./timerClock";
 import { useTimerFinish } from "./timerFinish";
 import { FaceBackdrop, FacePicker, faceTone, useTimerFace } from "./TimerFace";
 import { formatTime } from "./FormatTime";
@@ -53,7 +54,7 @@ const PRESETS = [
     { label: "1h", seconds: 60 * 60 },
 ];
 const EDGE = 8;
-const KNOB = 22;   // the knob sticks out this far above the face
+const KNOB = 30;   // the crown sticks out this far above the case (2026-12-29: taller crown)
 
 function defaultBox(): Box
 {
@@ -86,16 +87,51 @@ function loadBox(): Box
 
 // The words on the Timer button: the time left while it counts down.
 // Its own small piece, so only the button redraws each second.
+// 2026-12-29 (Shaq): the stopwatch counts up on the button too.
 export function TimerButtonLabel()
 {
-    const { left, running } = useTimerClock();
-    return <>{running ? `Timer ${formatTime(left)}` : "Timer"}</>;
+    const { clock, left, running } = useTimerClock();
+    if (clock.ringing) return <>⏰ Time's up</>;
+    if (!running) return <>Timer</>;
+    return clock.mode === "stopwatch"
+        ? <>Stopwatch {formatTime(shownSeconds(clock, left))}</>
+        : <>Timer {formatTime(left)}</>;
+}
+
+// 2026-12-29 (Shaq): the knob, the – button and the size grip say what
+// they do as soon as the mouse is on them (a browser's own title waits
+// about a second, and the knob had moved by then).
+function useHint()
+{
+    const [hint, setHint] = useState<{ text: string; x: number; y: number } | null>(null);
+    const on = (text: string) => ({
+        onPointerEnter: (e: React.PointerEvent) => {
+            if (e.pointerType !== "mouse") return;
+            const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+            setHint({ text, x: r.left + r.width / 2, y: r.top });
+        },
+        onPointerLeave: () => setHint(null),
+        onPointerDown: () => setHint(null),
+    });
+    const bubble = hint && createPortal(
+        <span
+            className="tooltip-bubble floating-timer-hint"
+            role="tooltip"
+            style={{ left: Math.min(Math.max(hint.x, 90), window.innerWidth - 90), top: Math.max(8, hint.y - 8) }}
+        >
+            {hint.text}
+        </span>,
+        document.body,
+    );
+    return { on, bubble };
 }
 
 export default function FloatingTimer()
 {
     const [box, setBox] = useState<Box>(loadBox);
-    const { left, running } = useTimerClock();
+    const { clock, left, running } = useTimerClock();
+    const stopwatch = clock.mode === "stopwatch";
+    const { on: hintOn, bubble: hintBubble } = useHint();
     const [flash, setFlash] = useState(false);
     const [face, setFace] = useTimerFace();
     const faceRef = useRef<HTMLDivElement>(null);
@@ -184,19 +220,24 @@ export default function FloatingTimer()
             role="dialog"
             aria-label="Timer"
         >
+            {hintBubble}
+            {/* 2026-12-29 (Shaq): the crown: a stem and a ribbed cap, like a
+                real stopwatch. Opens the options. */}
             <button
                 className="floating-timer-knob"
                 onClick={() => setMenu((m) => !m)}
                 aria-expanded={menu}
                 aria-label="Timer options"
-                title="Options"
-            />
+                {...hintOn("Options: quick times, stopwatch, face")}
+            >
+                <span className="floating-timer-knob-stem" aria-hidden="true" />
+            </button>
 
             <button
                 className="floating-timer-pusher"
                 onClick={hide}
                 aria-label="Hide the timer (it keeps counting)"
-                title="Hide (it keeps counting)"
+                {...hintOn("Hide (it keeps counting)")}
             >
                 <Minus size={12} aria-hidden="true" />
             </button>
@@ -210,6 +251,7 @@ export default function FloatingTimer()
                                 className="timer-pill"
                                 role="menuitem"
                                 onClick={() => { setFlash(false); setDuration(p.seconds); setMenu(false); }}
+                                title={stopwatch ? `Ring at ${p.label}` : undefined}
                             >
                                 {p.label}
                             </button>
@@ -220,9 +262,9 @@ export default function FloatingTimer()
                             <button
                                 className="timer-pill"
                                 role="menuitem"
-                                onClick={() => { setFlash(false); if (running) pauseClock(); else startClock(); }}
+                                onClick={() => { setFlash(false); if (clock.ringing) stopAlarm(); else if (running) pauseClock(); else startClock(); }}
                             >
-                                {running ? "Pause" : "Play"}
+                                {clock.ringing ? "Stop" : running ? "Pause" : "Play"}
                             </button>
                             <button className="timer-pill" role="menuitem" onClick={() => { setFlash(false); resetClock(); }}>
                                 Reset
@@ -231,7 +273,16 @@ export default function FloatingTimer()
                     )}
                     <div className="floating-timer-menu-label">Face</div>
                     <FacePicker face={face} onPick={setFace} />
-                    <div className="floating-timer-menu-row">
+                    {/* 2026-12-29 (Shaq): Stopwatch, Open in a tab and Hide along the bottom. */}
+                    <div className="floating-timer-menu-row floating-timer-menu-row--bottom">
+                        <button
+                            className={`timer-pill${stopwatch ? " timer-pill--active" : ""}`}
+                            role="menuitem"
+                            aria-pressed={stopwatch}
+                            onClick={() => { setFlash(false); setMode(stopwatch ? "timer" : "stopwatch"); setMenu(false); }}
+                        >
+                            <Watch size={12} aria-hidden="true" /> {stopwatch ? "Timer" : "Stopwatch"}
+                        </button>
                         <button className="timer-pill" role="menuitem" onClick={() => { setMenu(false); openTimerTab(); }}>
                             <ExternalLink size={12} aria-hidden="true" /> Open in a tab
                         </button>
@@ -249,11 +300,16 @@ export default function FloatingTimer()
                 onPointerUp={end}
                 onPointerCancel={end}
             >
+              <TimerCase />
               <div className="floating-timer-face" ref={faceRef} data-tone={faceTone(face)} data-face={face.kind}>
                 <FaceBackdrop face={face} faceRef={faceRef} />
                 <div className="floating-timer-numbers">
                 <TimerControls
-                    totalSeconds={left}
+                    totalSeconds={shownSeconds(clock, left)}
+                    caption={stopwatch ? (clock.started ? "Stopwatch" : "Stopwatch · ring at (optional)") : undefined}
+                    locked={stopwatch && clock.started}
+                    ringing={clock.ringing}
+                    onStopAlarm={stopAlarm}
                     isRunning={running}
                     onTimeChange={(s) => { setFlash(false); setDuration(s); }}
                     onStart={() => { setFlash(false); startClock(); }}
@@ -266,12 +322,12 @@ export default function FloatingTimer()
 
             <div
                 className="floating-timer-size"
+                {...hintOn("Drag to resize")}
                 onPointerDown={(e) => begin("size", e)}
                 onPointerMove={move}
                 onPointerUp={end}
                 onPointerCancel={end}
                 aria-hidden="true"
-                title="Drag to resize"
             />
         </div>,
         document.getElementById("root") ?? document.body,

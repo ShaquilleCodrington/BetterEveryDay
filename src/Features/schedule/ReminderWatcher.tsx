@@ -24,6 +24,10 @@ import { playReminderSound } from "../../Data/notificationSound";
 import { syncTrueTime, trueNow } from "../../Data/trueTime";
 import { alarmLabel } from "./schedule";
 import { connectGoogleCalendar, googleStatus, useGoogleCalendar } from "../../Services/google/googleCalendar";
+// 2026-12-29 (Shaq): the timer and stopwatch ring on the same alarm card.
+import { snoozeAlarm, stopAlarm, useTimerClock } from "../../Components/Timer/timerClock";
+import { alarmWords } from "../../Components/Timer/timerFinish";
+import { wakeAt, wakeIn } from "../../Data/wakeAt";
 
 const FIRED_KEY = "bettereveryday:remindersFired"; // key -> when it rang
 const SEEN_KEY = "bettereveryday:remindersLastSeen";
@@ -82,10 +86,10 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
     // delay timers, so coming back checks what was missed).
     const lastSeen = useRef(Number(localStorage.getItem(SEEN_KEY)) || trueNow());
     const first = useRef(true);
-    const timer = useRef<number | undefined>(undefined);
+    const cancelWake = useRef<() => void>(() => {});
 
     const check = () => {
-        window.clearTimeout(timer.current);
+        cancelWake.current();
         const now = trueNow();
         const fired = readFired();
         const newLive: Alert[] = [];
@@ -141,8 +145,12 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
         // Sleep until the next alert (or snooze) in the next two days.
         const next = alertsBetween(wanted, now + 1, now + LOOK_AHEAD_MS).find((m) => !fired[m.key])?.at;
         const snoozeAt = Math.min(...Object.values(snoozed.current).map((x) => x.at));
-        const wakeAt = Math.min(next ?? Infinity, snoozeAt);
-        if (wakeAt !== Infinity) timer.current = window.setTimeout(check, Math.max(0, wakeAt - trueNow()));
+        const wakeTime = Math.min(next ?? Infinity, snoozeAt);
+        // 2026-12-29 (Shaq): wakeAt sleeps in a worker, so it wakes on time
+        // in a background tab too (plain timers there can run a minute late).
+        if (wakeTime !== Infinity) {
+            cancelWake.current = wakeIn(Math.max(0, wakeTime - trueNow()), check);
+        }
     };
     const checkRef = useRef(check);
     checkRef.current = check;
@@ -155,7 +163,7 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
             void syncTrueTime().finally(() => checkRef.current());
         };
         document.addEventListener("visibilitychange", onVisible);
-        return () => { window.clearTimeout(timer.current); document.removeEventListener("visibilitychange", onVisible); };
+        return () => { cancelWake.current(); document.removeEventListener("visibilitychange", onVisible); };
     }, []);
 
     // A reminder or task changed: the next alert may be different.
@@ -170,11 +178,16 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
         if (!ringing) return;
         const started = Date.now();
         playReminderSound(ringing.reminder.sound);
-        const id = window.setInterval(() => {
-            if (Date.now() - started >= RING_FOR_MS) { window.clearInterval(id); return; }
+        // 2026-12-29 (Shaq): each ring sets up the next with wakeAt, so the
+        // alarm keeps its pace in a background tab.
+        let cancel = () => {};
+        const ring = () => {
+            if (Date.now() - started >= RING_FOR_MS) return;
             playReminderSound(ringing.reminder.sound);
-        }, RING_EVERY_MS);
-        return () => window.clearInterval(id);
+            cancel = wakeAt(Date.now() + RING_EVERY_MS, ring);
+        };
+        cancel = wakeAt(Date.now() + RING_EVERY_MS, ring);
+        return () => cancel();
     }, [ringing?.key]);
 
     const stop = (key: string) => setLive((current) => current.filter((a) => a.key !== key));
@@ -187,7 +200,11 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
     const pending = google.status === "connected" ? reminders.filter((r) => r.schedule.google && r.schedule.googlePending).length : 0;
     const [syncError, setSyncError] = useState("");
 
-    if (!live.length && !missed.length && !pending) return null;
+    // 2026-12-29 (Shaq): the timer or stopwatch is ringing.
+    const { clock } = useTimerClock();
+    const timerAlarm = clock.ringing ? alarmWords() : null;
+
+    if (!live.length && !missed.length && !pending && !timerAlarm) return null;
 
     // A portal, so no page layout (sidebar, transforms) can clip the cards.
     return createPortal(
@@ -201,6 +218,18 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
                     <ul>
                         {missed.map((a) => <li key={a.key}><span>{a.title}</span><em>{a.when}</em></li>)}
                     </ul>
+                </div>
+            )}
+            {timerAlarm && (
+                <div className="reminder-card reminder-alarm">
+                    <div className="reminder-head">
+                        <strong>{timerAlarm.title}</strong>
+                    </div>
+                    <p>{timerAlarm.body}</p>
+                    <div className="reminder-actions">
+                        <button className="btn-primary" onClick={stopAlarm}>Stop</button>
+                        <button onClick={() => snoozeAlarm()}>Snooze 5 min</button>
+                    </div>
                 </div>
             )}
             {live.map((a) => (

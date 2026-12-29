@@ -515,14 +515,16 @@
     --metal-edge: rgba(70, 70, 90, 0.55);
 }
 :root:not([data-theme="light"]) .floating-timer {
-    --metal: linear-gradient(145deg, #a7a3c6 0%, #5a5678 22%, #2c2a44 48%, #1a1930 52%, #48456a 78%, #9490b8 100%);
+    /* 2026-12-29 (Shaq): a silver watch in dark mode too (a little deeper). */
+    --metal: linear-gradient(145deg, #e9e9f0 0%, #bcbccb 22%, #808095 48%, #5e5e72 52%, #ababbc 78%, #dedee8 100%);
     --metal-edge: rgba(0, 0, 0, 0.6);
 }
 /* The 3D ring around the face. */
 .floating-timer-bezel {
     position: absolute;
     inset: 0;
-    padding: 3.4%;             /* of the width, so it grows with the timer */
+    /* 2026-12-29 (Shaq): wider, to hold the engraved band (TimerCase.tsx). */
+    padding: 9% 10%;              /* of the width, so it grows with the timer */
     border-radius: 50%;
     background: var(--metal);
     box-shadow:
@@ -535,6 +537,10 @@
     touch-action: none;
 }
 .floating-timer-bezel:active { cursor: grabbing; }
+.floating-timer-case { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; user-select: none; will-change: transform; }
+/* 2026-12-29 (Shaq): the crown, its stem and both side buttons use the
+   same rendered metal as the case (Components/Timer/art). */
+.floating-timer { --part-crown: url("../Components/Timer/art/crown.webp"); --part-pusher: url("../Components/Timer/art/pusher.webp"); }
 .floating-timer-face {
     position: relative;
     width: 100%;
@@ -610,17 +616,19 @@
 }
 .floating-timer.timer-complete .floating-timer-face { animation: timer-complete-bg 1.4s ease-in-out 3; }
 /* The knob on top (the stopwatch's crown): opens the options. */
+/* 2026-12-29 (Shaq): a real stopwatch crown: a stem going up and a
+   ribbed cap you'd turn or press (no ring or chain). */
 .floating-timer-knob {
     position: absolute;
-    top: -20px;
+    top: -30px;
     left: 50%;
     transform: translateX(-50%);
-    width: max(34px, 13%);
-    height: 26px;
+    width: max(30px, 11%);
+    height: 18px;
     padding: 0;
     border: none;
-    border-radius: 9px 9px 3px 3px;
-    background: var(--metal);
+    border-radius: 7px 7px 5px 5px;
+    background: var(--part-crown) center / 100% 100% no-repeat, var(--metal);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
     cursor: pointer;
     /* 2026-12-24 (Shaq): above the ring. It used to sit behind it, so a
@@ -628,12 +636,14 @@
        instead of the button. */
     z-index: 3;
 }
-.floating-timer-knob::before {          /* grip lines */
-    content: "";
+.floating-timer-knob-stem {             /* the stem down to the case */
     position: absolute;
-    left: 22%; right: 22%; top: 5px; height: 8px;
-    background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0 2px, transparent 2px 5px);
-    border-radius: 2px;
+    left: 50%; top: 100%;
+    width: 38%; height: 14px;
+    transform: translateX(-50%);
+    background: url("../Components/Timer/art/stem.webp") center / 100% 100% no-repeat, linear-gradient(90deg, #8a8a9c, #f4f4f8 45%, #9a9aac);
+    box-shadow: 0 0 0 1px var(--metal-edge);
+    border-radius: 0 0 2px 2px;
 }
 .floating-timer-knob:hover,
 .floating-timer-knob[aria-expanded="true"] { filter: brightness(1.12); }
@@ -651,7 +661,8 @@
     justify-content: center;
     border: none;
     border-radius: 6px 6px 3px 3px;
-    background: var(--metal);
+    /* 2026-12-29 (Shaq): ribbed like the crown. */
+    background: var(--part-pusher) center / 100% 100% no-repeat, var(--metal);
     color: rgba(30, 30, 45, 0.85);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 0 0 1px var(--metal-edge);
     cursor: pointer;
@@ -660,11 +671,11 @@
 /* A bigger invisible target around it, easy to hit on a phone too. */
 .floating-timer-pusher::after { content: ""; position: absolute; inset: -9px; }
 .floating-timer-pusher svg { transform: rotate(-45deg); }
-:root:not([data-theme="light"]) .floating-timer-pusher { color: rgba(235, 235, 255, 0.9); }
+:root:not([data-theme="light"]) .floating-timer-pusher { color: rgba(20, 20, 32, 0.9); }
 .floating-timer-pusher:hover { filter: brightness(1.12); }
 .floating-timer-menu {
     position: absolute;
-    bottom: calc(100% + 26px);
+    bottom: calc(100% + 34px);   /* 2026-12-29: clears the taller crown */
     left: 50%;
     transform: translateX(-50%);
     display: flex;
@@ -736,7 +747,7 @@
 }
 .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-value,
 .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-input {
-    font-size: clamp(18px, min(10.5cqw, calc(100cqh - 125px)), 120px);
+    font-size: clamp(14px, min(9.2cqw, calc(100cqh - 125px)), 120px);
 }
 .floating-timer .arrow-group { gap: clamp(1px, 1.5cqh, 6px); }
 .floating-timer .timer-btn { padding: 4px 12px; font-size: 13px; }
@@ -746,13 +757,15 @@
 .floating-timer:hover .timer-chrome,
 .floating-timer:focus-within .timer-chrome { opacity: 1; pointer-events: auto; }
 @media (hover: none) { .floating-timer .timer-chrome { opacity: 1; pointer-events: auto; } }
+/* 2026-12-29 (Shaq): the size grip is a second pusher button (bottom
+   right), like a stopwatch's reset button, with a resize mark. */
 .floating-timer-size {
     position: absolute; left: 85.4%; top: 85.4%;
-    width: 18px; height: 18px;
-    transform: translate(-30%, -30%);
+    width: 22px; height: 18px;
+    transform: translate(-20%, -20%) rotate(-45deg);
     cursor: nwse-resize;
-    border-radius: 50%;
-    background: var(--metal);
+    border-radius: 3px 3px 6px 6px;
+    background: var(--part-pusher) center / 100% 100% no-repeat, var(--metal);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 0 0 1px var(--metal-edge);
     touch-action: none;
 }
@@ -779,9 +792,31 @@
 .floating-timer.is-small .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-value,
 .floating-timer.is-small .floating-timer-face:has(.arrow-group:nth-child(5)) .timer-unit-input { font-size: clamp(6px, 12cqw, 40px); }
 .floating-timer-size::after {
-    content: ""; position: absolute; inset: 5px;
-    background: linear-gradient(135deg, transparent 40%, rgba(0,0,0,.45) 40% 55%, transparent 55%);
+    content: "\2195"; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; line-height: 1; color: rgba(20, 20, 32, 0.8);
 }
+/* 2026-12-29 (Shaq): the hint shows on the first hover. */
+.floating-timer-hint {
+    position: fixed !important;
+    transform: translate(-50%, -100%) !important;
+    z-index: 10050 !important;
+    pointer-events: none;
+}
+.timer-caption {
+    font-size: clamp(9px, 4.2cqw, 13px);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    text-align: center;
+}
+.floating-timer.is-small .timer-caption { display: none; }
+.timer-btn--stop {
+    background: rgba(220, 80, 80, 0.22) !important;
+    border-color: rgba(230, 110, 110, 0.7) !important;
+    animation: timer-stop-pulse 1s ease-in-out infinite;
+}
+@keyframes timer-stop-pulse { 50% { filter: brightness(1.35); } }
 
 /* ════ Note page (was NotePage.css) ════ */
 
