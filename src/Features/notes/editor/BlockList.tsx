@@ -17,6 +17,7 @@ import type { Page, Block, BlockType, KnowledgeNode,
     FormatSpan,
 } from "../types";
 import BlockRenderer from "./BlockRenderer";
+import { focusLastRichText } from "./RichText";
 // 2026-11-29
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -245,6 +246,36 @@ function PageBacklinks({ page }: { page: Page }) {
 }
 
 
+// 2026-12-29 (Shaq): every block has a spare line at its bottom. A
+// click there starts a new line in that block, as if you had put
+// the cursor at the end and pressed Enter: a new line of text, a new
+// bullet, a new checklist item. If the last line is already empty
+// it just goes there. Blocks with nothing to type in (divider, task
+// card) get a new block after them instead.
+function endsEmpty(block: Block): boolean
+{
+    if (typeof block.content === "string") return (block.content.split("\n").pop() ?? "") === "";
+    if (Array.isArray(block.content)) return (block.content[block.content.length - 1]?.text ?? "") === "";
+    return false;
+}
+function addLineAtEnd(shell: HTMLElement, block: Block, onCreateBlockAfter: (id: string) => void)
+{
+    const editor = block.type === "divider" || block.type === "task" ? undefined : focusLastRichText(shell);
+    if (!editor)
+    {
+        const field = shell.querySelector<HTMLElement>("textarea, input[type=text]");
+        if (field) { field.focus(); return; }
+        onCreateBlockAfter(block.id);
+        return;
+    }
+    // Headings stay one line. If the last line (or a checklist's last
+    // row) is already empty, the cursor just goes there.
+    const lastLine = editor.state.doc.lastChild?.textContent ?? "";
+    if (block.type === "heading" || endsEmpty(block) || lastLine === "") return;
+    // Otherwise press Enter there: a new line, bullet or checklist item.
+    editor.view.dom.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+}
+
 export default function BlockList({
     page,
     blocks,
@@ -370,6 +401,22 @@ export default function BlockList({
                             // 2026-12-04
                             onFormatSpans={onFormatSpans}
 
+                        />
+                        {/* 2026-12-29 (Shaq): the spare line at the bottom. */}
+                        <div
+                            className="block-endline"
+                            aria-hidden="true"
+                            // On press, not on click: a checklist tidies its rows
+                            // when focus moves, which could shift the line away
+                            // before the click finished.
+                            onMouseDown={(event) => {
+                                if (event.button !== 0) return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const shell = event.currentTarget.parentElement;
+                                if (shell) addLineAtEnd(shell, block, onCreateBlockAfter);
+                            }}
+                            onClick={(event) => event.stopPropagation()}
                         />
                     </div>
                 );

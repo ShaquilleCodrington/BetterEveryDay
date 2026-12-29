@@ -16,6 +16,7 @@ import { useEffect, useRef } from "react";
 import { formatTime } from "./FormatTime";
 import { claimFinish, readClock, useTimerClock, TAB_ID, limitOf, stopAlarm } from "./timerClock";
 import { wakeAt } from "../../Data/wakeAt";
+import { showLinkedNotification } from "../../Data/linkedNotification";
 import { playNotificationSound } from "../../Data/notificationSound";
 import { getNotificationBehaviorSettings } from "../../Data/notificationSettings";
 
@@ -42,17 +43,20 @@ function notifyTimerFinished()
 
     if (typeof Notification === "undefined") return;
 
-    if (Notification.permission === "granted")
-    {
-        new Notification(title, { body, tag: "bettereveryday-timer", requireInteraction: true });
-    }
-    else if (Notification.permission !== "denied")
-    {
-        Notification.requestPermission().then(permission => {
-            if (permission === "granted") new Notification(title, { body, tag: "bettereveryday-timer", requireInteraction: true });
+    // 2026-12-29 (Shaq): closing the computer's notification stops the
+    // alarm here too (and Stop here closes the notification).
+    const show = () => {
+        closeTimerNote?.();
+        closeTimerNote = showLinkedNotification(title, { body, tag: "bettereveryday-timer", requireInteraction: true }, () => {
+            closeTimerNote = null;
+            if (readClock().ringing) stopAlarm();
         });
-    }
+    };
+    if (Notification.permission === "granted") show();
+    else if (Notification.permission !== "denied")
+        Notification.requestPermission().then((permission) => { if (permission === "granted") show(); });
 }
+let closeTimerNote: (() => void) | null = null;
 
 // Watches the shared clock and rings once when it runs out. onFlash
 // is told when the short "just finished" glow should show.
@@ -109,6 +113,13 @@ export function useTimerFinish(onFlash?: (on: boolean) => void)
         };
         document.title = `⏰ ${words}`;
         cancel.push(wakeAt(Date.now() + RING_EVERY_MS, ring));
-        return () => { cancel.forEach((c) => c()); document.title = title; };
+        return () => {
+            cancel.forEach((c) => c());
+            document.title = title;
+            // Stopped (here, in another tab, or on the pop-up): the
+            // computer's notification goes too.
+            closeTimerNote?.();
+            closeTimerNote = null;
+        };
     }, [ringingHere]);
 }

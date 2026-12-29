@@ -859,6 +859,23 @@
     margin: 0 -12px;             /* the box grows outward; the words stay put */
     cursor: text;
 }
+/* 2026-12-29 (Shaq): a spare line at the bottom of every block; a
+   click there starts a new line in it (BlockList addLineAtEnd). */
+.block-endline {
+    height: 1.5em;
+    margin: -2px -12px -6px;     /* runs the full width of the box, to its bottom edge */
+    padding: 0 12px 0 calc(12px + clamp(28px, 4vw, 36px) + 8px);
+    border-radius: 0 0 16px 16px;
+    cursor: text;
+    display: flex; align-items: center;
+    font-size: 13px;
+    color: transparent;
+    transition: color .15s ease;
+}
+.block-endline::before { content: "Click to add a line"; }
+@media (hover: hover) {
+    .block-endline:hover { color: var(--text-faint, rgba(150, 150, 170, 0.7)); }
+}
 :root[data-theme="light"] .block-shell,
 :root[data-theme="light"] .block-ghost { --block-outline: hsl(var(--light-ink) / 0.04); }
 

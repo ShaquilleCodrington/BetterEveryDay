@@ -53,6 +53,21 @@ import {
 // what's highlighted (BlockList's highlightOf).
 const editors = new WeakMap<Element, Editor>();
 
+// 2026-12-29 (Shaq): puts the cursor at the very end of a block's last
+// rich-text box (the last checklist item, for a checklist) and returns
+// its editor, for the spare line under every block (BlockList).
+export function focusLastRichText(blockElement: Element): Editor | undefined {
+    // Registered under its .rich-text wrapper, or its own element when
+    // it has none (checklist items).
+    const found = [...blockElement.querySelectorAll(".rich-text, .rich-text-input")]
+        .map((element) => editors.get(element))
+        .filter((editor): editor is Editor => !!editor);
+    const editor = found[found.length - 1];
+    if (!editor || editor.isDestroyed) return undefined;
+    editor.commands.focus("end");
+    return editor;
+}
+
 // The highlighted text in a block's editor, as positions in its text.
 // A checklist has an editor per item; the one with the highlight is
 // used, and its item is returned too.

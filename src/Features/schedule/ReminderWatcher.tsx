@@ -28,6 +28,7 @@ import { connectGoogleCalendar, googleStatus, useGoogleCalendar } from "../../Se
 import { snoozeAlarm, stopAlarm, useTimerClock } from "../../Components/Timer/timerClock";
 import { alarmWords } from "../../Components/Timer/timerFinish";
 import { wakeAt, wakeIn } from "../../Data/wakeAt";
+import { showLinkedNotification } from "../../Data/linkedNotification";
 
 const FIRED_KEY = "bettereveryday:remindersFired"; // key -> when it rang
 const SEEN_KEY = "bettereveryday:remindersLastSeen";
@@ -71,6 +72,8 @@ function toAlert(moment: AlertMoment): Alert {
 
 export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; reminders: Reminder[] }) {
     const [live, setLive] = useState<Alert[]>([]);
+    // Close functions of the computer notifications, by alert.
+    const noteClosers = useRef<Record<string, () => void>>({});
     const [missed, setMissed] = useState<Alert[]>([]);
     const latest = useRef({ tasks, reminders });
     latest.current = { tasks, reminders };
@@ -124,8 +127,12 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
 
         if (newLive.length) {
             setLive((current) => [...current.filter((a) => !newLive.some((n) => n.key === a.key)), ...newLive]);
-            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-                for (const a of newLive) new Notification(a.title, { body: `${a.when} · ${beforeText(a.minutes)}`, tag: a.key });
+            // 2026-12-29 (Shaq): closing the computer's notification also
+            // stops the reminder here; Stop or Snooze here closes it.
+            for (const a of newLive) {
+                noteClosers.current[a.key]?.();
+                noteClosers.current[a.key] = showLinkedNotification(a.title, { body: `${a.when} · ${beforeText(a.minutes)}`, tag: a.key },
+                    () => { delete noteClosers.current[a.key]; stopRef.current(a.key); });
             }
         }
         if (newMissed.length) {
@@ -190,7 +197,13 @@ export default function ReminderWatcher({ tasks, reminders }: { tasks: Task[]; r
         return () => cancel();
     }, [ringing?.key]);
 
-    const stop = (key: string) => setLive((current) => current.filter((a) => a.key !== key));
+    const stop = (key: string) => {
+        noteClosers.current[key]?.();
+        delete noteClosers.current[key];
+        setLive((current) => current.filter((a) => a.key !== key));
+    };
+    const stopRef = useRef(stop);
+    useEffect(() => { stopRef.current = stop; });
     const snooze = (alert: Alert) => {
         snoozed.current[alert.key] = { at: trueNow() + SNOOZE_MS, alert };
         stop(alert.key);
